@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'detail_screen.dart';
 
 class GistsScreen extends StatefulWidget {
   final GitHubService github;
@@ -58,6 +59,16 @@ class _GistsScreenState extends State<GistsScreen> {
               final files = (g['files'] as Map?)?.keys.join(', ') ?? 'gist';
               final desc = (g['description'] ?? 'No description').toString();
               return ListTile(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => DetailScreen(
+                      title: 'Gist',
+                      body: '**$files**\n\n$desc',
+                      url: (g['html_url'] ?? '').toString(),
+                    ),
+                  ),
+                ),
                 tileColor: AppColors.surface(context),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'open_notification.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final GitHubService github;
@@ -184,7 +185,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ),
                         ),
                         onTap: () async {
-                          if (!unread) return;
+                          await openNotification(context, widget.github, item);
+                          if (!unread || !context.mounted) return;
                           final ok = await runAction(
                             context,
                             () => widget.github.markNotificationRead(id),

@@ -3,6 +3,7 @@ import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'open_notification.dart';
 import 'repo_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -402,7 +403,9 @@ class _HomeScreenState extends State<HomeScreen> {
               final item = items[index];
               final title = (item['subject']?['title'] ?? '').toString();
               final repo = (item['repository']?['full_name'] ?? '').toString();
-              return Container(
+              return InkWell(
+                onTap: () => openNotification(context, widget.github, item),
+                child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppColors.surface(context),
@@ -431,6 +434,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ],
+                ),
                 ),
               );
             },

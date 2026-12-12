@@ -148,11 +148,12 @@ class GitHubService {
     return utf8.decode(base64.decode(encoded));
   }
 
-  Future<String> getRepoReadme(String owner, String repo) async {
-    final key = 'readme_${owner}_$repo';
+  Future<String> getRepoReadme(String owner, String repo, {String? ref}) async {
+    final key = 'readme_${owner}_${repo}_$ref';
     final cached = _cache.get<String>(key);
     if (cached != null) return cached;
-    final res = await _dio.get('/repos/$owner/$repo/readme');
+    final res = await _dio.get('/repos/$owner/$repo/readme',
+        queryParameters: {if (ref != null) 'ref': ref});
     final encoded = (res.data['content'] ?? '').toString().replaceAll('\n', '');
     final decoded = encoded.isEmpty
         ? ''
@@ -416,10 +417,15 @@ class GitHubService {
     required String path,
     required String message,
     required String sha,
+    String? branch,
   }) async {
     await _dio.delete(
       '/repos/$owner/$repo/contents/${_encodePath(path)}',
-      data: {'message': message, 'sha': sha},
+      data: {
+        'message': message,
+        'sha': sha,
+        if (branch != null) 'branch': branch,
+      },
     );
   }
 
@@ -461,6 +467,39 @@ class GitHubService {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<Map<String, dynamic>> getIssue(
+      String owner, String repo, int number) async {
+    final res = await _dio.get('/repos/$owner/$repo/issues/$number');
+    return Map<String, dynamic>.from(res.data);
+  }
+
+  Future<List<Map<String, dynamic>>> getIssueComments(
+      String owner, String repo, int number) async {
+    final res = await _dio.get('/repos/$owner/$repo/issues/$number/comments',
+        queryParameters: {'per_page': 100});
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  Future<void> addIssueComment(
+      String owner, String repo, int number, String body) async {
+    await _dio.post('/repos/$owner/$repo/issues/$number/comments',
+        data: {'body': body});
+  }
+
+  Future<bool> isStarred(String owner, String repo) async {
+    try {
+      await _dio.get('/user/starred/$owner/$repo');
+      return true;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return false;
+      rethrow;
+    }
+  }
+
+  Future<void> unstarRepo(String owner, String repo) async {
+    await _dio.delete('/user/starred/$owner/$repo');
   }
 
   void clearSessionCache() => _cache.clear();

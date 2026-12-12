@@ -8,6 +8,9 @@ import '../services/github_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
+import '../widgets/dialogs.dart';
+import 'detail_screen.dart';
+import 'issue_screen.dart';
 import 'actions_screen.dart';
 import 'code_viewer_screen.dart';
 import 'pr_detail_screen.dart';
@@ -27,6 +30,8 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   late TabController _tabController;
   late GitHubService _gh;
   String _currentPath = '';
+  String? _branch;
+  bool _starred = false;
   late Future<List<Map<String, dynamic>>> _contents;
   late Future<String> _readme;
   late Future<List<Map<String, dynamic>>> _issues;
@@ -38,15 +43,16 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
 
   void _loadAll() {
     _openPath(_currentPath);
-    _readme = _gh.getRepoReadme(_owner, _name)..ignore();
+    _readme = _gh.getRepoReadme(_owner, _name, ref: _branch)..ignore();
     _issues = _gh.getIssues(_owner, _name)..ignore();
-    _commits = _gh.getCommits(_owner, _name)..ignore();
+    _commits = _gh.getCommits(_owner, _name, sha: _branch)..ignore();
     _releases = _gh.getReleases(_owner, _name)..ignore();
   }
 
   void _openPath(String path) {
     _currentPath = path;
-    _contents = _gh.getRepoContents(_owner, _name, path: path)..ignore();
+    _contents = _gh.getRepoContents(_owner, _name, path: path, ref: _branch)
+      ..ignore();
   }
 
   @override
@@ -55,6 +61,98 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     _tabController = TabController(length: 5, vsync: this);
     _gh = widget.github ?? GitHubService();
     _loadAll();
+    _gh.isStarred(_owner, _name).then((v) {
+      if (mounted) setState(() => _starred = v);
+    }).ignore();
+  }
+
+  Future<void> _toggleStar() async {
+    final next = !_starred;
+    final ok = await runAction(
+      context,
+      () => next
+          ? _gh.starRepo(_owner, _name)
+          : _gh.unstarRepo(_owner, _name),
+      success: next ? 'Starred repository' : 'Removed star',
+    );
+    if (ok && mounted) setState(() => _starred = next);
+  }
+
+  Future<void> _pickBranch() async {
+    var branches = <Map<String, dynamic>>[];
+    final ok = await runAction(context, () async {
+      branches = await _gh.getBranches(_owner, _name);
+    });
+    if (!ok || !mounted) return;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => ListView(
+        children: [
+          for (final b in branches)
+            ListTile(
+              title: Text(b['name'].toString()),
+              onTap: () => Navigator.pop(ctx, b['name'].toString()),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _branch = picked;
+      _currentPath = '';
+      _loadAll();
+    });
+  }
+
+  Future<void> _newIssue() async {
+    final input = await askTitleBody(context, 'New issue');
+    if (input == null || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => _gh.createIssue(_owner, _name, input.title, input.body),
+      success: 'Issue created',
+    );
+    if (ok && mounted) setState(_loadAll);
+  }
+
+  Future<void> _newPr() async {
+    if (_branch == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Pick your source branch with the branch button first.')));
+      return;
+    }
+    final head = _branch!;
+    var base = 'main';
+    final ok = await runAction(context, () async {
+      final branches = await _gh.getBranches(_owner, _name);
+      if (!branches.any((b) => b['name'] == 'main')) base = 'master';
+    });
+    if (!ok || !mounted) return;
+    final input = await askTitleBody(context, 'Merge $head into $base');
+    if (input == null || !mounted) return;
+    final created = await runAction(
+      context,
+      () => _gh.createPullRequest(
+        owner: _owner,
+        repo: _name,
+        title: input.title,
+        body: input.body,
+        head: head,
+        base: base,
+      ),
+      success: 'Pull request created',
+    );
+    if (created && mounted) setState(_loadAll);
+  }
+
+  void _openDetail(String title, String body, Object? url) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DetailScreen(
+            title: title, body: body, url: (url ?? '').toString()),
+      ),
+    );
   }
 
   @override
@@ -81,13 +179,22 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             icon: const Icon(Icons.upload_file_rounded),
           ),
           IconButton(
-            tooltip: 'Star',
-            onPressed: () => runAction(
-              context,
-              () => _gh.starRepo(_owner, _name),
-              success: 'Starred repository',
-            ),
-            icon: const Icon(Icons.star_border_rounded),
+            tooltip: _starred ? 'Unstar' : 'Star',
+            onPressed: _toggleStar,
+            icon: Icon(
+                _starred ? Icons.star_rounded : Icons.star_border_rounded),
+          ),
+          IconButton(
+            tooltip: 'Branch',
+            onPressed: _pickBranch,
+            icon: const Icon(Icons.account_tree_rounded),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (v) => v == 'issue' ? _newIssue() : _newPr(),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'issue', child: Text('New issue')),
+              PopupMenuItem(value: 'pr', child: Text('New pull request')),
+            ],
           ),
         ],
         bottom: TabBar(
@@ -253,7 +360,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   Future<void> _openFile(String name, String path, String sha) async {
     String? content;
     final ok = await runAction(context, () async {
-      content = await _gh.getFileContent(_owner, _name, path);
+      content = await _gh.getFileContent(_owner, _name, path, ref: _branch);
     });
     if (!ok || !mounted) return;
     await Navigator.push(
@@ -267,6 +374,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
           repo: _name,
           path: path,
           sha: sha,
+          branch: _branch,
         ),
       ),
     );
@@ -294,6 +402,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
         repo: _name,
         path: targetPath,
         content: content,
+        branch: _branch,
         message: 'Upload $name via GitSwift',
       );
     }, success: 'Uploaded $name!');
@@ -367,7 +476,20 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                       );
                       if (mounted) setState(_loadAll);
                     }
-                  : null,
+                  : () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => IssueScreen(
+                            github: _gh,
+                            owner: _owner,
+                            repo: _name,
+                            number: item['number'] as int,
+                          ),
+                        ),
+                      );
+                      if (mounted) setState(_loadAll);
+                    },
             );
           },
         );
@@ -407,6 +529,10 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
+              onTap: () => _openDetail(
+                  shortSha,
+                  (c['commit']?['message'] ?? '').toString(),
+                  c['html_url']),
               leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
               title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text(
@@ -448,6 +574,10 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
+              onTap: () => _openDetail(
+                  (r['tag_name'] ?? 'Release').toString(),
+                  (r['body'] ?? 'No release notes').toString(),
+                  r['html_url']),
               leading: const Icon(Icons.new_releases_rounded,
                   color: AppColors.mergedGreen),
               title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),

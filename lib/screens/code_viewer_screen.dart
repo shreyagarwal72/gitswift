@@ -14,6 +14,7 @@ class CodeViewerScreen extends StatefulWidget {
   final String? repo;
   final String? path;
   final String? sha;
+  final String? branch;
 
   const CodeViewerScreen({
     super.key,
@@ -24,6 +25,7 @@ class CodeViewerScreen extends StatefulWidget {
     this.repo,
     this.path,
     this.sha,
+    this.branch,
   });
 
   @override
@@ -93,6 +95,7 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
         content: _editorController.text,
         message: msg,
         sha: _sha!,
+        branch: widget.branch,
       );
       _sha = newSha;
       _saved = _editorController.text;
@@ -111,6 +114,40 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
     } finally {
       if (mounted) setState(() => _committing = false);
     }
+  }
+
+  Future<void> _delete() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${widget.fileName}?'),
+        content: const Text('This commits the deletion to the repository.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => widget.github!.deleteFile(
+        owner: widget.owner!,
+        repo: widget.repo!,
+        path: widget.path!,
+        sha: _sha!,
+        branch: widget.branch,
+        message: 'Delete ${widget.fileName} via GitSwift',
+      ),
+      success: 'File deleted',
+    );
+    if (ok && mounted) Navigator.pop(context);
   }
 
   @override
@@ -169,6 +206,12 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
                     )
                   : const Icon(Icons.check_rounded, color: AppColors.orange),
               onPressed: _committing ? null : _commitChanges,
+            ),
+          if (_canCommit && !_editing)
+            IconButton(
+              tooltip: 'Delete file',
+              icon: const Icon(Icons.delete_outline_rounded, size: 20),
+              onPressed: _delete,
             ),
           IconButton(
             tooltip: 'Copy',
