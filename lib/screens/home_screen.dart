@@ -102,7 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: Container(
                                 width: 8,
                                 height: 8,
-                                decoration: const BoxDecoration(
+                                decoration: BoxDecoration(
                                   color: Gs.accent,
                                   shape: BoxShape.circle,
                                 ),
@@ -137,9 +137,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     child: Text(
                       'See all',
-                      style: g.sub.copyWith(
-                        color: g.dark ? Gs.accent : const Color(0xFFC2410C),
+                      style: TextStyle(
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
+                        color: g.dark ? Gs.accent : const Color(0xFFC2410C),
                       ),
                     ),
                   ),
