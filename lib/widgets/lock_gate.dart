@@ -85,7 +85,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
                   : Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const GsIcon(GsGlyph.key, color: Gs.accent, size: 48),
+                        GsIcon(GsGlyph.key, color: Gs.accent, size: 48),
                         const SizedBox(height: Gs.l),
                         Text('GitSwift is locked',
                             style: g.heading.copyWith(decoration: TextDecoration.none)),
