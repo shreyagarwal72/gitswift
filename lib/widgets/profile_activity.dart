@@ -4,7 +4,6 @@ import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
 import '../ui/tokens.dart';
-import 'common.dart';
 
 /// Pinned repositories and the contribution heatmap.
 class ProfileActivity extends StatefulWidget {
