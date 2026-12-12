@@ -44,7 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
       widget.onAuthenticated(token, user);
     } catch (e) {
       setState(() {
-        _error = 'Invalid token or network error. Check your PAT permissions.';
+        _error = 'Sign-in failed: $e';
       });
     } finally {
       if (mounted) setState(() => _loading = false);
