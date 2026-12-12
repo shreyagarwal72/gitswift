@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
@@ -89,14 +90,24 @@ class _AuthWidgetFactory extends WidgetFactory {
             constraints: BoxConstraints(
               maxWidth: MediaQuery.of(context).size.width - 32,
             ),
-            child: Image.network(
-              url,
-              headers: token != null && token!.isNotEmpty
-                  ? {'Authorization': 'Bearer $token'}
-                  : null,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            ),
+            child: url.toLowerCase().contains('.svg') ||
+                    url.toLowerCase().contains('img.shields.io')
+                ? SvgPicture.network(
+                    url,
+                    headers: token != null && token!.isNotEmpty
+                        ? {'Authorization': 'Bearer $token'}
+                        : null,
+                    fit: BoxFit.contain,
+                    placeholderBuilder: (_) => const SizedBox.shrink(),
+                  )
+                : Image.network(
+                    url,
+                    headers: token != null && token!.isNotEmpty
+                        ? {'Authorization': 'Bearer $token'}
+                        : null,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
           ),
         ),
       );
@@ -155,12 +166,24 @@ class ReadmeView extends StatelessWidget {
     this.token,
   });
 
+  String _preprocessMarkdown(String input, bool isDark) {
+    var out = resolvePictures(input, isDark);
+    out = out.replaceAllMapped(
+      RegExp(r'^[ \t]{4,}(<(?:picture|source|img|div|p|table|tr|td|th|a|br|hr|/picture|/div|/p|/table|/tr|/td|/th|/a)\b)',
+          multiLine: true, caseSensitive: false),
+      (m) => m.group(1)!,
+    );
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final preprocessed = _preprocessMarkdown(markdown, isDark);
     final rawHtml = md.markdownToHtml(
-      markdown,
+      preprocessed,
       extensionSet: md.ExtensionSet.gitHubWeb,
+      encodeHtml: false,
     );
     final html = resolvePictures(rawHtml, isDark);
     final linkColor = isDark ? '#FB923C' : '#C2410C';

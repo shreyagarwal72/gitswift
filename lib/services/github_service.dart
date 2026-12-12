@@ -777,18 +777,29 @@ class GitHubService {
   }
 
   Future<List<LinkItem>> getProjects() async {
-    final data = await _graphql(r"""
-      query { viewer { projectsV2(first: 30) {
-        nodes { title url shortDescription }
-      } } }""");
-    return [
-      for (final p in data['viewer']['projectsV2']['nodes'] as List)
-        (
-          title: p['title'].toString(),
-          subtitle: (p['shortDescription'] ?? '').toString(),
-          url: p['url'].toString(),
-        )
-    ];
+    try {
+      final data = await _graphql(r"""
+        query { viewer { projectsV2(first: 30) {
+          nodes { title url shortDescription }
+        } } }""");
+      return [
+        for (final p in data['viewer']['projectsV2']['nodes'] as List)
+          (
+            title: p['title'].toString(),
+            subtitle: (p['shortDescription'] ?? '').toString(),
+            url: p['url'].toString(),
+          )
+      ];
+    } catch (e) {
+      final msg = e.toString();
+      if (msg.contains('read:project') || msg.contains('INSUFFICIENT_SCOPES')) {
+        throw Exception(
+          'Missing "read:project" scope on your GitHub token.\n\n'
+          'To view GitHub Projects, update your token scopes at github.com/settings/tokens and enable "read:project".',
+        );
+      }
+      rethrow;
+    }
   }
 
   Future<bool> isStarred(String owner, String repo) async {
