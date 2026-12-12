@@ -6,7 +6,6 @@ import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
-import '../widgets/dialogs.dart';
 import 'detail_screen.dart';
 
 class IssueScreen extends StatefulWidget {
