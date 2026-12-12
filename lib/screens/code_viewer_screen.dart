@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui/readme_view.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../services/github_service.dart';
@@ -299,9 +300,12 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
             : _previewMd
                 ? SingleChildScrollView(
                     padding: const EdgeInsets.all(20),
-                    child: MarkdownBody(
-                      data: cleanGitHubMarkdown(currentText),
-                      selectable: true,
+                    child: ReadmeView(
+                      markdown: currentText,
+                      owner: widget.owner,
+                      repo: widget.repo,
+                      branch: widget.branch,
+                      token: _gh.token,
                     ),
                   )
                 : SingleChildScrollView(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui/readme_view.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
@@ -440,9 +441,12 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             final md = snapshot.data ??
                 '# ${widget.repo.name}\n\n${widget.repo.description}';
             return GsCard(
-              child: MarkdownBody(
-                data: cleanGitHubMarkdown(md),
-                selectable: true,
+              child: ReadmeView(
+                markdown: md,
+                owner: _owner,
+                repo: _name,
+                branch: _branch,
+                token: _gh.token,
               ),
             );
           },
