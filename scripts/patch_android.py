@@ -46,19 +46,35 @@ if os.path.exists(manifest):
         )
     open(manifest, "w").write(s)
 
+values_dir = "android/app/src/main/res/values"
+os.makedirs(values_dir, exist_ok=True)
+strings_xml = """<resources>
+    <string name="app_name">GitSwift</string>
+    <string name="shortcut_new_issue_short">New Issue</string>
+    <string name="shortcut_new_issue_long">New Issue</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search GitHub</string>
+    <string name="shortcut_notifications_short">Notifications</string>
+    <string name="shortcut_notifications_long">Notifications</string>
+    <string name="shortcut_my_work_short">My Work</string>
+    <string name="shortcut_my_work_long">My Work</string>
+</resources>
+"""
+open(os.path.join(values_dir, "strings.xml"), "w").write(strings_xml)
+
 shortcuts_dir = "android/app/src/main/res/xml"
 os.makedirs(shortcuts_dir, exist_ok=True)
 shortcuts_xml = """<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    <shortcut android:shortcutId="new_issue" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/app_name" android:shortcutLongLabel="New Issue">
+    <shortcut android:shortcutId="new_issue" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_new_issue_short" android:shortcutLongLabel="@string/shortcut_new_issue_long">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://new_issue"/>
     </shortcut>
-    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="Search" android:shortcutLongLabel="Search GitHub">
+    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_search_short" android:shortcutLongLabel="@string/shortcut_search_long">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://search"/>
     </shortcut>
-    <shortcut android:shortcutId="notifications" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="Notifications" android:shortcutLongLabel="Notifications">
+    <shortcut android:shortcutId="notifications" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_notifications_short" android:shortcutLongLabel="@string/shortcut_notifications_long">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://notifications"/>
     </shortcut>
-    <shortcut android:shortcutId="my_work" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="My Work" android:shortcutLongLabel="My Work">
+    <shortcut android:shortcutId="my_work" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_my_work_short" android:shortcutLongLabel="@string/shortcut_my_work_long">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://my_work"/>
     </shortcut>
 </shortcuts>
@@ -480,19 +496,35 @@ if os.path.exists(manifest):
         s = s.replace("</application>", "    " + receivers + "\n    </application>", 1)
         open(manifest, "w").write(s)
 
+values_dir = "android/app/src/main/res/values"
+os.makedirs(values_dir, exist_ok=True)
+strings_xml = """<resources>
+    <string name="app_name">GitSwift</string>
+    <string name="shortcut_new_issue_short">New Issue</string>
+    <string name="shortcut_new_issue_long">New Issue</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search GitHub</string>
+    <string name="shortcut_notifications_short">Notifications</string>
+    <string name="shortcut_notifications_long">Notifications</string>
+    <string name="shortcut_my_work_short">My Work</string>
+    <string name="shortcut_my_work_long">My Work</string>
+</resources>
+"""
+open(os.path.join(values_dir, "strings.xml"), "w").write(strings_xml)
+
 shortcuts_dir = "android/app/src/main/res/xml"
 os.makedirs(shortcuts_dir, exist_ok=True)
 shortcuts_xml = """<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    <shortcut android:shortcutId="new_issue" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/app_name" android:shortcutLongLabel="New Issue">
+    <shortcut android:shortcutId="new_issue" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_new_issue_short" android:shortcutLongLabel="@string/shortcut_new_issue_long">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://new_issue"/>
     </shortcut>
-    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="Search" android:shortcutLongLabel="Search GitHub">
+    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_search_short" android:shortcutLongLabel="@string/shortcut_search_long">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://search"/>
     </shortcut>
-    <shortcut android:shortcutId="notifications" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="Notifications" android:shortcutLongLabel="Notifications">
+    <shortcut android:shortcutId="notifications" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_notifications_short" android:shortcutLongLabel="@string/shortcut_notifications_long">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://notifications"/>
     </shortcut>
-    <shortcut android:shortcutId="my_work" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="My Work" android:shortcutLongLabel="My Work">
+    <shortcut android:shortcutId="my_work" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_my_work_short" android:shortcutLongLabel="@string/shortcut_my_work_long">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://my_work"/>
     </shortcut>
 </shortcuts>
