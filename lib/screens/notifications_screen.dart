@@ -125,7 +125,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       final subject = item['subject'] ?? {};
                       final repo = item['repository'] ?? {};
                       final unread = item['unread'] == true;
-                      return ListTile(
+                      final id = item['id']?.toString() ?? '$index';
+                      return Dismissible(
+                        key: ValueKey(id),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 20),
+                          decoration: BoxDecoration(
+                            color: AppColors.orange,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: const Icon(Icons.done_all_rounded,
+                              color: AppColors.white),
+                        ),
+                        onDismissed: (_) async {
+                          if (unread) {
+                            await widget.github.markNotificationRead(id);
+                          }
+                        },
+                        child: ListTile(
                         tileColor: AppColors.cardSurface,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(18),
@@ -168,6 +187,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             setState(() => _load(refresh: true));
                           }
                         },
+                      ),
                       );
                     },
                   );

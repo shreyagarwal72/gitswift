@@ -303,5 +303,60 @@ class GitHubService {
     );
   }
 
+  Future<void> addReaction(
+    String owner,
+    String repo,
+    int issueNumber,
+    String content,
+  ) async {
+    await _dio.post(
+      '/repos/$owner/$repo/issues/$issueNumber/reactions',
+      data: {'content': content},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> searchCode(String query) async {
+    final res = await _dio.get(
+      '/search/code',
+      queryParameters: {'q': query, 'per_page': 20},
+    );
+    return List<Map<String, dynamic>>.from(res.data['items'] ?? []);
+  }
+
+  Future<void> addPrLineComment({
+    required String owner,
+    required String repo,
+    required int prNumber,
+    required String body,
+    required String commitId,
+    required String path,
+    required int line,
+  }) async {
+    await _dio.post(
+      '/repos/$owner/$repo/pulls/$prNumber/comments',
+      data: {
+        'body': body,
+        'commit_id': commitId,
+        'path': path,
+        'line': line,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> getRepoTrafficViews(
+      String owner, String repo) async {
+    final res = await _dio.get('/repos/$owner/$repo/traffic/views');
+    return Map<String, dynamic>.from(res.data);
+  }
+
+  Future<List<Map<String, dynamic>>> getRepoContributors(
+      String owner, String repo) async {
+    final res = await _dio.get(
+      '/repos/$owner/$repo/contributors',
+      queryParameters: {'per_page': 15},
+    );
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
   void clearSessionCache() => _cache.clear();
 }
