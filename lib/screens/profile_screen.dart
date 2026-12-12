@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../install/presentation/library_screen.dart';
 import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
@@ -6,6 +7,7 @@ import '../ui/components.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'gists_screen.dart';
+import 'my_work_screen.dart';
 import '../ui/shell.dart';
 
 class ProfileScreen extends StatelessWidget {
