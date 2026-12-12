@@ -35,11 +35,17 @@ jobs:
             if [ -f "android/app/build.gradle.kts" ]; then
               sed -i 's/applicationId = "dev.gitswift.gitswift"/applicationId = "dev.gitswift.app"/' android/app/build.gradle.kts
             fi
-            if [ -f "android/app/src/main/AndroidManifest.xml" ] && ! grep -q "android.permission.INTERNET" android/app/src/main/AndroidManifest.xml; then
-              python3 -c 'p="android/app/src/main/AndroidManifest.xml"; s=open(p).read().replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <application", 1); open(p,"w").write(s)'
-            fi
-            if [ -f "android/app/src/main/AndroidManifest.xml" ] && ! grep -q "github.com" android/app/src/main/AndroidManifest.xml; then
-              python3 -c 'p="android/app/src/main/AndroidManifest.xml"; intent="<intent-filter android:autoVerify=\"true\"><action android:name=\"android.intent.action.VIEW\"/><category android:name=\"android.intent.category.DEFAULT\"/><category android:name=\"android.intent.category.BROWSABLE\"/><data android:scheme=\"https\" android:host=\"github.com\"/></intent-filter>"; s=open(p).read().replace("</activity>", intent + "\n        </activity>", 1); open(p,"w").write(s)'
+            if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+              python3 - << 'PYEOF'
+p = "android/app/src/main/AndroidManifest.xml"
+s = open(p).read()
+if "android.permission.INTERNET" not in s:
+    s = s.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
+if "github.com" not in s:
+    intent = '<intent-filter android:autoVerify="true"><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="github.com"/></intent-filter>'
+    s = s.replace("</activity>", intent + "\n        </activity>", 1)
+open(p, "w").write(s)
+PYEOF
             fi
           fi
 
