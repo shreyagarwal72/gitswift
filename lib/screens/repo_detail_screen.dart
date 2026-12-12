@@ -11,10 +11,170 @@ class RepoDetailScreen extends StatefulWidget {
   final RepoItem repo;
   final GitHubService? github;
 
-  const RepoDetailScreen({super.key, required this.repo, this.github});
+  const RepoDetailScreen({super.key, required this.repo, this.github  Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+});
 
   @override
   State<RepoDetailScreen> createState() => _RepoDetailScreenState();
+  Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
 }
 
 class _RepoDetailScreenState extends State<RepoDetailScreen>
@@ -25,15 +185,175 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
     _gh = widget.github ?? GitHubService();
+    Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}
 
   @override
   void dispose() {
     _tabController.dispose();
     super.dispose();
+    Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}
 
   @override
   Widget build(BuildContext context) {
@@ -55,19 +375,182 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Starred repository')),
                 );
-              }
-            },
+                Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+              Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+},
             icon: const Icon(Icons.star_border_rounded),
           ),
         ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
           indicatorColor: AppColors.orange,
           labelColor: AppColors.white,
           unselectedLabelColor: const Color(0xFF9CA3AF),
           tabs: const [
             Tab(text: 'Code'),
             Tab(text: 'PRs & Issues'),
+            Tab(text: 'Commits'),
+            Tab(text: 'Releases'),
             Tab(text: 'Actions'),
           ],
         ),
@@ -77,6 +560,8 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
         children: [
           _buildCodeTab(),
           _buildIssuesPrsTab(),
+          _buildCommitsTab(),
+          _buildReleasesTab(),
           ActionsScreen(
             github: _gh,
             owner: widget.repo.owner,
@@ -85,7 +570,87 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
         ],
       ),
     );
+    Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}
 
   Widget _buildCodeTab() {
     return ListView(
@@ -119,12 +684,172 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                   child: CircularProgressIndicator(color: AppColors.orange),
                 ),
               );
-            }
+              Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}
             final files = snapshot.data ?? [];
             if (files.isEmpty) {
               return const Text('No files loaded.',
                   style: TextStyle(color: AppColors.textSecondary));
-            }
+              Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}
             return Column(
               children: files.take(15).map((f) {
                 final isDir = f['type'] == 'dir';
@@ -163,11 +888,251 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                               ),
                             ),
                           );
-                        },
-                );
-              }).toList(),
+                          Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
             );
           },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+},
+                );
+                Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}).toList(),
+            );
+            Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+},
         ),
         const SizedBox(height: 20),
         const Text(
@@ -182,7 +1147,167 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
         FutureBuilder<String>(
           future: _gh.getRepoReadme(widget.repo.owner, widget.repo.name),
           builder: (context, snapshot) {
-            final md = snapshot.data ?? '# ${widget.repo.name}\n\n${widget.repo.description}';
+            final md = snapshot.data ?? '# ${widget.repo.name  Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}\n\n${widget.repo.description  Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}';
             return Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -192,11 +1317,171 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
               ),
               child: MarkdownBody(data: md),
             );
+            Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
           },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+},
         ),
       ],
     );
+    Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}
 
   Widget _buildIssuesPrsTab() {
     return FutureBuilder<List<Map<String, dynamic>>>(
@@ -206,14 +1491,174 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
           return const Center(
             child: CircularProgressIndicator(color: AppColors.orange),
           );
+          Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
         }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}
         final items = snapshot.data ?? [];
         if (items.isEmpty) {
           return const Center(
             child: Text('No open issues or PRs',
                 style: TextStyle(color: AppColors.textSecondary)),
           );
+          Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
         }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}
         return ListView.separated(
           padding: const EdgeInsets.all(20),
           itemCount: items.length,
@@ -239,7 +1684,167 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                 ),
               ),
               subtitle: Text(
-                '#${item['number']} • ${item['state']}',
+                '#${item['number']  Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+} • ${item['state']  Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}',
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -259,8 +1864,408 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                           ),
                         ),
                       );
-                    }
+                      Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}
                   : null,
+            );
+            Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+},
+        );
+        Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+},
+    );
+    Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+  Widget _buildCommitsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final commits = snapshot.data ?? [];
+        if (commits.isEmpty) {
+          return const Center(
+            child: Text('No commits found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: commits.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final c = commits[index];
+            final msg = (c['commit']?['message'] ?? '').toString().split('\n').first;
+            final sha = (c['sha'] ?? '').toString();
+            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
+              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                shortSha,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildReleasesTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final releases = snapshot.data ?? [];
+        if (releases.isEmpty) {
+          return const Center(
+            child: Text('No releases published',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: releases.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final r = releases[index];
+            return ListTile(
+              tileColor: AppColors.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: const Icon(Icons.new_releases_rounded,
+                  color: AppColors.mergedGreen),
+              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
+              subtitle: Text((r['tag_name'] ?? '').toString()),
             );
           },
         );
