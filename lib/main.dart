@@ -42,11 +42,16 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'GitSwift',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      home: _checkingAuth
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: AppTheme.themeMode,
+      builder: (_, mode, __) {
+        return MaterialApp(
+          title: 'GitSwift',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: mode,
+          home: _checkingAuth
           ? const Scaffold(
               backgroundColor: AppColors.obsidian,
               body: Center(
@@ -66,6 +71,8 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
                     setState(() => _token = null);
                   },
                 ),
+        );
+      },
     );
   }
 }
@@ -134,8 +141,43 @@ class _MainShellState extends State<MainShell> {
           _navItem(Icons.explore_rounded, 1),
           GestureDetector(
             onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Quick Create: Issue or Repo')),
+              showModalBottomSheet(
+                context: context,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                ),
+                builder: (ctx) => Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Quick Create',
+                        style: TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 12),
+                      ListTile(
+                        leading: const Icon(Icons.book_rounded,
+                            color: AppColors.orange),
+                        title: const Text('New Repository'),
+                        onTap: () => Navigator.pop(ctx),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.adjust_rounded,
+                            color: AppColors.issuePurple),
+                        title: const Text('New Issue'),
+                        onTap: () => Navigator.pop(ctx),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.code_rounded,
+                            color: AppColors.mergedGreen),
+                        title: const Text('New Gist'),
+                        onTap: () => Navigator.pop(ctx),
+                      ),
+                    ],
+                  ),
+                ),
               );
             },
             child: Container(

@@ -18,6 +18,9 @@ class AppColors {
 }
 
 class AppTheme {
+  static final ValueNotifier<ThemeMode> themeMode =
+      ValueNotifier(ThemeMode.light);
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
@@ -27,6 +30,26 @@ class AppTheme {
         primary: AppColors.orange,
         secondary: AppColors.obsidian,
         surface: AppColors.white,
+      ),
+      fontFamily: 'Roboto',
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppColors.obsidian,
+        foregroundColor: AppColors.white,
+        elevation: 0,
+      ),
+    );
+  }
+
+  static ThemeData get darkTheme {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: AppColors.obsidian,
+      colorScheme: ColorScheme.fromSeed(
+        brightness: Brightness.dark,
+        seedColor: AppColors.orange,
+        primary: AppColors.orange,
+        surface: AppColors.obsidianSurface,
       ),
       fontFamily: 'Roboto',
       appBarTheme: const AppBarTheme(

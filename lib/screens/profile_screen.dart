@@ -138,6 +138,30 @@ class ProfileScreen extends StatelessWidget {
                       },
                     ),
                     const SizedBox(height: 10),
+                    ValueListenableBuilder<ThemeMode>(
+                      valueListenable: AppTheme.themeMode,
+                      builder: (_, mode, __) {
+                        return SwitchListTile(
+                          tileColor: AppColors.cardSurface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          secondary: const Icon(Icons.dark_mode_rounded,
+                              color: AppColors.obsidian),
+                          title: const Text(
+                            'Obsidian Dark Mode',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          activeColor: AppColors.orange,
+                          value: mode == ThemeMode.dark,
+                          onChanged: (val) {
+                            AppTheme.themeMode.value =
+                                val ? ThemeMode.dark : ThemeMode.light;
+                          },
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 10),
                     ListTile(
                       tileColor: AppColors.cardSurface,
                       shape: RoundedRectangleBorder(

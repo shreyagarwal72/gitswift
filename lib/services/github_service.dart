@@ -212,5 +212,76 @@ class GitHubService {
     await _dio.put('/user/starred/$owner/$repo');
   }
 
+  Future<List<Map<String, dynamic>>> getCommits(
+    String owner,
+    String repo, {
+    String? sha,
+  }) async {
+    final res = await _dio.get(
+      '/repos/$owner/$repo/commits',
+      queryParameters: {if (sha != null) 'sha': sha, 'per_page': 20},
+    );
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  Future<List<Map<String, dynamic>>> getReleases(
+    String owner,
+    String repo,
+  ) async {
+    final res = await _dio.get(
+      '/repos/$owner/$repo/releases',
+      queryParameters: {'per_page': 15},
+    );
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  Future<void> createRepo(
+    String name,
+    String description, {
+    bool isPrivate = false,
+  }) async {
+    await _dio.post(
+      '/user/repos',
+      data: {
+        'name': name,
+        'description': description,
+        'private': isPrivate,
+      },
+    );
+  }
+
+  Future<void> createGist(
+    String filename,
+    String content,
+    String description,
+  ) async {
+    await _dio.post(
+      '/gists',
+      data: {
+        'description': description,
+        'public': false,
+        'files': {
+          filename: {'content': content}
+        },
+      },
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> searchUsers(String query) async {
+    final res = await _dio.get(
+      '/search/users',
+      queryParameters: {'q': query, 'per_page': 20},
+    );
+    return List<Map<String, dynamic>>.from(res.data['items'] ?? []);
+  }
+
+  Future<List<Map<String, dynamic>>> searchIssues(String query) async {
+    final res = await _dio.get(
+      '/search/issues',
+      queryParameters: {'q': query, 'per_page': 20},
+    );
+    return List<Map<String, dynamic>>.from(res.data['items'] ?? []);
+  }
+
   void clearSessionCache() => _cache.clear();
 }
