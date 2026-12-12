@@ -6,6 +6,7 @@ import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'open_notification.dart';
 import 'repo_detail_screen.dart';
+import '../ui/shell.dart';
 
 class HomeScreen extends StatefulWidget {
   final GitHubService github;
@@ -54,8 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: g.bg,
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          color: Gs.accent,
+        child: GsRefresh(
           onRefresh: _refresh,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(Gs.l, Gs.l, Gs.l, 120),
@@ -131,9 +131,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return GsCard(
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) =>
-              RepoDetailScreen(repo: repo, github: widget.github),
+        gsRoute(RepoDetailScreen(repo: repo, github: widget.github),
         ),
       ),
       child: Column(

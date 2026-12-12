@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
-import '../theme/app_theme.dart';
+import '../ui/components.dart';
+import '../ui/icons.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'repo_detail_screen.dart';
+import '../ui/shell.dart';
 
 class ExploreScreen extends StatefulWidget {
   final GitHubService? github;
@@ -44,226 +47,159 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final g = Gs.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bg(context),
-      body: Column(
-        children: [
-          _buildOrangeHeader(),
-          Expanded(
-            child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: _reposFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: AppColors.orange),
-                  );
-                }
-                if (snapshot.hasError) {
-                  return ErrorView(
-                    error: snapshot.error,
-                    onRetry: () => _runSearch(_searchController.text),
-                  );
-                }
-                final repos = snapshot.data ?? [];
-                if (repos.isEmpty) {
-                  return Center(
-                    child: Text('No repositories found',
-                        style: TextStyle(color: AppColors.subtext(context))),
-                  );
-                }
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
-                  itemCount: repos.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final raw = repos[index];
-                    final repo = RepoItem(
-                      name: (raw['name'] ?? '').toString(),
-                      owner: (raw['owner']?['login'] ?? '').toString(),
-                      description:
-                          (raw['description'] ?? 'No description').toString(),
-                      language: (raw['language'] ?? 'Code').toString(),
-                      stars: (raw['stargazers_count'] ?? 0) as int,
-                      forks: (raw['forks_count'] ?? 0) as int,
+      backgroundColor: g.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildHeader(g),
+            Expanded(
+              child: FutureBuilder<List<Map<String, dynamic>>>(
+                future: _reposFuture,
+                builder: (context, snapshot) {
+                  const pad = EdgeInsets.fromLTRB(Gs.l, 0, Gs.l, 120);
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return ListView(
+                      padding: pad,
+                      children: [
+                        for (var i = 0; i < 4; i++) ...[
+                          const GsSkeleton(height: 110),
+                          const SizedBox(height: Gs.s),
+                        ],
+                      ],
                     );
-                    return _buildRepoCard(repo);
-                  },
-                );
-              },
+                  }
+                  if (snapshot.hasError) {
+                    return ListView(padding: pad, children: [
+                      GsState(
+                        friendlyError(snapshot.error),
+                        onRetry: () => _runSearch(_searchController.text),
+                      ),
+                    ]);
+                  }
+                  final repos = snapshot.data ?? [];
+                  if (repos.isEmpty) {
+                    return ListView(
+                      padding: pad,
+                      children: const [GsState('No repositories found')],
+                    );
+                  }
+                  return ListView.separated(
+                    padding: pad,
+                    itemCount: repos.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: Gs.s),
+                    itemBuilder: (context, index) {
+                      final raw = repos[index];
+                      final repo = RepoItem(
+                        name: (raw['name'] ?? '').toString(),
+                        owner: (raw['owner']?['login'] ?? '').toString(),
+                        description:
+                            (raw['description'] ?? 'No description').toString(),
+                        language: (raw['language'] ?? 'Code').toString(),
+                        stars: (raw['stargazers_count'] ?? 0) as int,
+                        forks: (raw['forks_count'] ?? 0) as int,
+                      );
+                      return _buildRepoCard(g, repo);
+                    },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildOrangeHeader() {
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        MediaQuery.of(context).padding.top + 14,
-        20,
-        18,
-      ),
-      decoration: const BoxDecoration(
-        color: AppColors.orange,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(28),
-        ),
-      ),
+  Widget _buildHeader(Gs g) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gs.l, Gs.l, Gs.l, Gs.m),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Explore Repos',
-            style: TextStyle(
-              color: AppColors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 12),
+          Text('Explore Repos', style: g.title),
+          const SizedBox(height: Gs.m),
+          // GsInput has no submit handling, so the search field is built
+          // from the same tokens to keep search-on-submit.
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             decoration: BoxDecoration(
-              color: AppColors.white,
-              borderRadius: BorderRadius.circular(16),
+              color: g.sunken,
+              borderRadius: BorderRadius.circular(Gs.radius),
             ),
-            child: TextField(
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              onSubmitted: _runSearch,
-              style: const TextStyle(color: AppColors.obsidian),
-              decoration: InputDecoration(
-                icon: Icon(Icons.search_rounded, color: AppColors.subtext(context)),
-                hintText: 'Search GitHub repositories...',
-                border: InputBorder.none,
-              ),
+            child: Row(
+              children: [
+                Icon(Icons.search_rounded, color: g.muted, size: 22),
+                const SizedBox(width: Gs.s),
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: _runSearch,
+                    style: g.body,
+                    cursorColor: Gs.accent,
+                    decoration: InputDecoration.collapsed(
+                        hintText: 'Search GitHub repositories...',
+                        hintStyle: g.caption),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 34,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _filterLabels.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final selected = _selectedFilter == index;
-                return GestureDetector(
-                  onTap: () {
-                    _searchController.clear();
-                    setState(() => _selectedFilter = index);
-                    _runSearch(_filters[index]);
-                  },
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppColors.obsidian
-                          : AppColors.white.withOpacity(0.22),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Text(
-                      _filterLabels[index],
-                      style: const TextStyle(
-                        color: AppColors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
+          const SizedBox(height: Gs.m),
+          GsTabs(
+            labels: _filterLabels,
+            selected: _selectedFilter,
+            onChanged: (index) {
+              _searchController.clear();
+              setState(() => _selectedFilter = index);
+              _runSearch(_filters[index]);
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _buildRepoCard(RepoItem repo) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderCol(context)),
-      ),
+  Widget _buildRepoCard(Gs g, RepoItem repo) {
+    return GsCard(
+      onTap: () {
+        Navigator.push(
+          context,
+          gsRoute(RepoDetailScreen(repo: repo, github: _gh)),
+        );
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              GsIcon(GsGlyph.repo, color: g.muted),
+              const SizedBox(width: Gs.s),
               Expanded(
-                child: Text(
-                  repo.fullName,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                    color: AppColors.text(context),
-                  ),
-                ),
-              ),
-              GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => RepoDetailScreen(repo: repo, github: _gh),
-                    ),
-                  );
-                },
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.obsidian,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Text(
-                    'View',
-                    style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+                child: Text(repo.fullName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: g.heading),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            repo.description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.subtext(context),
-            ),
-          ),
-          const SizedBox(height: 12),
+          Text(repo.description,
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: g.caption),
+          const SizedBox(height: Gs.m),
           Row(
             children: [
-              Text(
-                repo.language,
-                style: TextStyle(
-                    fontSize: 12, color: AppColors.subtext(context)),
-              ),
-              const SizedBox(width: 16),
-              const Icon(Icons.star_rounded, size: 16, color: AppColors.orange),
+              Text(repo.language, style: g.caption),
+              const SizedBox(width: Gs.m),
+              GsIcon(GsGlyph.star, size: 16, color: Gs.accent),
               const SizedBox(width: 4),
-              Text(
-                '${repo.stars}',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text(context),
-                ),
-              ),
+              Text('${repo.stars}',
+                  style: g.caption
+                      .copyWith(fontWeight: FontWeight.w600, color: g.text)),
             ],
           ),
         ],

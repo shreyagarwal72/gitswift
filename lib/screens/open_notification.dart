@@ -3,6 +3,7 @@ import '../services/github_service.dart';
 import 'detail_screen.dart';
 import 'issue_screen.dart';
 import 'pr_detail_screen.dart';
+import '../ui/shell.dart';
 
 /// Opens the pull request or issue behind a notification.
 Future<void> openNotification(
@@ -18,8 +19,7 @@ Future<void> openNotification(
   if (number != null && (type == 'PullRequest' || type == 'Issue')) {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => type == 'PullRequest'
+      gsRoute(type == 'PullRequest'
             ? PrDetailScreen(
                 github: github,
                 owner: full[0],

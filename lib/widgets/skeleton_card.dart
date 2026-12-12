@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../theme/app_theme.dart';
+import '../ui/components.dart';
+import '../ui/tokens.dart';
 
 class SkeletonCard extends StatefulWidget {
   final double height;
@@ -36,9 +37,8 @@ class _SkeletonCardState extends State<SkeletonCard>
       child: Container(
         height: widget.height,
         decoration: BoxDecoration(
-          color: AppColors.surface(context),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.borderCol(context)),
+          color: Gs.of(context).sunken,
+          borderRadius: BorderRadius.circular(Gs.radius),
         ),
       ),
     );
@@ -61,37 +61,8 @@ class EmptyStateCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 42, color: AppColors.subtext(context)),
-            const SizedBox(height: 12),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.subtext(context),
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            if (onRetry != null) ...[
-              const SizedBox(height: 14),
-              ElevatedButton(
-                onPressed: onRetry,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.orange,
-                  foregroundColor: AppColors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                ),
-                child: const Text('Retry'),
-              ),
-            ],
-          ],
-        ),
+        padding: const EdgeInsets.all(Gs.l),
+        child: GsState(message, onRetry: onRetry),
       ),
     );
   }

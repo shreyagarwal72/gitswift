@@ -13,6 +13,7 @@ import 'theme/app_theme.dart';
 import 'ui/components.dart';
 import 'ui/tokens.dart';
 import 'widgets/common.dart';
+import 'ui/shell.dart';
 
 void main() {
   runApp(const GitSwiftApp());
@@ -57,8 +58,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
     final segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
     if (uri.host != 'github.com' || segs.length < 2) return;
     nav.push(
-      MaterialPageRoute(
-        builder: (_) => RepoDetailScreen(
+      gsRoute(RepoDetailScreen(
           repo: RepoItem(
             name: segs[1],
             owner: segs[0],
@@ -105,8 +105,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
 
   void _addAccount() {
     _navKey.currentState?.push(
-      MaterialPageRoute(
-        builder: (_) => LoginScreen(
+      gsRoute(LoginScreen(
           onAuthenticated: (token, _) {
             _navKey.currentState?.popUntil((r) => r.isFirst);
             _setToken(token);
@@ -140,10 +139,12 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
           darkTheme: AppTheme.darkTheme,
           themeMode: mode,
           home: _checkingAuth
-          ? const Scaffold(
-              backgroundColor: AppColors.obsidian,
-              body: Center(
-                child: CircularProgressIndicator(color: AppColors.orange),
+          ? Builder(
+              builder: (ctx) => Scaffold(
+                backgroundColor: Gs.of(ctx).bg,
+                body: const Center(
+                  child: CircularProgressIndicator(color: Gs.accent),
+                ),
               ),
             )
           : _token == null
@@ -200,6 +201,7 @@ class _MainShellState extends State<MainShell> {
     ];
 
     return Scaffold(
+      backgroundColor: Gs.of(context).bg,
       body: Stack(
         children: [
           AnimatedSwitcher(
@@ -264,30 +266,20 @@ class _MainShellState extends State<MainShell> {
   void _showCreateRepoDialog() {
     final nameCtrl = TextEditingController();
     final descCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New Repository'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(hintText: 'Repository name'),
-            ),
-            TextField(
-              controller: descCtrl,
-              decoration: const InputDecoration(hintText: 'Description'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
+    showGsDialog<void>(
+      context,
+      title: 'New Repository',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GsInput(controller: nameCtrl, hint: 'Repository name'),
+          const SizedBox(height: Gs.s),
+          GsInput(controller: descCtrl, hint: 'Description'),
+        ],
+      ),
+      actions: (ctx) => [
+          GsButton('Create',
+            onTap: () async {
               if (nameCtrl.text.trim().isEmpty) return;
               final ok = await runAction(
                 context,
@@ -300,42 +292,30 @@ class _MainShellState extends State<MainShell> {
               if (!ok) return;
               if (ctx.mounted) Navigator.pop(ctx);
               if (mounted) setState(() => _reloads++);
-            },
-            child: const Text('Create'),
-          ),
+            }),
+          GsButton('Cancel',
+              primary: false, onTap: () => Navigator.pop(ctx)),
         ],
-      ),
     );
   }
 
   void _showCreateGistDialog() {
     final fileCtrl = TextEditingController(text: 'snippet.dart');
     final codeCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New Gist'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: fileCtrl,
-              decoration: const InputDecoration(hintText: 'Filename'),
-            ),
-            TextField(
-              controller: codeCtrl,
-              maxLines: 4,
-              decoration: const InputDecoration(hintText: 'Code snippet...'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
+    showGsDialog<void>(
+      context,
+      title: 'New Gist',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GsInput(controller: fileCtrl, hint: 'Filename'),
+          const SizedBox(height: Gs.s),
+          GsInput(controller: codeCtrl, hint: 'Code snippet...', maxLines: 4),
+        ],
+      ),
+      actions: (ctx) => [
+          GsButton('Create',
+            onTap: () async {
               if (codeCtrl.text.trim().isEmpty) return;
               final ok = await runAction(
                 context,
@@ -347,11 +327,10 @@ class _MainShellState extends State<MainShell> {
                 success: 'Gist created!',
               );
               if (ok && ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Create'),
-          ),
+            }),
+          GsButton('Cancel',
+              primary: false, onTap: () => Navigator.pop(ctx)),
         ],
-      ),
     );
   }
 }

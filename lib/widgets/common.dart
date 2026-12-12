@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../ui/shell.dart';
 import 'skeleton_card.dart';
 
 /// Turns API exceptions into messages a person can act on.
@@ -24,15 +25,14 @@ Future<bool> runAction(
   Future<void> Function() action, {
   String? success,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
   try {
     await action();
     if (success != null) {
-      messenger.showSnackBar(SnackBar(content: Text(success)));
+      showGsToast(context, success);
     }
     return true;
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    if (context.mounted) showGsToast(context, friendlyError(e), error: true);
     return false;
   }
 }

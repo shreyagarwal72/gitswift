@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
-import '../theme/app_theme.dart';
+import '../ui/components.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 
 class ActionsScreen extends StatefulWidget {
@@ -34,30 +35,37 @@ class _ActionsScreenState extends State<ActionsScreen> {
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.orange),
+          return ListView(
+            padding: const EdgeInsets.all(Gs.l),
+            children: const [
+              GsSkeleton(height: 72),
+              SizedBox(height: 10),
+              GsSkeleton(height: 72),
+              SizedBox(height: 10),
+              GsSkeleton(height: 72),
+            ],
           );
         }
         if (snapshot.hasError) {
-          return ErrorView(
-            error: snapshot.error,
+          return Padding(
+            padding: const EdgeInsets.all(Gs.l),
+            child: GsState(
+            friendlyError(snapshot.error),
             onRetry: () => setState(() {
               _future =
                   widget.github.getWorkflowRuns(widget.owner, widget.repo);
             }),
-          );
+          ));
         }
         final runs = snapshot.data ?? [];
         if (runs.isEmpty) {
-          return Center(
-            child: Text(
-              'No workflow runs found',
-              style: TextStyle(color: AppColors.subtext(context)),
-            ),
+          return const Padding(
+            padding: EdgeInsets.all(Gs.l),
+            child: GsState('No workflow runs found'),
           );
         }
         return ListView.separated(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(Gs.l),
           itemCount: runs.length,
           separatorBuilder: (_, __) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
@@ -66,17 +74,13 @@ class _ActionsScreenState extends State<ActionsScreen> {
             final isSuccess = conclusion == 'success';
             final isFailure = conclusion == 'failure';
             final color = isSuccess
-                ? AppColors.mergedGreen
+                ? const Color(0xFF22C55E)
                 : isFailure
-                    ? Colors.redAccent
-                    : AppColors.orange;
+                    ? Gs.danger
+                    : Gs.accent;
 
-            return Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.surface(context),
-                borderRadius: BorderRadius.circular(18),
-              ),
+            final g = Gs.of(context);
+            return GsCard(
               child: Row(
                 children: [
                   Icon(
@@ -92,30 +96,19 @@ class _ActionsScreenState extends State<ActionsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          (run['name'] ?? 'Workflow').toString(),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                            color: AppColors.text(context),
-                          ),
-                        ),
-                        Text(
-                          '${run['head_branch'] ?? 'main'} • $conclusion',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.subtext(context),
-                          ),
-                        ),
+                        Text((run['name'] ?? 'Workflow').toString(),
+                            style: g.body.copyWith(fontWeight: FontWeight.w700)),
+                        Text('${run['head_branch'] ?? 'main'} • $conclusion',
+                            style: g.caption),
                       ],
                     ),
                   ),
                   if (isFailure)
-                    IconButton(
-                      tooltip: 'Re-run',
-                      icon: const Icon(Icons.refresh_rounded,
-                          color: AppColors.orange),
-                      onPressed: () => runAction(
+                    GsIconButton(
+                      Icons.refresh_rounded,
+                      label: 'Re-run',
+                      color: Gs.accent,
+                      onTap: () => runAction(
                         context,
                         () => widget.github.rerunWorkflow(
                           widget.owner,

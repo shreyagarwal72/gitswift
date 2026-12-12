@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
+import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 
@@ -166,9 +167,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Clipboard.setData(const ClipboardData(
                   text: 'https://github.com/settings/tokens/new'));
               Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Token URL copied to clipboard!')),
-              );
+              showGsToast(context, 'Token URL copied to clipboard!');
             }),
           ),
         ],
@@ -189,7 +188,7 @@ class _LoginScreenState extends State<LoginScreen> {
               BoxDecoration(color: g.sunken, shape: BoxShape.circle),
           child: Text(num,
               style: g.caption
-                  .copyWith(color: Gs.accent, fontWeight: FontWeight.w800)),
+                  .copyWith(color: g.accentText, fontWeight: FontWeight.w800)),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -242,7 +241,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text('How to get one?',
                       style: g.caption.copyWith(
-                          color: Gs.accent, fontWeight: FontWeight.w700)),
+                          color: g.accentText, fontWeight: FontWeight.w700)),
                 ),
               ),
             ],

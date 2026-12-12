@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
-import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'detail_screen.dart';
+import '../ui/components.dart';
+import '../ui/shell.dart';
+import '../ui/tokens.dart';
 
 class GistsScreen extends StatefulWidget {
   final GitHubService github;
@@ -19,73 +21,64 @@ class _GistsScreenState extends State<GistsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg(context),
-      appBar: AppBar(
-        backgroundColor: AppColors.obsidian,
-        foregroundColor: AppColors.white,
-        title: const Text('My Gists',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      ),
+    return GsScaffold(
+      title: 'My Gists',
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.orange),
+            return ListView(
+              padding: const EdgeInsets.all(Gs.l),
+              children: const [
+                GsSkeleton(height: 64),
+                SizedBox(height: 10),
+                GsSkeleton(height: 64),
+                SizedBox(height: 10),
+                GsSkeleton(height: 64),
+              ],
             );
           }
           if (snapshot.hasError) {
-            return ErrorView(
-              error: snapshot.error,
-              onRetry: () => setState(() {
-                _future = widget.github.getUserGists();
-              }),
+            return Padding(
+              padding: const EdgeInsets.all(Gs.l),
+              child: GsState(
+                friendlyError(snapshot.error),
+                onRetry: () => setState(() {
+                  _future = widget.github.getUserGists();
+                }),
+              ),
             );
           }
           final gists = snapshot.data ?? [];
           if (gists.isEmpty) {
-            return Center(
-              child: Text('No gists found',
-                  style: TextStyle(color: AppColors.subtext(context))),
+            return const Padding(
+              padding: EdgeInsets.all(Gs.l),
+              child: GsState('No gists found'),
             );
           }
           return ListView.separated(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(Gs.l),
             itemCount: gists.length,
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
               final g = gists[index];
               final files = (g['files'] as Map?)?.keys.join(', ') ?? 'gist';
               final desc = (g['description'] ?? 'No description').toString();
-              return ListTile(
+              return GsRow(
+                card: true,
+                icon: Icons.snippet_folder_rounded,
+                iconColor: Gs.accent,
+                title: files,
+                subtitle: desc,
+                mono: true,
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => DetailScreen(
-                      title: 'Gist',
-                      body: '**$files**\n\n$desc',
-                      url: (g['html_url'] ?? '').toString(),
-                    ),
-                  ),
+                  gsRoute(DetailScreen(
+                    title: 'Gist',
+                    body: '**$files**\n\n$desc',
+                    url: (g['html_url'] ?? '').toString(),
+                  )),
                 ),
-                tileColor: AppColors.surface(context),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                leading:
-                    const Icon(Icons.snippet_folder_rounded, color: AppColors.orange),
-                title: Text(
-                  files,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                ),
-                subtitle: Text(desc, maxLines: 1, overflow: TextOverflow.ellipsis),
               );
             },
           );

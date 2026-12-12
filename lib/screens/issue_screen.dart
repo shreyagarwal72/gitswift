@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../services/github_service.dart';
+import '../ui/components.dart';
+import '../ui/shell.dart';
+import '../ui/tokens.dart';
 import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
+import '../widgets/dialogs.dart';
 import 'detail_screen.dart';
 
 class IssueScreen extends StatefulWidget {
@@ -47,22 +51,15 @@ class _IssueScreenState extends State<IssueScreen> {
 
   Future<void> _comment() async {
     var text = '';
-    final send = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add comment'),
-        content: TextField(maxLines: 5, onChanged: (v) => text = v),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Comment'),
-          ),
-        ],
-      ),
+    final send = await showGsDialog<bool>(
+      context,
+      title: 'Add comment',
+      content: GsInput(
+          hint: 'Write a comment', maxLines: 5, onChanged: (v) => text = v),
+      actions: (ctx) => [
+        GsButton('Comment', onTap: () => Navigator.pop(ctx, true)),
+        GsButton('Cancel', primary: false, onTap: () => Navigator.pop(ctx)),
+      ],
     );
     if (send != true || text.trim().isEmpty || !mounted) return;
     final ok = await runAction(
@@ -75,48 +72,64 @@ class _IssueScreenState extends State<IssueScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('#${widget.number}'),
-        actions: [
-          IconButton(
-            tooltip: 'Open on GitHub',
-            onPressed: () => openUrl(
-                'https://github.com/${widget.owner}/${widget.repo}/issues/${widget.number}'),
-            icon: const Icon(Icons.open_in_browser_rounded),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _comment,
-        child: const Icon(Icons.add_comment_rounded),
-      ),
+    final g = Gs.of(context);
+    return GsScaffold(
+      title: '#${widget.number}',
+      actions: [
+        GsIconButton(
+          Icons.add_comment_rounded,
+          label: 'Add comment',
+          color: Gs.accent,
+          onTap: _comment,
+        ),
+        GsIconButton(
+          Icons.open_in_browser_rounded,
+          label: 'Open on GitHub',
+          onTap: () => openUrl(
+              'https://github.com/${widget.owner}/${widget.repo}/issues/${widget.number}'),
+        ),
+      ],
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _thread,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return ListView(
+              padding: const EdgeInsets.all(Gs.l),
+              children: const [
+                GsSkeleton(height: 60),
+                SizedBox(height: 12),
+                GsSkeleton(height: 120),
+              ],
+            );
           }
           if (snapshot.hasError) {
-            return ErrorView(
-                error: snapshot.error, onRetry: () => setState(_load));
+            return Padding(
+              padding: const EdgeInsets.all(Gs.l),
+              child: GsState(friendlyError(snapshot.error),
+                  onRetry: () => setState(_load)),
+            );
           }
           final thread = snapshot.data!;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 90),
+            padding: const EdgeInsets.fromLTRB(Gs.l, 0, Gs.l, 90),
             children: [
-              Text((thread.first['title'] ?? '').toString(),
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w700)),
+              Text((thread.first['title'] ?? '').toString(), style: g.title),
               for (final entry in thread) ...[
-                const Divider(height: 32),
-                Text((entry['user']?['login'] ?? '').toString(),
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                MarkdownBody(
-                  data: cleanGitHubMarkdown(
-                      (entry['body'] ?? '_No description_').toString()),
-                  onTapLink: (_, href, __) => openUrl(href ?? ''),
+                const SizedBox(height: Gs.m),
+                GsCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text((entry['user']?['login'] ?? '').toString(),
+                          style: g.heading),
+                      const SizedBox(height: 8),
+                      MarkdownBody(
+                        data: cleanGitHubMarkdown(
+                            (entry['body'] ?? '_No description_').toString()),
+                        onTapLink: (_, href, __) => openUrl(href ?? ''),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ],

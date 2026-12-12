@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
-import '../theme/app_theme.dart';
+import '../ui/components.dart';
+import '../ui/shell.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 
 class PrDetailScreen extends StatefulWidget {
@@ -46,16 +48,12 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
         widget.number,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pull Request merged!')),
-        );
+        showGsToast(context, 'Pull Request merged!');
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyError(e))),
-        );
+        showGsToast(context, friendlyError(e), error: true);
       }
     } finally {
       if (mounted) setState(() => _merging = false);
@@ -64,29 +62,16 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg(context),
-      appBar: AppBar(
-        backgroundColor: AppColors.obsidian,
-        foregroundColor: AppColors.white,
-        title: Text(
-          'PR #${widget.number}',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-      ),
+    final g = Gs.of(context);
+    return GsScaffold(
+      title: 'PR #${widget.number}',
       body: Column(
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            color: AppColors.surface(context),
-            child: Text(
-              widget.title,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.text(context),
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Gs.l, 0, Gs.l, Gs.m),
+            child: SizedBox(
+              width: double.infinity,
+              child: GsCard(child: Text(widget.title, style: g.heading)),
             ),
           ),
           Expanded(
@@ -94,22 +79,30 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
               future: _filesFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: AppColors.orange),
+                  return ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: Gs.l),
+                    children: const [
+                      GsSkeleton(height: 120),
+                      SizedBox(height: 12),
+                      GsSkeleton(height: 120),
+                    ],
                   );
                 }
                 if (snapshot.hasError) {
-                  return Center(child: Text(friendlyError(snapshot.error)));
+                  return Padding(
+                    padding: const EdgeInsets.all(Gs.l),
+                    child: GsState(friendlyError(snapshot.error)),
+                  );
                 }
                 final files = snapshot.data ?? [];
                 if (files.isEmpty) {
-                  return Center(
-                    child: Text('No changed files',
-                        style: TextStyle(color: AppColors.subtext(context))),
+                  return const Padding(
+                    padding: EdgeInsets.all(Gs.l),
+                    child: GsState('No changed files'),
                   );
                 }
                 return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+                  padding: const EdgeInsets.fromLTRB(Gs.l, 0, Gs.l, 100),
                   itemCount: files.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
@@ -117,34 +110,27 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
                     final patch = (f['patch'] ?? '').toString();
                     return Container(
                       decoration: BoxDecoration(
-                        color: AppColors.obsidian,
-                        borderRadius: BorderRadius.circular(16),
+                        color: g.surface,
+                        borderRadius: BorderRadius.circular(Gs.radius),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Padding(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.all(Gs.m),
                             child: Row(
                               children: [
                                 Expanded(
                                   child: Text(
                                     (f['filename'] ?? '').toString(),
-                                    style: const TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 12,
-                                      color: AppColors.white,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                    style: g.code
+                                        .copyWith(fontWeight: FontWeight.w600),
                                   ),
                                 ),
                                 Text(
                                   '+${f['additions'] ?? 0} -${f['deletions'] ?? 0}',
-                                  style: const TextStyle(
-                                    fontFamily: 'monospace',
-                                    fontSize: 11,
-                                    color: AppColors.orange,
-                                  ),
+                                  style:
+                                      g.code.copyWith(color: g.accentText),
                                 ),
                               ],
                             ),
@@ -152,7 +138,8 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
                           if (patch.isNotEmpty)
                             SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                              padding: const EdgeInsets.fromLTRB(
+                                  Gs.m, 0, Gs.m, Gs.m),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: patch.split('\n').map((line) {
@@ -160,14 +147,13 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
                                   final isDel = line.startsWith('-');
                                   return Text(
                                     line,
-                                    style: TextStyle(
-                                      fontFamily: 'monospace',
+                                    style: g.code.copyWith(
                                       fontSize: 11.5,
                                       color: isAdd
-                                          ? const Color(0xFF4ADE80)
+                                          ? const Color(0xFF22C55E)
                                           : isDel
-                                              ? const Color(0xFFF87171)
-                                              : const Color(0xFFD1D5DB),
+                                              ? Gs.danger
+                                              : g.muted,
                                     ),
                                   );
                                 }).toList(),
@@ -183,63 +169,36 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-          child: Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 50,
-                  child: OutlinedButton.icon(
-                    onPressed: _merging
-                        ? null
-                        : () => runAction(
-                              context,
-                              () => widget.github.submitPrReview(
-                                owner: widget.owner,
-                                repo: widget.repo,
-                                prNumber: widget.number,
-                                event: 'APPROVE',
-                              ),
-                              success: 'Pull Request approved!',
-                            ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.mergedGreen,
-                      side: const BorderSide(color: AppColors.mergedGreen),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(25),
-                      ),
-                    ),
-                    icon: const Icon(Icons.check_rounded),
-                    label: const Text('Approve',
-                        style: TextStyle(fontWeight: FontWeight.w700)),
-                  ),
-                ),
+      bottom: Padding(
+        padding: const EdgeInsets.fromLTRB(Gs.l, Gs.s, Gs.l, Gs.m),
+        child: Row(
+          children: [
+            Expanded(
+              child: GsButton(
+                'Approve',
+                primary: false,
+                onTap: _merging
+                    ? null
+                    : () => runAction(
+                          context,
+                          () => widget.github.submitPrReview(
+                            owner: widget.owner,
+                            repo: widget.repo,
+                            prNumber: widget.number,
+                            event: 'APPROVE',
+                          ),
+                          success: 'Pull Request approved!',
+                        ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: SizedBox(
-                  height: 50,
-                  child: ElevatedButton.icon(
-                    onPressed: _merging ? null : _mergePr,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.orange,
-                      foregroundColor: AppColors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(25),
-                      ),
-                    ),
-                    icon: const Icon(Icons.merge_rounded),
-                    label: Text(
-                      _merging ? 'Merging...' : 'Merge',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: GsButton(
+                _merging ? 'Merging...' : 'Merge',
+                onTap: _merging ? null : _mergePr,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

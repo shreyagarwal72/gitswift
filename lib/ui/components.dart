@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'icons.dart';
 import 'tokens.dart';
 
 /// Press-to-shrink feedback used by every tappable component.
@@ -198,7 +199,8 @@ class GsIconButton extends StatelessWidget {
 
 /// Tappable list row: leading icon, title, optional subtitle.
 class GsRow extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
+  final GsGlyph? glyph;
   final Color? iconColor;
   final String title;
   final String? subtitle;
@@ -207,7 +209,8 @@ class GsRow extends StatelessWidget {
   final VoidCallback? onTap;
   const GsRow({
     super.key,
-    required this.icon,
+    this.icon,
+    this.glyph,
     this.iconColor,
     required this.title,
     this.subtitle,
@@ -231,7 +234,10 @@ class GsRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: Gs.m, vertical: 10),
         child: Row(
           children: [
-            Icon(icon, color: iconColor ?? g.muted, size: 22),
+            if (glyph != null)
+              GsIcon(glyph!, color: iconColor ?? g.muted)
+            else
+              Icon(icon, color: iconColor ?? g.muted, size: 22),
             const SizedBox(width: Gs.m),
             Expanded(
               child: Column(

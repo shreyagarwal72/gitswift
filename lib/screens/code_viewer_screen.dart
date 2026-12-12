@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../services/github_service.dart';
-import '../theme/app_theme.dart';
+import '../ui/components.dart';
+import '../ui/shell.dart';
+import '../ui/tokens.dart';
 import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
 
@@ -66,25 +68,14 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
   Future<void> _commitChanges() async {
     final msgCtrl =
         TextEditingController(text: 'Update ${widget.fileName} via GitSwift');
-    final msg = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Commit Changes'),
-        content: TextField(
-          controller: msgCtrl,
-          decoration: const InputDecoration(hintText: 'Commit message'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, msgCtrl.text.trim()),
-            child: const Text('Commit'),
-          ),
-        ],
-      ),
+    final msg = await showGsDialog<String>(
+      context,
+      title: 'Commit Changes',
+      content: GsInput(controller: msgCtrl, hint: 'Commit message'),
+      actions: (ctx) => [
+        GsButton('Commit', onTap: () => Navigator.pop(ctx, msgCtrl.text.trim())),
+        GsButton('Cancel', primary: false, onTap: () => Navigator.pop(ctx)),
+      ],
     );
     if (msg == null || msg.isEmpty) return;
 
@@ -103,15 +94,11 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
       _saved = _editorController.text;
       if (mounted) {
         setState(() => _editing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Committed to repository!')),
-        );
+        showGsToast(context, 'Committed to repository!');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyError(e))),
-        );
+        showGsToast(context, friendlyError(e), error: true);
       }
     } finally {
       if (mounted) setState(() => _committing = false);
@@ -119,24 +106,13 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
   }
 
   Future<void> _delete() async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Delete ${widget.fileName}?'),
-        content: const Text('This commits the deletion to the repository.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final sure = await gsConfirm(
+      context,
+      'Delete ${widget.fileName}?',
+      message: 'This commits the deletion to the repository.',
+      confirm: 'Delete',
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     final ok = await runAction(
       context,
       () => widget.github!.deleteFile(
@@ -164,77 +140,77 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
   }
 
   Future<void> _confirmLeave() async {
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Discard unsaved changes?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Keep editing'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
+    final leave = await gsConfirm(
+      context,
+      'Discard unsaved changes?',
+      confirm: 'Discard',
+      cancel: 'Keep editing',
     );
-    if (leave == true && mounted) {
+    if (leave && mounted) {
       _editorController.text = _saved;
       setState(() => _editing = false);
     }
   }
 
   Widget _buildEditor() {
+    final g = Gs.of(context);
     final symbols = _isMarkdown
         ? ['# ', '**', '_', '`', '- ', '[](url)', '```\n']
         : ['  ', '{', '}', '(', ')', '[', ']', ';', '=', '"'];
     return Column(
       children: [
         Expanded(
-          child: TextField(
-            controller: _editorController,
-            undoController: _undo,
-            onChanged: (_) => setState(() {}),
-            maxLines: null,
-            expands: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 13,
-              color: AppColors.white,
-              height: 1.5,
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(Gs.m, 0, Gs.m, Gs.s),
+            decoration: BoxDecoration(
+              color: g.sunken,
+              borderRadius: BorderRadius.circular(Gs.radius),
             ),
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              contentPadding: EdgeInsets.all(16),
+            child: TextField(
+              controller: _editorController,
+              undoController: _undo,
+              onChanged: (_) => setState(() {}),
+              maxLines: null,
+              expands: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              cursorColor: Gs.accent,
+              style: g.code.copyWith(fontSize: 13, height: 1.5),
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.all(16),
+              ),
             ),
           ),
         ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: Gs.s),
           child: Row(
             children: [
-              IconButton(
-                color: AppColors.white,
-                onPressed: _undo.undo,
-                icon: const Icon(Icons.undo_rounded),
-              ),
-              IconButton(
-                color: AppColors.white,
-                onPressed: _undo.redo,
-                icon: const Icon(Icons.redo_rounded),
-              ),
+              GsIconButton(Icons.undo_rounded, label: 'Undo', onTap: _undo.undo),
+              GsIconButton(Icons.redo_rounded, label: 'Redo', onTap: _undo.redo),
               for (final s in symbols)
-                TextButton(
-                  onPressed: () => _insert(s),
-                  child: Text(s.trim().isEmpty ? 'Tab' : s.trim()),
+                Padding(
+                  padding: const EdgeInsets.only(left: Gs.s),
+                  child: Pressable(
+                    onTap: () => _insert(s),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: Gs.m, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: g.sunken,
+                        borderRadius: BorderRadius.circular(Gs.pill),
+                      ),
+                      child: Text(s.trim().isEmpty ? 'Tab' : s.trim(),
+                          style: g.code),
+                    ),
+                  ),
                 ),
             ],
           ),
         ),
+        const SizedBox(height: Gs.s),
       ],
     );
   }
@@ -243,129 +219,107 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
   Widget build(BuildContext context) {
     final currentText = _editorController.text;
     final lines = currentText.split('\n');
+    final g = Gs.of(context);
 
     return PopScope(
       canPop: !_editing || _editorController.text == _saved,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _confirmLeave();
       },
-      child: Scaffold(
-      backgroundColor: _previewMd && !_editing
-          ? AppColors.bg(context)
-          : AppColors.obsidian,
-      appBar: AppBar(
-        backgroundColor: AppColors.obsidian,
-        foregroundColor: AppColors.white,
-        title: Text(
-          widget.fileName,
-          style: const TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+      child: GsScaffold(
+        title: widget.fileName,
         actions: [
           if (_isMarkdown && !_editing)
-            IconButton(
-              tooltip: _previewMd ? 'View Raw' : 'Preview Markdown',
-              icon: Icon(
-                _previewMd ? Icons.code_rounded : Icons.visibility_rounded,
-                size: 20,
-              ),
-              onPressed: () => setState(() => _previewMd = !_previewMd),
+            GsIconButton(
+              _previewMd ? Icons.code_rounded : Icons.visibility_rounded,
+              label: _previewMd ? 'View Raw' : 'Preview Markdown',
+              onTap: () => setState(() => _previewMd = !_previewMd),
             ),
           if (_canCommit)
-            IconButton(
-              tooltip: _editing ? 'Cancel Edit' : 'Edit File',
-              icon: Icon(
-                _editing ? Icons.close_rounded : Icons.edit_rounded,
-                size: 20,
-              ),
-              onPressed: () => setState(() {
+            GsIconButton(
+              _editing ? Icons.close_rounded : Icons.edit_rounded,
+              label: _editing ? 'Cancel Edit' : 'Edit File',
+              onTap: () => setState(() {
                 if (_editing) _editorController.text = _saved;
                 _editing = !_editing;
               }),
             ),
           if (_editing)
-            IconButton(
-              tooltip: 'Commit',
-              icon: _committing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.orange,
+            _committing
+                ? const SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Gs.accent,
+                        ),
                       ),
-                    )
-                  : const Icon(Icons.check_rounded, color: AppColors.orange),
-              onPressed: _committing ? null : _commitChanges,
-            ),
+                    ),
+                  )
+                : GsIconButton(
+                    Icons.check_rounded,
+                    label: 'Commit',
+                    color: Gs.accent,
+                    onTap: _commitChanges,
+                  ),
           if (_canCommit && !_editing)
-            IconButton(
-              tooltip: 'Delete file',
-              icon: const Icon(Icons.delete_outline_rounded, size: 20),
-              onPressed: _delete,
+            GsIconButton(
+              Icons.delete_outline_rounded,
+              label: 'Delete file',
+              onTap: _delete,
             ),
-          IconButton(
-            tooltip: 'Copy',
-            icon: const Icon(Icons.copy_rounded, size: 20),
-            onPressed: () {
+          GsIconButton(
+            Icons.copy_rounded,
+            label: 'Copy',
+            onTap: () {
               Clipboard.setData(ClipboardData(text: currentText));
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Copied to clipboard')),
-              );
+              showGsToast(context, 'Copied to clipboard');
             },
           ),
         ],
-      ),
-      body: _editing
-          ? _buildEditor()
-          : _previewMd
-              ? SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: MarkdownBody(
-                    data: cleanGitHubMarkdown(currentText),
-                    selectable: true,
-                  ),
-                )
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: List.generate(lines.length, (i) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: 40,
-                              child: Text(
-                                '${i + 1}',
-                                style: const TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 12,
-                                  color: Color(0xFF6B7280),
+        body: _editing
+            ? _buildEditor()
+            : _previewMd
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: MarkdownBody(
+                      data: cleanGitHubMarkdown(currentText),
+                      selectable: true,
+                    ),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: List.generate(lines.length, (i) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: 40,
+                                child: Text(
+                                  '${i + 1}',
+                                  style: g.code
+                                      .copyWith(fontSize: 12, color: g.muted),
                                 ),
                               ),
-                            ),
-                            Text(
-                              lines[i],
-                              style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 12.5,
-                                color: AppColors.white,
-                                height: 1.5,
+                              Text(
+                                lines[i],
+                                style: g.code.copyWith(height: 1.5),
                               ),
-                            ),
-                          ],
-                        );
-                      }),
+                            ],
+                          );
+                        }),
+                      ),
                     ),
                   ),
-                ),
-    ),
+      ),
     );
   }
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../ui/components.dart';
+import '../ui/shell.dart';
 import '../utils/markdown_helper.dart';
 
 Future<void> openUrl(String url) async {
@@ -25,18 +27,16 @@ class DetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title, style: const TextStyle(fontSize: 16)),
-        actions: [
-          if (url.isNotEmpty)
-            IconButton(
-              tooltip: 'Open on GitHub',
-              onPressed: () => openUrl(url),
-              icon: const Icon(Icons.open_in_browser_rounded),
-            ),
-        ],
-      ),
+    return GsScaffold(
+      title: title,
+      actions: [
+        if (url.isNotEmpty)
+          GsIconButton(
+            Icons.open_in_browser_rounded,
+            label: 'Open on GitHub',
+            onTap: () => openUrl(url),
+          ),
+      ],
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: MarkdownBody(

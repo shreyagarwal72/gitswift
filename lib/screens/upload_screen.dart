@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
+import '../ui/components.dart';
+import '../ui/icons.dart';
+import '../ui/shell.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 
 /// Uploads several files, or creates a new one, in a single commit.
@@ -60,27 +64,14 @@ class _UploadScreenState extends State<UploadScreen> {
         if (f.bytes != null) full(f.name): f.bytes!,
     };
     if (files.isEmpty) return;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Commit ${files.length} file(s)?'),
-        content: SingleChildScrollView(
-          child: Text(
-              '${files.keys.join('\n')}\n\nExisting files with these paths are overwritten.'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Commit'),
-          ),
-        ],
-      ),
+    final sure = await gsConfirm(
+      context,
+      'Commit ${files.length} file(s)?',
+      message:
+          '${files.keys.join('\n')}\n\nExisting files with these paths are overwritten.',
+      confirm: 'Commit',
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     setState(() {
       _busy = true;
       _done = 0;
@@ -106,48 +97,53 @@ class _UploadScreenState extends State<UploadScreen> {
     if (ok) Navigator.pop(context);
   }
 
+  Widget _gap() => const SizedBox(height: Gs.m);
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.newFile ? 'New file' : 'Upload files')),
+    final g = Gs.of(context);
+    return GsScaffold(
+      title: widget.newFile ? 'New file' : 'Upload files',
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          TextField(
-            controller: _folder,
-            decoration: const InputDecoration(labelText: 'Folder (empty = root)'),
-          ),
+          GsInput(controller: _folder, hint: 'Folder (empty = root)'),
+          _gap(),
           if (widget.newFile) ...[
-            TextField(
-              controller: _name,
-              decoration: const InputDecoration(labelText: 'File name'),
-            ),
-            TextField(
-              controller: _text,
-              minLines: 8,
-              maxLines: null,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-              decoration: const InputDecoration(labelText: 'Content'),
+            GsInput(controller: _name, hint: 'File name'),
+            _gap(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              decoration: BoxDecoration(
+                color: g.sunken,
+                borderRadius: BorderRadius.circular(Gs.radius),
+              ),
+              child: TextField(
+                controller: _text,
+                minLines: 8,
+                maxLines: null,
+                style: g.code,
+                cursorColor: Gs.accent,
+                decoration: InputDecoration.collapsed(
+                    hintText: 'Content', hintStyle: g.caption),
+              ),
             ),
           ] else ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _pick,
-              icon: const Icon(Icons.attach_file_rounded),
-              label: const Text('Choose files'),
-            ),
+            GsButton('Choose files', primary: false, onTap: _busy ? null : _pick),
             for (final f in _picked)
-              ListTile(dense: true, title: Text(f.name)),
+              GsRow(glyph: GsGlyph.file, title: f.name),
           ],
-          TextField(
-            controller: _message,
-            decoration: const InputDecoration(labelText: 'Commit message'),
-          ),
+          _gap(),
+          GsInput(controller: _message, hint: 'Commit message'),
           const SizedBox(height: 16),
-          if (_busy) Text('Uploading, $_done file(s) done'),
-          FilledButton(
-            onPressed: _busy ? null : _commit,
-            child: Text(_busy ? 'Working...' : 'Commit'),
+          if (_busy)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Gs.s),
+              child: Text('Uploading, $_done file(s) done', style: g.caption),
+            ),
+          GsButton(
+            _busy ? 'Working...' : 'Commit',
+            onTap: _busy ? null : _commit,
           ),
         ],
       ),

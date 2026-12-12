@@ -3,6 +3,8 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
+import '../ui/icons.dart';
+import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
@@ -98,7 +100,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
           children: [
             for (final b in branches)
               GsRow(
-                icon: Icons.account_tree_rounded,
+                glyph: GsGlyph.branch,
                 iconColor: b['name'] == _branch ? Gs.accent : null,
                 title: b['name'].toString(),
                 onTap: () => Navigator.pop(context, b['name'].toString()),
@@ -128,8 +130,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
 
   Future<void> _newPr() async {
     if (_branch == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Pick your source branch with the branch button first.')));
+      showGsToast(context, 'Pick your source branch with the branch button first.');
       return;
     }
     final head = _branch!;
@@ -159,8 +160,8 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   void _openDetail(String title, String body, Object? url) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => DetailScreen(
+      gsRoute(
+        DetailScreen(
             title: title, body: body, url: (url ?? '').toString()),
       ),
     );
@@ -187,7 +188,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             },
           ),
           GsRow(
-            icon: Icons.adjust_rounded,
+            glyph: GsGlyph.issue,
             title: 'New issue',
             onTap: () {
               Navigator.pop(context);
@@ -195,7 +196,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             },
           ),
           GsRow(
-            icon: Icons.call_split_rounded,
+            glyph: GsGlyph.pr,
             title: 'New pull request',
             onTap: () {
               Navigator.pop(context);
@@ -294,7 +295,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(_name,
                       style: g.caption.copyWith(
-                          color: Gs.accent, fontWeight: FontWeight.w700)),
+                          color: g.accentText, fontWeight: FontWeight.w700)),
                 ),
               ),
               if (_currentPath.isNotEmpty)
@@ -358,9 +359,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                     final path = (f['path'] ?? '').toString();
                     final sha = (f['sha'] ?? '').toString();
                     return GsRow(
-                      icon: isDir
-                          ? Icons.folder_rounded
-                          : Icons.insert_drive_file_outlined,
+                      glyph: isDir ? GsGlyph.folder : GsGlyph.file,
                       iconColor: isDir ? Gs.accent : null,
                       title: name,
                       mono: true,
@@ -401,9 +400,9 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   void _openImage(String name, Object? url) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: Text(name)),
+      gsRoute(
+        GsScaffold(
+          title: name,
           body: InteractiveViewer(
             maxScale: 8,
             child: Center(
@@ -427,8 +426,8 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     if (!ok || !mounted) return;
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => CodeViewerScreen(
+      gsRoute(
+        CodeViewerScreen(
           fileName: name,
           content: content!,
           github: _gh,
@@ -446,8 +445,8 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   Future<void> _openUpload({bool newFile = false}) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => UploadScreen(
+      gsRoute(
+        UploadScreen(
           github: _gh,
           owner: _owner,
           repo: _name,
@@ -493,7 +492,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             final isPr = item['pull_request'] != null;
             return GsRow(
               card: true,
-              icon: isPr ? Icons.call_split_rounded : Icons.adjust_rounded,
+              glyph: isPr ? GsGlyph.pr : GsGlyph.issue,
               iconColor: isPr ? Gs.accent : const Color(0xFF8B5CF6),
               title: (item['title'] ?? '').toString(),
               subtitle: '#${item['number']} • ${item['state']}',
@@ -501,8 +500,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                   ? () async {
                       await Navigator.push(
                         context,
-                        MaterialPageRoute(
-                          builder: (_) => PrDetailScreen(
+                        gsRoute(PrDetailScreen(
                             github: _gh,
                             owner: widget.repo.owner,
                             repo: widget.repo.name,
@@ -516,8 +514,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                   : () async {
                       await Navigator.push(
                         context,
-                        MaterialPageRoute(
-                          builder: (_) => IssueScreen(
+                        gsRoute(IssueScreen(
                             github: _gh,
                             owner: _owner,
                             repo: _name,
@@ -567,7 +564,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
             return GsRow(
               card: true,
-              icon: Icons.commit_rounded,
+              glyph: GsGlyph.commit,
               iconColor: Gs.accent,
               title: msg,
               subtitle: shortSha,
@@ -612,7 +609,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             final r = releases[index];
             return GsRow(
               card: true,
-              icon: Icons.new_releases_rounded,
+              glyph: GsGlyph.release,
               iconColor: const Color(0xFF22C55E),
               title: (r['name'] ?? r['tag_name'] ?? 'Release').toString(),
               subtitle: (r['tag_name'] ?? '').toString(),

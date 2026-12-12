@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
+import '../ui/components.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'gists_screen.dart';
+import '../ui/shell.dart';
 
 class ProfileScreen extends StatelessWidget {
   final GitHubService github;
@@ -21,203 +24,168 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final g = Gs.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bg(context),
-      body: FutureBuilder<Map<String, dynamic>>(
-        future: github.getAuthenticatedUser(),
-        builder: (context, snapshot) {
-          final user = snapshot.data ?? {};
-          final login = (user['login'] ?? 'Developer').toString();
-          final bio = (user['bio'] ?? (snapshot.hasError ? friendlyError(snapshot.error) : '')).toString();
-          final followers = user['followers'] ?? 0;
-          final following = user['following'] ?? 0;
-          final repos = user['public_repos'] ?? 0;
+      backgroundColor: g.bg,
+      body: SafeArea(
+        bottom: false,
+        child: FutureBuilder<Map<String, dynamic>>(
+          future: github.getAuthenticatedUser(),
+          builder: (context, snapshot) {
+            final user = snapshot.data ?? {};
+            final login = (user['login'] ?? 'Developer').toString();
+            final bio = (user['bio'] ??
+                    (snapshot.hasError ? friendlyError(snapshot.error) : ''))
+                .toString();
+            final followers = user['followers'] ?? 0;
+            final following = user['following'] ?? 0;
+            final repos = user['public_repos'] ?? 0;
 
-          return ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              Container(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  MediaQuery.of(context).padding.top + 18,
-                  20,
-                  24,
-                ),
-                decoration: const BoxDecoration(
-                  color: AppColors.obsidian,
-                  borderRadius: BorderRadius.only(
-                    bottomLeft: Radius.circular(28),
-                    bottomRight: Radius.circular(28),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 28,
-                          backgroundColor: AppColors.orange,
-                          child: Text(
-                            login.isNotEmpty ? login[0].toUpperCase() : 'D',
-                            style: const TextStyle(
-                              color: AppColors.white,
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(Gs.l, Gs.l, Gs.l, 120),
+              children: [
+                GsCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 28,
+                            backgroundColor: Gs.accent,
+                            child: Text(
+                              login.isNotEmpty ? login[0].toUpperCase() : 'D',
+                              style: const TextStyle(
+                                color: Gs.onAccent,
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                login,
-                                style: const TextStyle(
-                                  color: AppColors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              Text(
-                                bio,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Color(0xFF9CA3AF),
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _stat('Repos', '$repos'),
-                        _stat('Followers', '$followers'),
-                        _stat('Following', '$following'),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ListTile(
-                      tileColor: AppColors.surface(context),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      leading: const Icon(Icons.code_rounded,
-                          color: AppColors.orange),
-                      title: const Text(
-                        'My Gists',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => GistsScreen(github: github),
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    ValueListenableBuilder<ThemeMode>(
-                      valueListenable: AppTheme.themeMode,
-                      builder: (_, mode, __) {
-                        return SwitchListTile(
-                          tileColor: AppColors.surface(context),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          secondary: const Icon(Icons.dark_mode_rounded,
-                              color: AppColors.obsidian),
-                          title: const Text(
-                            'Obsidian Dark Mode',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          activeColor: AppColors.orange,
-                          value: mode == ThemeMode.dark,
-                          onChanged: (val) {
-                            AppTheme.setDark(val);
-                          },
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    FutureBuilder<List<AuthAccount>>(
-                      future: AuthService().getAccounts(),
-                      builder: (context, accounts) => Column(
-                        children: [
-                          for (final a in accounts.data ?? <AuthAccount>[])
-                            if (a.username != user['login'])
-                              ListTile(
-                                leading:
-                                    const Icon(Icons.switch_account_rounded),
-                                title: Text('Switch to ${a.username}'),
-                                onTap: () => onSwitchAccount(a),
-                              ),
-                          ListTile(
-                            leading: const Icon(Icons.person_add_rounded),
-                            title: const Text('Add account'),
-                            onTap: onAddAccount,
+                          const SizedBox(width: Gs.m),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(login, style: g.title),
+                                Text(bio,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: g.caption),
+                              ],
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    ListTile(
-                      tileColor: AppColors.surface(context),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
+                      const SizedBox(height: Gs.l),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _stat(g, 'Repos', '$repos'),
+                          _stat(g, 'Followers', '$followers'),
+                          _stat(g, 'Following', '$following'),
+                        ],
                       ),
-                      leading: const Icon(Icons.logout_rounded,
-                          color: Colors.redAccent),
-                      title: const Text(
-                        'Sign Out',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: Colors.redAccent,
+                    ],
+                  ),
+                ),
+                const SizedBox(height: Gs.m),
+                GsRow(
+                  card: true,
+                  icon: Icons.code_rounded,
+                  iconColor: Gs.accent,
+                  title: 'My Gists',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      gsRoute(GistsScreen(github: github)),
+                    );
+                  },
+                ),
+                const SizedBox(height: Gs.s),
+                ValueListenableBuilder<ThemeMode>(
+                  valueListenable: AppTheme.themeMode,
+                  builder: (_, mode, __) {
+                    final isDark = mode == ThemeMode.dark;
+                    return Pressable(
+                      label: 'Dark mode',
+                      onTap: () => AppTheme.setDark(!isDark),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 52),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: Gs.m, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: g.surface,
+                          borderRadius: BorderRadius.circular(Gs.radius),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.dark_mode_rounded,
+                                color: g.muted, size: 22),
+                            const SizedBox(width: Gs.m),
+                            Expanded(
+                              child: Text('Obsidian Dark Mode',
+                                  style: g.body
+                                      .copyWith(fontWeight: FontWeight.w600)),
+                            ),
+                            Switch(
+                              activeColor: Gs.accent,
+                              value: isDark,
+                              onChanged: (val) {
+                                AppTheme.setDark(val);
+                              },
+                            ),
+                          ],
                         ),
                       ),
-                      onTap: onSignOut,
-                    ),
-                  ],
+                    );
+                  },
                 ),
-              ),
-            ],
-          );
-        },
+                const SizedBox(height: Gs.s),
+                FutureBuilder<List<AuthAccount>>(
+                  future: AuthService().getAccounts(),
+                  builder: (context, accounts) => Column(
+                    children: [
+                      for (final a in accounts.data ?? <AuthAccount>[])
+                        if (a.username != user['login']) ...[
+                          GsRow(
+                            card: true,
+                            icon: Icons.switch_account_rounded,
+                            title: 'Switch to ${a.username}',
+                            onTap: () => onSwitchAccount(a),
+                          ),
+                          const SizedBox(height: Gs.s),
+                        ],
+                      GsRow(
+                        card: true,
+                        icon: Icons.person_add_rounded,
+                        title: 'Add account',
+                        onTap: onAddAccount,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: Gs.s),
+                GsRow(
+                  card: true,
+                  icon: Icons.logout_rounded,
+                  iconColor: Gs.danger,
+                  title: 'Sign Out',
+                  onTap: onSignOut,
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 
-  Widget _stat(String label, String value) {
+  Widget _stat(Gs g, String label, String value) {
     return Column(
       children: [
-        Text(
-          value,
-          style: const TextStyle(
-            color: AppColors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        Text(
-          label,
-          style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 12),
-        ),
+        Text(value, style: g.title.copyWith(fontSize: 18)),
+        Text(label, style: g.caption),
       ],
     );
   }
