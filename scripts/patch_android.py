@@ -75,3 +75,13 @@ if os.path.exists(root_gradle):
     if "lintVital" not in rg:
         rg += '\nsubprojects {\n    tasks.configureEach {\n        if (name.contains("lintVital")) {\n            enabled = false\n        }\n    }\n}\n'
         open(root_gradle, "w").write(rg)
+
+proguard = "android/app/proguard-rules.pro"
+rules = (
+    "\n-keep class androidx.work.** { *; }\n"
+    "-keep class * extends androidx.room.RoomDatabase { *; }\n"
+    "-keep @androidx.room.Entity class * { *; }\n"
+)
+existing = open(proguard).read() if os.path.exists(proguard) else ""
+if "androidx.work" not in existing:
+    open(proguard, "w").write(existing + rules)
