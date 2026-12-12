@@ -1,0 +1,313 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../services/github_service.dart';
+import '../ui/components.dart';
+import '../ui/icons.dart';
+import '../ui/shell.dart';
+import '../ui/tokens.dart';
+import '../widgets/common.dart';
+
+const _green = Color(0xFF22C55E);
+
+Color _colorFor(String? conclusion, String? status) {
+  switch (conclusion ?? status) {
+    case 'success':
+      return _green;
+    case 'failure':
+    case 'timed_out':
+    case 'cancelled':
+      return Gs.danger;
+    default:
+      return Gs.accent;
+  }
+}
+
+/// Jobs and steps of one workflow run. A failed step is marked, and each
+/// job opens its full build log.
+class RunLogsScreen extends StatefulWidget {
+  final GitHubService github;
+  final String owner;
+  final String repo;
+  final Map<String, dynamic> run;
+
+  const RunLogsScreen({
+    super.key,
+    required this.github,
+    required this.owner,
+    required this.repo,
+    required this.run,
+  });
+
+  @override
+  State<RunLogsScreen> createState() => _RunLogsScreenState();
+}
+
+class _RunLogsScreenState extends State<RunLogsScreen> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  int get _runId => widget.run['id'] as int;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() => _future =
+      widget.github.getRunJobs(widget.owner, widget.repo, _runId);
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    final title = (widget.run['name'] ?? 'Run').toString();
+    final failed = widget.run['conclusion'] == 'failure';
+    return GsScaffold(
+      title: title,
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return ListView(
+              padding: const EdgeInsets.all(Gs.l),
+              children: const [GsSkeleton(height: 96), SizedBox(height: 10), GsSkeleton(height: 96)],
+            );
+          }
+          if (snap.hasError) {
+            return ErrorView(
+                error: snap.error, onRetry: () => setState(_load));
+          }
+          final jobs = snap.data ?? [];
+          return GsRefresh(
+            onRefresh: () async {
+              setState(_load);
+              await _future;
+            },
+            child: ListView(
+              padding: const EdgeInsets.all(Gs.l),
+              children: [
+                if (failed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Gs.m),
+                    child: Row(
+                      children: [
+                        GsButton('Re-run failed jobs',
+                            onTap: () => runAction(
+                                  context,
+                                  () => widget.github.rerunFailedJobs(
+                                      widget.owner, widget.repo, _runId),
+                                  success: 'Re-run triggered',
+                                )),
+                      ],
+                    ),
+                  ),
+                if (jobs.isEmpty) const GsState('No jobs yet'),
+                for (final job in jobs) ...[
+                  _JobCard(
+                    job: job,
+                    onOpen: () => Navigator.push(
+                      context,
+                      gsRoute(JobLogScreen(
+                        github: widget.github,
+                        owner: widget.owner,
+                        repo: widget.repo,
+                        job: job,
+                      )),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (jobs.isNotEmpty)
+                  Text('Tap a job to read its log.', style: g.caption),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _JobCard extends StatelessWidget {
+  final Map<String, dynamic> job;
+  final VoidCallback onOpen;
+  const _JobCard({required this.job, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    final color = _colorFor(job['conclusion']?.toString(), job['status']?.toString());
+    final steps = List<Map<String, dynamic>>.from(job['steps'] ?? []);
+    final failedSteps =
+        steps.where((s) => s['conclusion'] == 'failure').toList();
+    return GsCard(
+      child: Pressable(
+        label: 'Open log for ${job['name']}',
+        onTap: onOpen,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                GsIcon(
+                    job['conclusion'] == 'success'
+                        ? GsGlyph.checkCircle
+                        : job['conclusion'] == 'failure'
+                            ? GsGlyph.cancel
+                            : GsGlyph.timer,
+                    color: color),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text((job['name'] ?? 'Job').toString(),
+                      style: g.body.copyWith(fontWeight: FontWeight.w700)),
+                ),
+                Text((job['conclusion'] ?? job['status'] ?? '').toString(),
+                    style: g.caption),
+              ],
+            ),
+            for (final s in failedSteps) ...[
+              const SizedBox(height: 8),
+              Text('Failed: ${s['name']}',
+                  style: g.body.copyWith(color: Gs.danger)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Full log of one job. Errors are collected at the top.
+class JobLogScreen extends StatefulWidget {
+  final GitHubService github;
+  final String owner;
+  final String repo;
+  final Map<String, dynamic> job;
+
+  const JobLogScreen({
+    super.key,
+    required this.github,
+    required this.owner,
+    required this.repo,
+    required this.job,
+  });
+
+  @override
+  State<JobLogScreen> createState() => _JobLogScreenState();
+}
+
+class _JobLogScreenState extends State<JobLogScreen> {
+  static const _tail = 1200;
+  late Future<List<String>> _future;
+  bool _showAll = false;
+
+  static final _stamp = RegExp(r'^\d{4}-\d\d-\d\dT[\d:.]+Z ?');
+  static final _ansi = RegExp(r'\x1B\[[0-9;]*[A-Za-z]');
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    _future = widget.github
+        .getJobLogs(widget.owner, widget.repo, widget.job['id'] as int)
+        .then((raw) => raw
+            .split('\n')
+            .map((l) => l.replaceFirst(_stamp, '').replaceAll(_ansi, ''))
+            .toList());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    return GsScaffold(
+      title: (widget.job['name'] ?? 'Log').toString(),
+      body: FutureBuilder<List<String>>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator(color: Gs.accent));
+          }
+          if (snap.hasError) {
+            return ErrorView(
+                error: snap.error is FormatException
+                    ? (snap.error as FormatException).message
+                    : snap.error,
+                onRetry: () => setState(_load));
+          }
+          final lines = snap.data ?? [];
+          final errors = lines.where((l) => l.contains('##[error]')).toList();
+          final cut = !_showAll && lines.length > _tail;
+          final shown = cut ? lines.sublist(lines.length - _tail) : lines;
+          return ListView(
+            padding: const EdgeInsets.all(Gs.l),
+            children: [
+              Row(
+                children: [
+                  GsButton('Copy log',
+                      primary: false,
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: lines.join('\n')));
+                        showGsToast(context, 'Log copied');
+                      }),
+                  if (errors.isNotEmpty) ...[
+                    const SizedBox(width: Gs.s),
+                    GsButton('Copy errors',
+                        primary: false,
+                        onTap: () {
+                          Clipboard.setData(ClipboardData(
+                              text: errors
+                                  .map((e) => e.replaceAll('##[error]', ''))
+                                  .join('\n')));
+                          showGsToast(context, 'Errors copied');
+                        }),
+                  ],
+                ],
+              ),
+              if (errors.isNotEmpty) ...[
+                const SizedBox(height: Gs.m),
+                GsCard(
+                  child: SelectableText(
+                    errors.map((e) => e.replaceAll('##[error]', '')).join('\n'),
+                    style: g.code.copyWith(color: Gs.danger),
+                  ),
+                ),
+              ],
+              const SizedBox(height: Gs.m),
+              if (cut)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Gs.s),
+                  child: Pressable(
+                    label: 'Show full log',
+                    onTap: () => setState(() => _showAll = true),
+                    child: Text(
+                        'Showing the last $_tail of ${lines.length} lines. Tap to show all.',
+                        style: g.caption.copyWith(color: Gs.of(context).accentText)),
+                  ),
+                ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SelectableText.rich(
+                  TextSpan(children: [
+                    for (final l in shown)
+                      TextSpan(
+                        text: '$l\n',
+                        style: g.code.copyWith(
+                          color: l.contains('##[error]')
+                              ? Gs.danger
+                              : l.contains('##[warning]')
+                                  ? Gs.accent
+                                  : g.text,
+                        ),
+                      ),
+                  ]),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

@@ -3,9 +3,13 @@ name: Build GitSwift Android APK
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -34,6 +38,12 @@ jobs:
             rm -f test/widget_test.dart
             python3 scripts/patch_android.py
           fi
+
+      - name: Use the release tag as the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          sed -i "s/^version: .*/version: ${TAG}+${GITHUB_RUN_NUMBER}/" pubspec.yaml
 
       - name: Install dependencies
         run: flutter pub get
@@ -72,3 +82,14 @@ jobs:
         with:
           name: ${{ env.APK_NAME }}
           path: build/app/outputs/flutter-apk/*.apk
+
+      - name: Publish GitHub Release (used by the in-app updater)
+        if: startsWith(github.ref, 'refs/tags/v') && env.KEYSTORE_PATH != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="build/app/outputs/flutter-apk/gitswift-${GITHUB_REF_NAME}-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK"
+          sha256sum "$APK" | cut -d' ' -f1 > "$APK.sha256"
+          gh release create "$GITHUB_REF_NAME" "$APK" "$APK.sha256" \
+            --title "GitSwift $GITHUB_REF_NAME" --generate-notes

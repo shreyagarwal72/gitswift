@@ -76,11 +76,11 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
 
   Future<void> _toggleStar() async {
     final next = !_starred;
-    final ok = await runAction(
+    final ok = await runQueued(
       context,
-      () => next
-          ? _gh.starRepo(_owner, _name)
-          : _gh.unstarRepo(_owner, _name),
+      'star',
+      {'owner': _owner, 'repo': _name, 'star': next},
+      () => next ? _gh.starRepo(_owner, _name) : _gh.unstarRepo(_owner, _name),
       success: next ? 'Starred repository' : 'Removed star',
     );
     if (ok && mounted) setState(() => _starred = next);

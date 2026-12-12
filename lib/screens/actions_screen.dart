@@ -4,6 +4,8 @@ import '../ui/components.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import '../ui/icons.dart';
+import '../ui/shell.dart';
+import 'run_logs_screen.dart';
 
 class ActionsScreen extends StatefulWidget {
   final GitHubService github;
@@ -82,7 +84,18 @@ class _ActionsScreenState extends State<ActionsScreen> {
 
             final g = Gs.of(context);
             return GsCard(
-              child: Row(
+              child: Pressable(
+                label: 'Open logs for ${run['name'] ?? 'workflow run'}',
+                onTap: () => Navigator.push(
+                  context,
+                  gsRoute(RunLogsScreen(
+                    github: widget.github,
+                    owner: widget.owner,
+                    repo: widget.repo,
+                    run: run,
+                  )),
+                ),
+                child: Row(
                 children: [
                   GsIcon(isSuccess
                         ? GsGlyph.checkCircle
@@ -119,6 +132,7 @@ class _ActionsScreenState extends State<ActionsScreen> {
                       ),
                     ),
                 ],
+              ),
               ),
             );
           },

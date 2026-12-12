@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'cache_service.dart';
+import 'disk_cache.dart';
+import 'net_util.dart';
 import '../screens/link_list_screen.dart' show LinkItem;
 
 class GitHubService {
@@ -8,6 +10,7 @@ class GitHubService {
 
   final Dio _dio;
   final CacheService _cache;
+  final String _scope;
 
   GitHubService({
     String? token,
@@ -16,6 +19,7 @@ class GitHubService {
     void Function()? onUnauthorized,
   })
       : _cache = cache ?? CacheService(),
+        _scope = DiskCache.scopeOf('$apiBase|$token'),
         _dio = Dio(
           BaseOptions(
             baseUrl: apiBase,
@@ -41,6 +45,30 @@ class GitHubService {
   static String _encodePath(String path) =>
       path.split('/').map(Uri.encodeComponent).join('/');
 
+  /// Network first. A successful response is saved to disk; when the device
+  /// is offline the last saved copy is returned instead.
+  Future<T> _withDisk<T>(
+      String key, Future<T> Function() fetch, T Function(dynamic) decode) async {
+    final diskKey = '$_scope/$key';
+    try {
+      final value = await fetch();
+      DiskCache.instance.write(diskKey, value);
+      return value;
+    } catch (e) {
+      if (!isOfflineError(e)) rethrow;
+      final saved = await DiskCache.instance.read(diskKey);
+      if (saved == null) rethrow;
+      return decode(saved);
+    }
+  }
+
+  static List<Map<String, dynamic>> _decodeList(dynamic raw) =>
+      (raw as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+  Future<List<Map<String, dynamic>>> _listWithDisk(String key,
+          Future<List<Map<String, dynamic>>> Function() fetch) =>
+      _withDisk(key, fetch, _decodeList);
+
   Future<Map<String, dynamic>> getAuthenticatedUser(
       {bool refresh = false}) async {
     const key = 'auth_user';
@@ -63,11 +91,13 @@ class GitHubService {
       final cached = _cache.get<List<Map<String, dynamic>>>(key);
       if (cached != null) return cached;
     }
-    final res = await _dio.get(
-      '/user/repos',
-      queryParameters: {'sort': 'updated', 'per_page': perPage},
-    );
-    final data = List<Map<String, dynamic>>.from(res.data);
+    final data = await _listWithDisk(key, () async {
+      final res = await _dio.get(
+        '/user/repos',
+        queryParameters: {'sort': 'updated', 'per_page': perPage},
+      );
+      return List<Map<String, dynamic>>.from(res.data);
+    });
     _cache.set(key, data);
     return data;
   }
@@ -100,11 +130,17 @@ class GitHubService {
       final cached = _cache.get<List<Map<String, dynamic>>>(key);
       if (cached != null) return cached;
     }
-    final res = await _dio.get(
-      '/notifications',
-      queryParameters: {'all': all, 'participating': participating, 'per_page': 30},
-    );
-    final data = List<Map<String, dynamic>>.from(res.data);
+    final data = await _listWithDisk(key, () async {
+      final res = await _dio.get(
+        '/notifications',
+        queryParameters: {
+          'all': all,
+          'participating': participating,
+          'per_page': 30
+        },
+      );
+      return List<Map<String, dynamic>>.from(res.data);
+    });
     _cache.set(key, data, ttl: const Duration(minutes: 1));
     return data;
   }
@@ -120,18 +156,29 @@ class GitHubService {
     String repo, {
     String path = '',
     String? ref,
-  }) async {
-    final res = await _dio.get(
-      '/repos/$owner/$repo/contents/${_encodePath(path)}',
-      queryParameters: {if (ref != null) 'ref': ref},
-    );
-    if (res.data is List) {
-      return List<Map<String, dynamic>>.from(res.data);
-    }
-    return [Map<String, dynamic>.from(res.data)];
-  }
+  }) =>
+      _listWithDisk('contents_${owner}_${repo}_${ref}_$path', () async {
+        final res = await _dio.get(
+          '/repos/$owner/$repo/contents/${_encodePath(path)}',
+          queryParameters: {if (ref != null) 'ref': ref},
+        );
+        if (res.data is List) {
+          return List<Map<String, dynamic>>.from(res.data);
+        }
+        return [Map<String, dynamic>.from(res.data)];
+      });
 
   Future<String> getFileContent(
+    String owner,
+    String repo,
+    String path, {
+    String? ref,
+  }) =>
+      _withDisk<String>('file_${owner}_${repo}_${ref}_$path',
+          () => _fetchFileContent(owner, repo, path, ref: ref),
+          (raw) => raw.toString());
+
+  Future<String> _fetchFileContent(
     String owner,
     String repo,
     String path, {
@@ -157,12 +204,15 @@ class GitHubService {
     final key = 'readme_${owner}_${repo}_$ref';
     final cached = _cache.get<String>(key);
     if (cached != null) return cached;
-    final res = await _dio.get('/repos/$owner/$repo/readme',
-        queryParameters: {if (ref != null) 'ref': ref});
-    final encoded = (res.data['content'] ?? '').toString().replaceAll('\n', '');
-    final decoded = encoded.isEmpty
-        ? ''
-        : utf8.decode(base64.decode(encoded), allowMalformed: true);
+    final decoded = await _withDisk<String>(key, () async {
+      final res = await _dio.get('/repos/$owner/$repo/readme',
+          queryParameters: {if (ref != null) 'ref': ref});
+      final encoded =
+          (res.data['content'] ?? '').toString().replaceAll('\n', '');
+      return encoded.isEmpty
+          ? ''
+          : utf8.decode(base64.decode(encoded), allowMalformed: true);
+    }, (raw) => raw.toString());
     _cache.set(key, decoded);
     return decoded;
   }
@@ -196,13 +246,14 @@ class GitHubService {
     String owner,
     String repo, {
     String state = 'open',
-  }) async {
-    final res = await _dio.get(
-      '/repos/$owner/$repo/issues',
-      queryParameters: {'state': state, 'per_page': 25},
-    );
-    return List<Map<String, dynamic>>.from(res.data);
-  }
+  }) =>
+      _listWithDisk('issues_${owner}_${repo}_$state', () async {
+        final res = await _dio.get(
+          '/repos/$owner/$repo/issues',
+          queryParameters: {'state': state, 'per_page': 25},
+        );
+        return List<Map<String, dynamic>>.from(res.data);
+      });
 
   Future<void> createIssue(
     String owner,
@@ -227,8 +278,53 @@ class GitHubService {
     return List<Map<String, dynamic>>.from(res.data['workflow_runs'] ?? []);
   }
 
+  /// Re-runs only the failed jobs of a run.
+  Future<void> rerunFailedJobs(String owner, String repo, int runId) async {
+    await _dio.post('/repos/$owner/$repo/actions/runs/$runId/rerun-failed-jobs');
+  }
+
   Future<void> rerunWorkflow(String owner, String repo, int runId) async {
     await _dio.post('/repos/$owner/$repo/actions/runs/$runId/rerun');
+  }
+
+  /// Jobs (with their steps) of one workflow run.
+  Future<List<Map<String, dynamic>>> getRunJobs(
+      String owner, String repo, int runId) async {
+    final res = await _dio.get('/repos/$owner/$repo/actions/runs/$runId/jobs',
+        queryParameters: {'per_page': 50, 'filter': 'latest'});
+    return List<Map<String, dynamic>>.from(res.data['jobs'] ?? []);
+  }
+
+  /// Plain-text log of one job. GitHub answers with a redirect to a signed
+  /// storage URL; the token must not be sent there, so the redirect is
+  /// followed by hand with a clean client.
+  Future<String> getJobLogs(String owner, String repo, int jobId) async {
+    final first = await _dio.get<String>(
+      '/repos/$owner/$repo/actions/jobs/$jobId/logs',
+      options: Options(
+        followRedirects: false,
+        responseType: ResponseType.plain,
+        validateStatus: (c) => c != null && c < 400,
+      ),
+    );
+    final location = first.headers.value('location');
+    if (first.statusCode == 302 && location != null) {
+      final uri = Uri.parse(location);
+      if (uri.scheme != 'https') {
+        throw const FormatException('Refused a non-HTTPS log link.');
+      }
+      final res = await Dio(BaseOptions(
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 30),
+        responseType: ResponseType.plain,
+      )).get<String>(location);
+      return res.data ?? '';
+    }
+    return first.data ?? '';
+  }
+
+  Future<void> cancelWorkflowRun(String owner, String repo, int runId) async {
+    await _dio.post('/repos/$owner/$repo/actions/runs/$runId/cancel');
   }
 
   Future<List<Map<String, dynamic>>> getUserGists() async {
@@ -466,6 +562,19 @@ class GitHubService {
     );
   }
 
+  /// Like [getLatestRelease] but reports failures, so a caller can tell
+  /// "no release yet" (null) from "could not reach GitHub" (throws).
+  Future<Map<String, dynamic>?> fetchLatestRelease(
+      String owner, String repo) async {
+    try {
+      final res = await _dio.get('/repos/$owner/$repo/releases/latest');
+      return Map<String, dynamic>.from(res.data);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   Future<Map<String, dynamic>?> getLatestRelease(
       String owner, String repo) async {
     try {
@@ -477,17 +586,21 @@ class GitHubService {
   }
 
   Future<Map<String, dynamic>> getIssue(
-      String owner, String repo, int number) async {
-    final res = await _dio.get('/repos/$owner/$repo/issues/$number');
-    return Map<String, dynamic>.from(res.data);
-  }
+          String owner, String repo, int number) =>
+      _withDisk<Map<String, dynamic>>('issue_${owner}_${repo}_$number',
+          () async {
+        final res = await _dio.get('/repos/$owner/$repo/issues/$number');
+        return Map<String, dynamic>.from(res.data);
+      }, (raw) => Map<String, dynamic>.from(raw as Map));
 
   Future<List<Map<String, dynamic>>> getIssueComments(
-      String owner, String repo, int number) async {
-    final res = await _dio.get('/repos/$owner/$repo/issues/$number/comments',
-        queryParameters: {'per_page': 100});
-    return List<Map<String, dynamic>>.from(res.data);
-  }
+      String owner, String repo, int number) =>
+      _listWithDisk('issue_comments_${owner}_${repo}_$number', () async {
+        final res = await _dio.get(
+            '/repos/$owner/$repo/issues/$number/comments',
+            queryParameters: {'per_page': 100});
+        return List<Map<String, dynamic>>.from(res.data);
+      });
 
   Future<void> addIssueComment(
       String owner, String repo, int number, String body) async {

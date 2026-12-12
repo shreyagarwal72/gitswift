@@ -1,0 +1,2485 @@
+From 7663a4f1b03384c3c3ef473504ac831dba599fa9 Mon Sep 17 00:00:00 2001
+From: GitSwift Dev <dev@gitswift.local>
+Date: Sat, 12 Dec 2026 16:27:25 +0000
+Subject: [PATCH] Add biometric app lock, disk cache, persistent offline queue,
+ run logs, self-updater
+
+---
+ .github/workflows/build_android.yml    |  21 ++
+ docs/WIRING.md                         |  11 +
+ lib/install/data/download_manager.dart |  90 ++++++-
+ lib/main.dart                          |  45 +++-
+ lib/screens/actions_screen.dart        |  16 +-
+ lib/screens/explore_screen.dart        |   4 +-
+ lib/screens/issue_screen.dart          |   9 +-
+ lib/screens/profile_screen.dart        |   5 +
+ lib/screens/repo_detail_screen.dart    |   8 +-
+ lib/screens/run_logs_screen.dart       | 313 +++++++++++++++++++++++++
+ lib/services/app_lock_service.dart     |  59 +++++
+ lib/services/disk_cache.dart           | 115 +++++++++
+ lib/services/github_service.dart       | 197 ++++++++++++----
+ lib/services/net_util.dart             |  18 ++
+ lib/services/offline_queue.dart        | 224 ++++++++++++++++--
+ lib/services/update_service.dart       | 111 +++++++++
+ lib/widgets/common.dart                |  24 ++
+ lib/widgets/lock_gate.dart             | 105 +++++++++
+ lib/widgets/settings_extras.dart       | 132 +++++++++++
+ lib/widgets/update_row.dart            | 190 +++++++++++++++
+ pubspec.yaml                           |   4 +
+ scripts/patch_android.py               | 197 ++++++++++++++++
+ test/offline_sync_test.dart            |  83 +++++++
+ 23 files changed, 1905 insertions(+), 76 deletions(-)
+ create mode 100644 lib/screens/run_logs_screen.dart
+ create mode 100644 lib/services/app_lock_service.dart
+ create mode 100644 lib/services/disk_cache.dart
+ create mode 100644 lib/services/net_util.dart
+ create mode 100644 lib/services/update_service.dart
+ create mode 100644 lib/widgets/lock_gate.dart
+ create mode 100644 lib/widgets/update_row.dart
+ create mode 100644 test/offline_sync_test.dart
+
+diff --git a/.github/workflows/build_android.yml b/.github/workflows/build_android.yml
+index 10c0233..5b4622f 100644
+--- a/.github/workflows/build_android.yml
++++ b/.github/workflows/build_android.yml
+@@ -3,10 +3,14 @@ name: Build GitSwift Android APK
+ on:
+   push:
+     branches: [ main, master ]
++    tags: [ 'v*' ]
+   pull_request:
+     branches: [ main, master ]
+   workflow_dispatch:
+ 
++permissions:
++  contents: write
++
+ jobs:
+   build:
+     runs-on: ubuntu-latest
+@@ -35,6 +39,12 @@ jobs:
+             python3 scripts/patch_android.py
+           fi
+ 
++      - name: Use the release tag as the app version
++        if: startsWith(github.ref, 'refs/tags/v')
++        run: |
++          TAG="${GITHUB_REF_NAME#v}"
++          sed -i "s/^version: .*/version: ${TAG}+${GITHUB_RUN_NUMBER}/" pubspec.yaml
++
+       - name: Install dependencies
+         run: flutter pub get
+ 
+@@ -72,3 +82,14 @@ jobs:
+         with:
+           name: ${{ env.APK_NAME }}
+           path: build/app/outputs/flutter-apk/*.apk
++
++      - name: Publish GitHub Release (used by the in-app updater)
++        if: startsWith(github.ref, 'refs/tags/v') && env.KEYSTORE_PATH != ''
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          APK="build/app/outputs/flutter-apk/gitswift-${GITHUB_REF_NAME}-arm64-v8a.apk"
++          cp build/app/outputs/flutter-apk/app-release.apk "$APK"
++          sha256sum "$APK" | cut -d' ' -f1 > "$APK.sha256"
++          gh release create "$GITHUB_REF_NAME" "$APK" "$APK.sha256" \
++            --title "GitSwift $GITHUB_REF_NAME" --generate-notes
+diff --git a/docs/WIRING.md b/docs/WIRING.md
+index 37dee90..c128937 100644
+--- a/docs/WIRING.md
++++ b/docs/WIRING.md
+@@ -46,3 +46,14 @@ Generated in **Phase 0** on branch `features-v2` (based on `main` `59b2eae`, whi
+ | Spinner | `GsSpinner` | `components.dart` | `GsButton`, `MainShell` auth check, code viewer |
+ | Mascot | `GsOctoMascot` | `octo_mascot.dart` | `LoginScreen`, `NotificationsScreen` empty state |
+ | Colour tokens | `Gs` | `tokens.dart` | All of the above (`AppColors` remains only in `app_theme.dart`) |
++
++
++## Standalone features (branch `standalone-features`)
++| Feature | Where | Notes |
++| :--- | :--- | :--- |
++| Biometric app lock | `lib/services/app_lock_service.dart`, `lib/widgets/lock_gate.dart` (wrapped in `MaterialApp.builder`), `AppLockToggle` in `settings_extras.dart` | Needs `MainActivity` to be a `FlutterFragmentActivity` and an AppCompat launch theme; both are applied by `scripts/patch_android.py` |
++| Offline disk cache | `lib/services/disk_cache.dart`, used by `GitHubService._withDisk` for repos, contents, files, README, issues, comments, notifications | Scoped per token; cleared on sign-out; `OfflineCacheRow` in Settings |
++| Offline write queue | `OfflineQueue` / `OfflineSync` in `offline_queue.dart`; `runQueued` in `widgets/common.dart` | Used by star (`repo_detail_screen`, `explore_screen`) and comment (`issue_screen`). Replays on app resume and every 30 s while pending. Attached in `main.dart` `_setToken` |
++| Workflow run logs | `lib/screens/run_logs_screen.dart`, opened from `ActionsScreen` | `getRunJobs`, `getJobLogs`, `rerunFailedJobs` in `GitHubService` |
++| In-app updater | `lib/services/update_service.dart`, `lib/widgets/update_row.dart` (Profile > Check for updates), quiet daily check in `MainShell` | Uses `DownloadManager` (manual redirect checks, SHA-256 verify) and the `dev.gitswift.app/installer` channel (Kotlin written by `scripts/patch_android.py`) |
++| Release publishing | `.github/workflows/build_android.yml` | Pushing a `v*` tag builds a signed APK and creates the GitHub Release the updater reads. Needs the signing secrets |
+diff --git a/lib/install/data/download_manager.dart b/lib/install/data/download_manager.dart
+index 109103c..93b365f 100644
+--- a/lib/install/data/download_manager.dart
++++ b/lib/install/data/download_manager.dart
+@@ -1,3 +1,5 @@
++import 'dart:io';
++import 'package:crypto/crypto.dart';
+ import 'package:dio/dio.dart';
+ 
+ enum DownloadStage {
+@@ -14,6 +16,8 @@ class DownloadTask {
+   final String id;
+   final String url;
+   final String savePath;
++
++  /// "sha256:<hex>" as GitHub reports it for a release asset, if known.
+   final String? expectedDigest;
+   DownloadStage stage;
+   double progress;
+@@ -32,16 +36,60 @@ class DownloadTask {
+ }
+ 
+ class DownloadManager {
++  /// Hosts a GitHub release download may legitimately pass through.
+   static const allowedHosts = {
+     'github.com',
+     'objects.githubusercontent.com',
++    'release-assets.githubusercontent.com',
+     'api.github.com',
+   };
+ 
+-  final Dio _dio = Dio(BaseOptions(followRedirects: false));
++  /// Hosts that serve the file itself (no further redirect expected).
++  static const _storageHosts = {
++    'objects.githubusercontent.com',
++    'release-assets.githubusercontent.com',
++  };
++
++  static const _maxHops = 5;
++
++  final Dio _dio = Dio(BaseOptions(
++    followRedirects: false,
++    connectTimeout: const Duration(seconds: 15),
++  ));
+   final Map<String, DownloadTask> tasks = {};
+ 
+-  bool isAllowedHost(Uri uri) => allowedHosts.contains(uri.host);
++  bool isAllowedHost(Uri uri) =>
++      uri.scheme == 'https' && allowedHosts.contains(uri.host);
++
++  /// Follows redirects by hand so every hop is checked against the allow
++  /// list and the token is only ever sent to api.github.com.
++  Future<String?> _resolve(String url, String? token, CancelToken cancel) async {
++    var current = url;
++    for (var hop = 0; hop < _maxHops; hop++) {
++      final uri = Uri.tryParse(current);
++      if (uri == null || !isAllowedHost(uri)) return null;
++      if (_storageHosts.contains(uri.host)) return current;
++      final res = await _dio.head(
++        current,
++        cancelToken: cancel,
++        options: Options(
++          validateStatus: (c) => c != null && c < 400,
++          headers: {
++            if (token != null && token.isNotEmpty && uri.host == 'api.github.com')
++              'Authorization': 'Bearer $token',
++          },
++        ),
++      );
++      final code = res.statusCode ?? 0;
++      final location = res.headers.value('location');
++      if (code >= 300 && code < 400 && location != null) {
++        current = uri.resolve(location).toString();
++        continue;
++      }
++      return current;
++    }
++    return null;
++  }
+ 
+   Future<void> start(
+     DownloadTask task, {
+@@ -58,17 +106,28 @@ class DownloadManager {
+ 
+     tasks[task.id] = task;
+     task.stage = DownloadStage.downloading;
+-    task.cancelToken = CancelToken();
++    task.progress = 0;
++    task.error = null;
++    final cancel = task.cancelToken = CancelToken();
+     onUpdate?.call(task);
+ 
+     try {
++      final finalUrl = await _resolve(task.url, token, cancel);
++      if (finalUrl == null) {
++        task.stage = DownloadStage.failed;
++        task.error = 'Blocked untrusted download host.';
++        onUpdate?.call(task);
++        return;
++      }
+       await _dio.download(
+-        task.url,
++        finalUrl,
+         task.savePath,
+-        cancelToken: task.cancelToken,
++        cancelToken: cancel,
+         options: Options(
+           headers: {
+-            if (token != null && token.isNotEmpty && uri.host == 'api.github.com')
++            if (token != null &&
++                token.isNotEmpty &&
++                Uri.parse(finalUrl).host == 'api.github.com')
+               'Authorization': 'Bearer $token',
+           },
+         ),
+@@ -79,6 +138,22 @@ class DownloadManager {
+           }
+         },
+       );
++
++      final expected = task.expectedDigest;
++      if (expected != null && expected.startsWith('sha256:')) {
++        task.stage = DownloadStage.verifying;
++        onUpdate?.call(task);
++        final actual = await sha256OfFile(task.savePath);
++        if (actual != expected.substring(7).toLowerCase()) {
++          try {
++            await File(task.savePath).delete();
++          } catch (_) {}
++          task.stage = DownloadStage.failed;
++          task.error = 'The download is corrupted (checksum mismatch).';
++          onUpdate?.call(task);
++          return;
++        }
++      }
+       task.stage = DownloadStage.ready;
+       onUpdate?.call(task);
+     } on DioException catch (e) {
+@@ -92,6 +167,9 @@ class DownloadManager {
+     }
+   }
+ 
++  static Future<String> sha256OfFile(String path) async =>
++      (await sha256.bind(File(path).openRead()).first).toString();
++
+   void cancel(String id) {
+     tasks[id]?.cancelToken?.cancel();
+   }
+diff --git a/lib/main.dart b/lib/main.dart
+index 3c59ec4..4ab45d2 100644
+--- a/lib/main.dart
++++ b/lib/main.dart
+@@ -11,6 +11,10 @@ import 'screens/notifications_screen.dart';
+ import 'screens/profile_screen.dart';
+ import 'screens/repo_detail_screen.dart';
+ import 'services/auth_service.dart';
++import 'services/disk_cache.dart';
++import 'services/offline_queue.dart';
++import 'services/update_service.dart';
++import 'widgets/lock_gate.dart';
+ import 'services/github_service.dart';
+ import 'theme/app_theme.dart';
+ import 'ui/components.dart';
+@@ -59,7 +63,10 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
+     if (uri == null || github == null || nav == null) return;
+     _pendingLink = null;
+     final segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+-    if (uri.host != 'github.com' || segs.length < 2) return;
++    if ((uri.host != 'github.com' && uri.host != 'www.github.com') ||
++        segs.length < 2) {
++      return;
++    }
+     final number = segs.length > 3 ? int.tryParse(segs[3]) : null;
+     if (number != null && (segs[2] == 'issues' || segs[2] == 'pull')) {
+       nav.push(gsRoute(segs[2] == 'issues'
+@@ -99,6 +106,16 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
+               token: token, apiBase: apiBase, onUnauthorized: _expired);
+       _checkingAuth = false;
+     });
++    final github = _github;
++    if (github == null) {
++      OfflineSync.instance.detach();
++    } else {
++      final username = await _auth.getUsername();
++      // Ignore a slow answer if the account changed in the meantime.
++      if (mounted && identical(_github, github)) {
++        OfflineSync.instance.attach(github, username);
++      }
++    }
+     WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingLink());
+   }
+ 
+@@ -108,11 +125,17 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
+   Future<void> _expired() async {
+     if (_handlingExpiry || _token == null) return;
+     _handlingExpiry = true;
+-    await _removeCurrent();
++    await _removeCurrent(expired: true);
+     _handlingExpiry = false;
+   }
+ 
+-  Future<void> _removeCurrent() async {
++  Future<void> _removeCurrent({bool expired = false}) async {
++    // A signed-out account's saved offline data goes with it. An expired
++    // token keeps its queued writes so they can be sent after signing in.
++    if (!expired) {
++      await OfflineSync.instance.detach(forgetPending: true);
++      await DiskCache.instance.clear();
++    }
+     final username = await _auth.getUsername();
+     final next =
+         username == null ? null : await _auth.removeAccount(username);
+@@ -159,6 +182,8 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
+           theme: AppTheme.lightTheme,
+           darkTheme: AppTheme.darkTheme,
+           themeMode: mode,
++          builder: (context, child) =>
++              LockGate(child: child ?? const SizedBox.shrink()),
+           home: _checkingAuth
+           ? Builder(
+               builder: (ctx) => Scaffold(
+@@ -206,6 +231,20 @@ class _MainShellState extends State<MainShell> {
+   int _reloads = 0;
+   bool _dockVisible = true;
+ 
++  @override
++  void initState() {
++    super.initState();
++    _quietUpdateCheck();
++  }
++
++  /// At most once a day: tell the person a newer GitSwift is out.
++  Future<void> _quietUpdateCheck() async {
++    final info = await UpdateService().checkIfDue(widget.github);
++    if (info == null || !mounted) return;
++    showGsToast(context,
++        'GitSwift ${info.tag} is available. Profile > Check for updates.');
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     final screens = [
+diff --git a/lib/screens/actions_screen.dart b/lib/screens/actions_screen.dart
+index 566332b..11629db 100644
+--- a/lib/screens/actions_screen.dart
++++ b/lib/screens/actions_screen.dart
+@@ -4,6 +4,8 @@ import '../ui/components.dart';
+ import '../ui/tokens.dart';
+ import '../widgets/common.dart';
+ import '../ui/icons.dart';
++import '../ui/shell.dart';
++import 'run_logs_screen.dart';
+ 
+ class ActionsScreen extends StatefulWidget {
+   final GitHubService github;
+@@ -82,7 +84,18 @@ class _ActionsScreenState extends State<ActionsScreen> {
+ 
+             final g = Gs.of(context);
+             return GsCard(
+-              child: Row(
++              child: Pressable(
++                label: 'Open logs for ${run['name'] ?? 'workflow run'}',
++                onTap: () => Navigator.push(
++                  context,
++                  gsRoute(RunLogsScreen(
++                    github: widget.github,
++                    owner: widget.owner,
++                    repo: widget.repo,
++                    run: run,
++                  )),
++                ),
++                child: Row(
+                 children: [
+                   GsIcon(isSuccess
+                         ? GsGlyph.checkCircle
+@@ -120,6 +133,7 @@ class _ActionsScreenState extends State<ActionsScreen> {
+                     ),
+                 ],
+               ),
++              ),
+             );
+           },
+         );
+diff --git a/lib/screens/explore_screen.dart b/lib/screens/explore_screen.dart
+index 3fd7f82..9f7db47 100644
+--- a/lib/screens/explore_screen.dart
++++ b/lib/screens/explore_screen.dart
+@@ -119,8 +119,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
+                         ),
+                         // Star, then snap the card back into the list.
+                         confirmDismiss: (_) async {
+-                          await runAction(
++                          await runQueued(
+                             context,
++                            'star',
++                            {'owner': repo.owner, 'repo': repo.name, 'star': true},
+                             () => _gh.starRepo(repo.owner, repo.name),
+                             success: 'Starred ${repo.fullName}',
+                           );
+diff --git a/lib/screens/issue_screen.dart b/lib/screens/issue_screen.dart
+index 1715038..4935dcd 100644
+--- a/lib/screens/issue_screen.dart
++++ b/lib/screens/issue_screen.dart
+@@ -62,8 +62,15 @@ class _IssueScreenState extends State<IssueScreen> {
+       ],
+     );
+     if (send != true || text.trim().isEmpty || !mounted) return;
+-    final ok = await runAction(
++    final ok = await runQueued(
+       context,
++      'comment',
++      {
++        'owner': widget.owner,
++        'repo': widget.repo,
++        'number': widget.number,
++        'body': text.trim(),
++      },
+       () => widget.github.addIssueComment(
+           widget.owner, widget.repo, widget.number, text.trim()),
+     );
+diff --git a/lib/screens/profile_screen.dart b/lib/screens/profile_screen.dart
+index d82cb31..fb789c5 100644
+--- a/lib/screens/profile_screen.dart
++++ b/lib/screens/profile_screen.dart
+@@ -7,6 +7,7 @@ import '../ui/components.dart';
+ import '../widgets/profile_activity.dart';
+ import 'link_list_screen.dart';
+ import '../widgets/settings_extras.dart';
++import '../widgets/update_row.dart';
+ import '../ui/header.dart';
+ import '../ui/controls.dart';
+ import '../ui/tokens.dart';
+@@ -177,6 +178,10 @@ class ProfileScreen extends StatelessWidget {
+                         ),
+                       ),
+                       const AlertsToggle(),
++                      const AppLockToggle(),
++                      const SyncStatusRow(),
++                      const OfflineCacheRow(),
++                      UpdateRow(github: github),
+                       const AccentPicker(),
+                       for (final a in accounts.data ?? <AuthAccount>[])
+                         if (a.username != user['login'])
+diff --git a/lib/screens/repo_detail_screen.dart b/lib/screens/repo_detail_screen.dart
+index e405f7b..4255f59 100644
+--- a/lib/screens/repo_detail_screen.dart
++++ b/lib/screens/repo_detail_screen.dart
+@@ -76,11 +76,11 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
+ 
+   Future<void> _toggleStar() async {
+     final next = !_starred;
+-    final ok = await runAction(
++    final ok = await runQueued(
+       context,
+-      () => next
+-          ? _gh.starRepo(_owner, _name)
+-          : _gh.unstarRepo(_owner, _name),
++      'star',
++      {'owner': _owner, 'repo': _name, 'star': next},
++      () => next ? _gh.starRepo(_owner, _name) : _gh.unstarRepo(_owner, _name),
+       success: next ? 'Starred repository' : 'Removed star',
+     );
+     if (ok && mounted) setState(() => _starred = next);
+diff --git a/lib/screens/run_logs_screen.dart b/lib/screens/run_logs_screen.dart
+new file mode 100644
+index 0000000..0bcf0ee
+--- /dev/null
++++ b/lib/screens/run_logs_screen.dart
+@@ -0,0 +1,313 @@
++import 'package:flutter/material.dart';
++import 'package:flutter/services.dart';
++import '../services/github_service.dart';
++import '../ui/components.dart';
++import '../ui/icons.dart';
++import '../ui/shell.dart';
++import '../ui/tokens.dart';
++import '../widgets/common.dart';
++
++const _green = Color(0xFF22C55E);
++
++Color _colorFor(String? conclusion, String? status) {
++  switch (conclusion ?? status) {
++    case 'success':
++      return _green;
++    case 'failure':
++    case 'timed_out':
++    case 'cancelled':
++      return Gs.danger;
++    default:
++      return Gs.accent;
++  }
++}
++
++/// Jobs and steps of one workflow run. A failed step is marked, and each
++/// job opens its full build log.
++class RunLogsScreen extends StatefulWidget {
++  final GitHubService github;
++  final String owner;
++  final String repo;
++  final Map<String, dynamic> run;
++
++  const RunLogsScreen({
++    super.key,
++    required this.github,
++    required this.owner,
++    required this.repo,
++    required this.run,
++  });
++
++  @override
++  State<RunLogsScreen> createState() => _RunLogsScreenState();
++}
++
++class _RunLogsScreenState extends State<RunLogsScreen> {
++  late Future<List<Map<String, dynamic>>> _future;
++
++  int get _runId => widget.run['id'] as int;
++
++  @override
++  void initState() {
++    super.initState();
++    _load();
++  }
++
++  void _load() => _future =
++      widget.github.getRunJobs(widget.owner, widget.repo, _runId);
++
++  @override
++  Widget build(BuildContext context) {
++    final g = Gs.of(context);
++    final title = (widget.run['name'] ?? 'Run').toString();
++    final failed = widget.run['conclusion'] == 'failure';
++    return GsScaffold(
++      title: title,
++      body: FutureBuilder<List<Map<String, dynamic>>>(
++        future: _future,
++        builder: (context, snap) {
++          if (snap.connectionState == ConnectionState.waiting) {
++            return ListView(
++              padding: const EdgeInsets.all(Gs.l),
++              children: const [GsSkeleton(height: 96), SizedBox(height: 10), GsSkeleton(height: 96)],
++            );
++          }
++          if (snap.hasError) {
++            return ErrorView(
++                error: snap.error, onRetry: () => setState(_load));
++          }
++          final jobs = snap.data ?? [];
++          return GsRefresh(
++            onRefresh: () async {
++              setState(_load);
++              await _future;
++            },
++            child: ListView(
++              padding: const EdgeInsets.all(Gs.l),
++              children: [
++                if (failed)
++                  Padding(
++                    padding: const EdgeInsets.only(bottom: Gs.m),
++                    child: Row(
++                      children: [
++                        GsButton('Re-run failed jobs',
++                            onTap: () => runAction(
++                                  context,
++                                  () => widget.github.rerunFailedJobs(
++                                      widget.owner, widget.repo, _runId),
++                                  success: 'Re-run triggered',
++                                )),
++                      ],
++                    ),
++                  ),
++                if (jobs.isEmpty) const GsState('No jobs yet'),
++                for (final job in jobs) ...[
++                  _JobCard(
++                    job: job,
++                    onOpen: () => Navigator.push(
++                      context,
++                      gsRoute(JobLogScreen(
++                        github: widget.github,
++                        owner: widget.owner,
++                        repo: widget.repo,
++                        job: job,
++                      )),
++                    ),
++                  ),
++                  const SizedBox(height: 10),
++                ],
++                if (jobs.isNotEmpty)
++                  Text('Tap a job to read its log.', style: g.caption),
++              ],
++            ),
++          );
++        },
++      ),
++    );
++  }
++}
++
++class _JobCard extends StatelessWidget {
++  final Map<String, dynamic> job;
++  final VoidCallback onOpen;
++  const _JobCard({required this.job, required this.onOpen});
++
++  @override
++  Widget build(BuildContext context) {
++    final g = Gs.of(context);
++    final color = _colorFor(job['conclusion']?.toString(), job['status']?.toString());
++    final steps = List<Map<String, dynamic>>.from(job['steps'] ?? []);
++    final failedSteps =
++        steps.where((s) => s['conclusion'] == 'failure').toList();
++    return GsCard(
++      child: Pressable(
++        label: 'Open log for ${job['name']}',
++        onTap: onOpen,
++        child: Column(
++          crossAxisAlignment: CrossAxisAlignment.start,
++          children: [
++            Row(
++              children: [
++                GsIcon(
++                    job['conclusion'] == 'success'
++                        ? GsGlyph.checkCircle
++                        : job['conclusion'] == 'failure'
++                            ? GsGlyph.cancel
++                            : GsGlyph.timer,
++                    color: color),
++                const SizedBox(width: 12),
++                Expanded(
++                  child: Text((job['name'] ?? 'Job').toString(),
++                      style: g.body.copyWith(fontWeight: FontWeight.w700)),
++                ),
++                Text((job['conclusion'] ?? job['status'] ?? '').toString(),
++                    style: g.caption),
++              ],
++            ),
++            for (final s in failedSteps) ...[
++              const SizedBox(height: 8),
++              Text('Failed: ${s['name']}',
++                  style: g.body.copyWith(color: Gs.danger)),
++            ],
++          ],
++        ),
++      ),
++    );
++  }
++}
++
++/// Full log of one job. Errors are collected at the top.
++class JobLogScreen extends StatefulWidget {
++  final GitHubService github;
++  final String owner;
++  final String repo;
++  final Map<String, dynamic> job;
++
++  const JobLogScreen({
++    super.key,
++    required this.github,
++    required this.owner,
++    required this.repo,
++    required this.job,
++  });
++
++  @override
++  State<JobLogScreen> createState() => _JobLogScreenState();
++}
++
++class _JobLogScreenState extends State<JobLogScreen> {
++  static const _tail = 1200;
++  late Future<List<String>> _future;
++  bool _showAll = false;
++
++  static final _stamp = RegExp(r'^\d{4}-\d\d-\d\dT[\d:.]+Z ?');
++  static final _ansi = RegExp(r'\x1B\[[0-9;]*[A-Za-z]');
++
++  @override
++  void initState() {
++    super.initState();
++    _load();
++  }
++
++  void _load() {
++    _future = widget.github
++        .getJobLogs(widget.owner, widget.repo, widget.job['id'] as int)
++        .then((raw) => raw
++            .split('\n')
++            .map((l) => l.replaceFirst(_stamp, '').replaceAll(_ansi, ''))
++            .toList());
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final g = Gs.of(context);
++    return GsScaffold(
++      title: (widget.job['name'] ?? 'Log').toString(),
++      body: FutureBuilder<List<String>>(
++        future: _future,
++        builder: (context, snap) {
++          if (snap.connectionState == ConnectionState.waiting) {
++            return const Center(child: CircularProgressIndicator(color: Gs.accent));
++          }
++          if (snap.hasError) {
++            return ErrorView(
++                error: snap.error is FormatException
++                    ? (snap.error as FormatException).message
++                    : snap.error,
++                onRetry: () => setState(_load));
++          }
++          final lines = snap.data ?? [];
++          final errors = lines.where((l) => l.contains('##[error]')).toList();
++          final cut = !_showAll && lines.length > _tail;
++          final shown = cut ? lines.sublist(lines.length - _tail) : lines;
++          return ListView(
++            padding: const EdgeInsets.all(Gs.l),
++            children: [
++              Row(
++                children: [
++                  GsButton('Copy log',
++                      primary: false,
++                      onTap: () {
++                        Clipboard.setData(ClipboardData(text: lines.join('\n')));
++                        showGsToast(context, 'Log copied');
++                      }),
++                  if (errors.isNotEmpty) ...[
++                    const SizedBox(width: Gs.s),
++                    GsButton('Copy errors',
++                        primary: false,
++                        onTap: () {
++                          Clipboard.setData(ClipboardData(
++                              text: errors
++                                  .map((e) => e.replaceAll('##[error]', ''))
++                                  .join('\n')));
++                          showGsToast(context, 'Errors copied');
++                        }),
++                  ],
++                ],
++              ),
++              if (errors.isNotEmpty) ...[
++                const SizedBox(height: Gs.m),
++                GsCard(
++                  child: SelectableText(
++                    errors.map((e) => e.replaceAll('##[error]', '')).join('\n'),
++                    style: g.code.copyWith(color: Gs.danger),
++                  ),
++                ),
++              ],
++              const SizedBox(height: Gs.m),
++              if (cut)
++                Padding(
++                  padding: const EdgeInsets.only(bottom: Gs.s),
++                  child: Pressable(
++                    label: 'Show full log',
++                    onTap: () => setState(() => _showAll = true),
++                    child: Text(
++                        'Showing the last $_tail of ${lines.length} lines. Tap to show all.',
++                        style: g.caption.copyWith(color: Gs.of(context).accentText)),
++                  ),
++                ),
++              SingleChildScrollView(
++                scrollDirection: Axis.horizontal,
++                child: SelectableText.rich(
++                  TextSpan(children: [
++                    for (final l in shown)
++                      TextSpan(
++                        text: '$l\n',
++                        style: g.code.copyWith(
++                          color: l.contains('##[error]')
++                              ? Gs.danger
++                              : l.contains('##[warning]')
++                                  ? Gs.accent
++                                  : g.text,
++                        ),
++                      ),
++                  ]),
++                ),
++              ),
++            ],
++          );
++        },
++      ),
++    );
++  }
++}
+diff --git a/lib/services/app_lock_service.dart b/lib/services/app_lock_service.dart
+new file mode 100644
+index 0000000..c6c0106
+--- /dev/null
++++ b/lib/services/app_lock_service.dart
+@@ -0,0 +1,59 @@
++import 'package:flutter_secure_storage/flutter_secure_storage.dart';
++import 'package:local_auth/local_auth.dart';
++
++/// Optional fingerprint / face / device PIN lock for the whole app.
++class AppLockService {
++  static const _key = 'gitswift_app_lock';
++  static const _storage = FlutterSecureStorage();
++  static final LocalAuthentication _auth = LocalAuthentication();
++
++  /// How long the app may stay in the background before it locks again.
++  static const relockAfter = Duration(seconds: 30);
++
++  static Future<bool> isEnabled() async {
++    try {
++      return await _storage.read(key: _key) == 'true';
++    } catch (_) {
++      return false;
++    }
++  }
++
++  /// False on devices with no biometrics and no screen lock set up.
++  static Future<bool> isSupported() async {
++    try {
++      return await _auth.isDeviceSupported();
++    } catch (_) {
++      return false;
++    }
++  }
++
++  static Future<bool> authenticate(
++      {String reason = 'Unlock GitSwift'}) async {
++    try {
++      return await _auth.authenticate(
++        localizedReason: reason,
++        options: const AuthenticationOptions(stickyAuth: true),
++      );
++    } catch (_) {
++      return false;
++    }
++  }
++
++  /// Turning it on needs one successful unlock first, so a person can never
++  /// lock themselves out with a method that does not work. Returns the
++  /// resulting state.
++  static Future<bool> setEnabled(bool on) async {
++    if (on) {
++      if (!await isSupported()) return false;
++      if (!await authenticate(reason: 'Confirm to turn on app lock')) {
++        return false;
++      }
++    } else if (await isEnabled()) {
++      if (!await authenticate(reason: 'Confirm to turn off app lock')) {
++        return true;
++      }
++    }
++    await _storage.write(key: _key, value: '$on');
++    return on;
++  }
++}
+diff --git a/lib/services/disk_cache.dart b/lib/services/disk_cache.dart
+new file mode 100644
+index 0000000..56560ac
+--- /dev/null
++++ b/lib/services/disk_cache.dart
+@@ -0,0 +1,115 @@
++import 'dart:convert';
++import 'dart:io';
++import 'package:path_provider/path_provider.dart';
++
++/// Small JSON cache on disk so recently opened repos, READMEs and issues
++/// still load in airplane mode. Values must be JSON encodable.
++class DiskCache {
++  DiskCache._();
++  static final DiskCache instance = DiskCache._();
++
++  /// Oldest files are deleted once the cache grows past this.
++  static const maxBytes = 30 * 1024 * 1024;
++
++  Directory? _dir;
++
++  Future<Directory> _root() async {
++    final existing = _dir;
++    if (existing != null) return existing;
++    final base = await getApplicationSupportDirectory();
++    final dir = Directory('${base.path}/gs_cache');
++    if (!await dir.exists()) await dir.create(recursive: true);
++    return _dir = dir;
++  }
++
++  /// FNV-1a, so any key becomes a safe, fixed length file name.
++  static String _name(String key) {
++    var h = 0xcbf29ce484222325;
++    for (final b in utf8.encode(key)) {
++      h ^= b;
++      h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF;
++    }
++    return h.toUnsigned(64).toRadixString(16).padLeft(16, '0');
++  }
++
++  /// Stable short id for scoping keys to one account's token.
++  static String scopeOf(String? token) => _name(token ?? 'anon');
++
++  Future<void> write(String key, Object? value) async {
++    try {
++      final dir = await _root();
++      final file = File('${dir.path}/${_name(key)}.json');
++      await file.writeAsString(jsonEncode(value), flush: true);
++      _trimLater();
++    } catch (_) {
++      // Caching is best effort and must never break a request.
++    }
++  }
++
++  Future<dynamic> read(String key) async {
++    try {
++      final dir = await _root();
++      final file = File('${dir.path}/${_name(key)}.json');
++      if (!await file.exists()) return null;
++      return jsonDecode(await file.readAsString());
++    } catch (_) {
++      return null;
++    }
++  }
++
++  bool _trimming = false;
++
++  void _trimLater() {
++    if (_trimming) return;
++    _trimming = true;
++    Future<void>(() async {
++      try {
++        final dir = await _root();
++        final files = await dir
++            .list()
++            .where((e) => e is File)
++            .cast<File>()
++            .toList();
++        final stats = <File, FileStat>{};
++        var total = 0;
++        for (final f in files) {
++          final st = await f.stat();
++          stats[f] = st;
++          total += st.size;
++        }
++        if (total <= maxBytes) return;
++        files.sort((a, b) => stats[a]!.modified.compareTo(stats[b]!.modified));
++        for (final f in files) {
++          if (total <= maxBytes * 0.8) break;
++          total -= stats[f]!.size;
++          await f.delete();
++        }
++      } catch (_) {
++      } finally {
++        _trimming = false;
++      }
++    });
++  }
++
++  Future<int> sizeBytes() async {
++    try {
++      final dir = await _root();
++      var total = 0;
++      await for (final e in dir.list()) {
++        if (e is File) total += await e.length();
++      }
++      return total;
++    } catch (_) {
++      return 0;
++    }
++  }
++
++  Future<void> clear() async {
++    try {
++      final dir = await _root();
++      await for (final e in dir.list()) {
++        if (e is File) await e.delete();
++      }
++    } catch (_) {}
++  }
++}
+diff --git a/lib/services/github_service.dart b/lib/services/github_service.dart
+index 19527f6..61d0a5b 100644
+--- a/lib/services/github_service.dart
++++ b/lib/services/github_service.dart
+@@ -1,6 +1,8 @@
+ import 'dart:convert';
+ import 'package:dio/dio.dart';
+ import 'cache_service.dart';
++import 'disk_cache.dart';
++import 'net_util.dart';
+ import '../screens/link_list_screen.dart' show LinkItem;
+ 
+ class GitHubService {
+@@ -8,6 +10,7 @@ class GitHubService {
+ 
+   final Dio _dio;
+   final CacheService _cache;
++  final String _scope;
+ 
+   GitHubService({
+     String? token,
+@@ -16,6 +19,7 @@ class GitHubService {
+     void Function()? onUnauthorized,
+   })
+       : _cache = cache ?? CacheService(),
++        _scope = DiskCache.scopeOf('$apiBase|$token'),
+         _dio = Dio(
+           BaseOptions(
+             baseUrl: apiBase,
+@@ -41,6 +45,30 @@ class GitHubService {
+   static String _encodePath(String path) =>
+       path.split('/').map(Uri.encodeComponent).join('/');
+ 
++  /// Network first. A successful response is saved to disk; when the device
++  /// is offline the last saved copy is returned instead.
++  Future<T> _withDisk<T>(
++      String key, Future<T> Function() fetch, T Function(dynamic) decode) async {
++    final diskKey = '$_scope/$key';
++    try {
++      final value = await fetch();
++      DiskCache.instance.write(diskKey, value);
++      return value;
++    } catch (e) {
++      if (!isOfflineError(e)) rethrow;
++      final saved = await DiskCache.instance.read(diskKey);
++      if (saved == null) rethrow;
++      return decode(saved);
++    }
++  }
++
++  static List<Map<String, dynamic>> _decodeList(dynamic raw) =>
++      (raw as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
++
++  Future<List<Map<String, dynamic>>> _listWithDisk(String key,
++          Future<List<Map<String, dynamic>>> Function() fetch) =>
++      _withDisk(key, fetch, _decodeList);
++
+   Future<Map<String, dynamic>> getAuthenticatedUser(
+       {bool refresh = false}) async {
+     const key = 'auth_user';
+@@ -63,11 +91,13 @@ class GitHubService {
+       final cached = _cache.get<List<Map<String, dynamic>>>(key);
+       if (cached != null) return cached;
+     }
+-    final res = await _dio.get(
+-      '/user/repos',
+-      queryParameters: {'sort': 'updated', 'per_page': perPage},
+-    );
+-    final data = List<Map<String, dynamic>>.from(res.data);
++    final data = await _listWithDisk(key, () async {
++      final res = await _dio.get(
++        '/user/repos',
++        queryParameters: {'sort': 'updated', 'per_page': perPage},
++      );
++      return List<Map<String, dynamic>>.from(res.data);
++    });
+     _cache.set(key, data);
+     return data;
+   }
+@@ -100,11 +130,17 @@ class GitHubService {
+       final cached = _cache.get<List<Map<String, dynamic>>>(key);
+       if (cached != null) return cached;
+     }
+-    final res = await _dio.get(
+-      '/notifications',
+-      queryParameters: {'all': all, 'participating': participating, 'per_page': 30},
+-    );
+-    final data = List<Map<String, dynamic>>.from(res.data);
++    final data = await _listWithDisk(key, () async {
++      final res = await _dio.get(
++        '/notifications',
++        queryParameters: {
++          'all': all,
++          'participating': participating,
++          'per_page': 30
++        },
++      );
++      return List<Map<String, dynamic>>.from(res.data);
++    });
+     _cache.set(key, data, ttl: const Duration(minutes: 1));
+     return data;
+   }
+@@ -120,22 +156,33 @@ class GitHubService {
+     String repo, {
+     String path = '',
+     String? ref,
+-  }) async {
+-    final res = await _dio.get(
+-      '/repos/$owner/$repo/contents/${_encodePath(path)}',
+-      queryParameters: {if (ref != null) 'ref': ref},
+-    );
+-    if (res.data is List) {
+-      return List<Map<String, dynamic>>.from(res.data);
+-    }
+-    return [Map<String, dynamic>.from(res.data)];
+-  }
++  }) =>
++      _listWithDisk('contents_${owner}_${repo}_${ref}_$path', () async {
++        final res = await _dio.get(
++          '/repos/$owner/$repo/contents/${_encodePath(path)}',
++          queryParameters: {if (ref != null) 'ref': ref},
++        );
++        if (res.data is List) {
++          return List<Map<String, dynamic>>.from(res.data);
++        }
++        return [Map<String, dynamic>.from(res.data)];
++      });
+ 
+   Future<String> getFileContent(
+     String owner,
+     String repo,
+     String path, {
+     String? ref,
++  }) =>
++      _withDisk<String>('file_${owner}_${repo}_${ref}_$path',
++          () => _fetchFileContent(owner, repo, path, ref: ref),
++          (raw) => raw.toString());
++
++  Future<String> _fetchFileContent(
++    String owner,
++    String repo,
++    String path, {
++    String? ref,
+   }) async {
+     final res = await _dio.get(
+       '/repos/$owner/$repo/contents/${_encodePath(path)}',
+@@ -157,12 +204,15 @@ class GitHubService {
+     final key = 'readme_${owner}_${repo}_$ref';
+     final cached = _cache.get<String>(key);
+     if (cached != null) return cached;
+-    final res = await _dio.get('/repos/$owner/$repo/readme',
+-        queryParameters: {if (ref != null) 'ref': ref});
+-    final encoded = (res.data['content'] ?? '').toString().replaceAll('\n', '');
+-    final decoded = encoded.isEmpty
+-        ? ''
+-        : utf8.decode(base64.decode(encoded), allowMalformed: true);
++    final decoded = await _withDisk<String>(key, () async {
++      final res = await _dio.get('/repos/$owner/$repo/readme',
++          queryParameters: {if (ref != null) 'ref': ref});
++      final encoded =
++          (res.data['content'] ?? '').toString().replaceAll('\n', '');
++      return encoded.isEmpty
++          ? ''
++          : utf8.decode(base64.decode(encoded), allowMalformed: true);
++    }, (raw) => raw.toString());
+     _cache.set(key, decoded);
+     return decoded;
+   }
+@@ -196,13 +246,14 @@ class GitHubService {
+     String owner,
+     String repo, {
+     String state = 'open',
+-  }) async {
+-    final res = await _dio.get(
+-      '/repos/$owner/$repo/issues',
+-      queryParameters: {'state': state, 'per_page': 25},
+-    );
+-    return List<Map<String, dynamic>>.from(res.data);
+-  }
++  }) =>
++      _listWithDisk('issues_${owner}_${repo}_$state', () async {
++        final res = await _dio.get(
++          '/repos/$owner/$repo/issues',
++          queryParameters: {'state': state, 'per_page': 25},
++        );
++        return List<Map<String, dynamic>>.from(res.data);
++      });
+ 
+   Future<void> createIssue(
+     String owner,
+@@ -227,10 +278,55 @@ class GitHubService {
+     return List<Map<String, dynamic>>.from(res.data['workflow_runs'] ?? []);
+   }
+ 
++  /// Re-runs only the failed jobs of a run.
++  Future<void> rerunFailedJobs(String owner, String repo, int runId) async {
++    await _dio.post('/repos/$owner/$repo/actions/runs/$runId/rerun-failed-jobs');
++  }
++
+   Future<void> rerunWorkflow(String owner, String repo, int runId) async {
+     await _dio.post('/repos/$owner/$repo/actions/runs/$runId/rerun');
+   }
+ 
++  /// Jobs (with their steps) of one workflow run.
++  Future<List<Map<String, dynamic>>> getRunJobs(
++      String owner, String repo, int runId) async {
++    final res = await _dio.get('/repos/$owner/$repo/actions/runs/$runId/jobs',
++        queryParameters: {'per_page': 50, 'filter': 'latest'});
++    return List<Map<String, dynamic>>.from(res.data['jobs'] ?? []);
++  }
++
++  /// Plain-text log of one job. GitHub answers with a redirect to a signed
++  /// storage URL; the token must not be sent there, so the redirect is
++  /// followed by hand with a clean client.
++  Future<String> getJobLogs(String owner, String repo, int jobId) async {
++    final first = await _dio.get<String>(
++      '/repos/$owner/$repo/actions/jobs/$jobId/logs',
++      options: Options(
++        followRedirects: false,
++        responseType: ResponseType.plain,
++        validateStatus: (c) => c != null && c < 400,
++      ),
++    );
++    final location = first.headers.value('location');
++    if (first.statusCode == 302 && location != null) {
++      final uri = Uri.parse(location);
++      if (uri.scheme != 'https') {
++        throw const FormatException('Refused a non-HTTPS log link.');
++      }
++      final res = await Dio(BaseOptions(
++        connectTimeout: const Duration(seconds: 10),
++        receiveTimeout: const Duration(seconds: 30),
++        responseType: ResponseType.plain,
++      )).get<String>(location);
++      return res.data ?? '';
++    }
++    return first.data ?? '';
++  }
++
++  Future<void> cancelWorkflowRun(String owner, String repo, int runId) async {
++    await _dio.post('/repos/$owner/$repo/actions/runs/$runId/cancel');
++  }
++
+   Future<List<Map<String, dynamic>>> getUserGists() async {
+     final res = await _dio.get('/gists', queryParameters: {'per_page': 20});
+     return List<Map<String, dynamic>>.from(res.data);
+@@ -466,6 +562,19 @@ class GitHubService {
+     );
+   }
+ 
++  /// Like [getLatestRelease] but reports failures, so a caller can tell
++  /// "no release yet" (null) from "could not reach GitHub" (throws).
++  Future<Map<String, dynamic>?> fetchLatestRelease(
++      String owner, String repo) async {
++    try {
++      final res = await _dio.get('/repos/$owner/$repo/releases/latest');
++      return Map<String, dynamic>.from(res.data);
++    } on DioException catch (e) {
++      if (e.response?.statusCode == 404) return null;
++      rethrow;
++    }
++  }
++
+   Future<Map<String, dynamic>?> getLatestRelease(
+       String owner, String repo) async {
+     try {
+@@ -477,17 +586,21 @@ class GitHubService {
+   }
+ 
+   Future<Map<String, dynamic>> getIssue(
+-      String owner, String repo, int number) async {
+-    final res = await _dio.get('/repos/$owner/$repo/issues/$number');
+-    return Map<String, dynamic>.from(res.data);
+-  }
++          String owner, String repo, int number) =>
++      _withDisk<Map<String, dynamic>>('issue_${owner}_${repo}_$number',
++          () async {
++        final res = await _dio.get('/repos/$owner/$repo/issues/$number');
++        return Map<String, dynamic>.from(res.data);
++      }, (raw) => Map<String, dynamic>.from(raw as Map));
+ 
+   Future<List<Map<String, dynamic>>> getIssueComments(
+-      String owner, String repo, int number) async {
+-    final res = await _dio.get('/repos/$owner/$repo/issues/$number/comments',
+-        queryParameters: {'per_page': 100});
+-    return List<Map<String, dynamic>>.from(res.data);
+-  }
++      String owner, String repo, int number) =>
++      _listWithDisk('issue_comments_${owner}_${repo}_$number', () async {
++        final res = await _dio.get(
++            '/repos/$owner/$repo/issues/$number/comments',
++            queryParameters: {'per_page': 100});
++        return List<Map<String, dynamic>>.from(res.data);
++      });
+ 
+   Future<void> addIssueComment(
+       String owner, String repo, int number, String body) async {
+diff --git a/lib/services/net_util.dart b/lib/services/net_util.dart
+new file mode 100644
+index 0000000..68ce578
+--- /dev/null
++++ b/lib/services/net_util.dart
+@@ -0,0 +1,18 @@
++import 'package:dio/dio.dart';
++
++/// True when [e] means the device could not reach GitHub at all
++/// (airplane mode, no signal, timeout) as opposed to GitHub saying no.
++bool isOfflineError(Object e) {
++  if (e is! DioException) return false;
++  if (e.response != null) return false;
++  switch (e.type) {
++    case DioExceptionType.connectionError:
++    case DioExceptionType.connectionTimeout:
++    case DioExceptionType.sendTimeout:
++    case DioExceptionType.receiveTimeout:
++    case DioExceptionType.unknown:
++      return true;
++    default:
++      return false;
++  }
++}
+diff --git a/lib/services/offline_queue.dart b/lib/services/offline_queue.dart
+index 783d5c3..d0238fe 100644
+--- a/lib/services/offline_queue.dart
++++ b/lib/services/offline_queue.dart
+@@ -1,50 +1,238 @@
+-/// Lightweight offline write queue for pending GitHub actions (stars, comments).
++import 'dart:async';
++import 'dart:convert';
++import 'package:dio/dio.dart';
++import 'package:flutter/widgets.dart';
++import 'package:flutter_secure_storage/flutter_secure_storage.dart';
++import 'github_service.dart';
++import 'net_util.dart';
++
++/// A write that could not be sent yet (star, comment).
+ class QueuedAction {
+   final String id;
+   final String type; // 'star', 'comment'
+   final Map<String, dynamic> payload;
+   final DateTime createdAt;
+ 
++  /// Login of the account that made it. Never replayed under another one.
++  final String? account;
++
+   QueuedAction({
+     required this.id,
+     required this.type,
+     required this.payload,
++    this.account,
+     DateTime? createdAt,
+   }) : createdAt = createdAt ?? DateTime.now();
++
++  Map<String, dynamic> toJson() => {
++        'id': id,
++        'type': type,
++        'payload': payload,
++        'account': account,
++        'at': createdAt.toIso8601String(),
++      };
++
++  factory QueuedAction.fromJson(Map<String, dynamic> j) => QueuedAction(
++        id: j['id'].toString(),
++        type: j['type'].toString(),
++        payload: Map<String, dynamic>.from(j['payload'] as Map),
++        account: j['account'] as String?,
++        createdAt: DateTime.tryParse('${j['at']}'),
++      );
+ }
+ 
++/// Ordered list of pending writes, kept on the device so they survive a
++/// restart while offline.
+ class OfflineQueue {
++  static const _key = 'gitswift_offline_queue';
++  static const _storage = FlutterSecureStorage();
++
+   final List<QueuedAction> _pending = [];
+ 
+   List<QueuedAction> get pending => List.unmodifiable(_pending);
+   int get count => _pending.length;
+ 
+-  void enqueue(String type, Map<String, dynamic> payload) {
+-    _pending.add(
+-      QueuedAction(
+-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+-        type: type,
+-        payload: payload,
+-      ),
+-    );
++  int countFor(String? account) =>
++      _pending.where((a) => a.account == account).length;
++
++  Future<void> load() async {
++    try {
++      final raw = await _storage.read(key: _key);
++      _pending.clear();
++      if (raw == null || raw.isEmpty) return;
++      for (final e in jsonDecode(raw) as List) {
++        _pending.add(QueuedAction.fromJson(Map<String, dynamic>.from(e)));
++      }
++    } catch (_) {
++      _pending.clear();
++    }
+   }
+ 
+-  Future<int> flush(Future<void> Function(QueuedAction action) executor) async {
++  Future<void> _save() async {
++    try {
++      await _storage.write(
++          key: _key, value: jsonEncode(_pending.map((a) => a.toJson()).toList()));
++    } catch (_) {}
++  }
++
++  Future<void> enqueue(String type, Map<String, dynamic> payload,
++      {String? account}) async {
++    // A later star/unstar of the same repo replaces the earlier one.
++    if (type == 'star') {
++      _pending.removeWhere((a) =>
++          a.type == 'star' &&
++          a.account == account &&
++          a.payload['owner'] == payload['owner'] &&
++          a.payload['repo'] == payload['repo']);
++    }
++    _pending.add(QueuedAction(
++      id: DateTime.now().microsecondsSinceEpoch.toString(),
++      type: type,
++      payload: payload,
++      account: account,
++    ));
++    await _save();
++  }
++
++  /// Sends queued actions of [account] in order.
++  /// Stops at the first offline error (the rest stays queued), drops an
++  /// action GitHub permanently rejects, and returns how many were sent.
++  Future<int> flush(
++    Future<void> Function(QueuedAction action) executor, {
++    String? account,
++  }) async {
+     var synced = 0;
+-    final remaining = <QueuedAction>[];
+-    for (final action in _pending) {
++    for (final action in List.of(_pending)) {
++      if (action.account != account) continue;
+       try {
+         await executor(action);
+         synced++;
+-      } catch (_) {
+-        remaining.add(action);
++        _pending.remove(action);
++      } catch (e) {
++        if (isOfflineError(e)) break;
++        final code = e is DioException ? e.response?.statusCode : null;
++        final retryable = code == 408 || code == 429 || (code ?? 0) >= 500;
++        if (!retryable) _pending.remove(action);
+       }
+     }
+-    _pending
+-      ..clear()
+-      ..addAll(remaining);
++    await _save();
+     return synced;
+   }
+ 
+-  void clear() => _pending.clear();
++  Future<void> clear() async {
++    _pending.clear();
++    await _save();
++  }
++
++  Future<void> clearFor(String? account) async {
++    _pending.removeWhere((a) => a.account == account);
++    await _save();
++  }
++}
++
++/// Runs writes now when online, queues them when offline, and replays the
++/// queue when the app resumes or on a timer while anything is pending.
++class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
++  OfflineSync._();
++  static final OfflineSync instance = OfflineSync._();
++
++  final OfflineQueue queue = OfflineQueue();
++  GitHubService? _github;
++  String? _account;
++  Timer? _timer;
++  bool _flushing = false;
++  bool _observing = false;
++
++  /// Bumped after a replay sent something, so screens can refresh.
++  int syncedTotal = 0;
++
++  int get pendingCount => queue.countFor(_account);
++
++  Future<void> attach(GitHubService github, String? account) async {
++    _github = github;
++    _account = account;
++    if (!_observing) {
++      WidgetsBinding.instance.addObserver(this);
++      _observing = true;
++    }
++    await queue.load();
++    notifyListeners();
++    _arm();
++    unawaited(flush());
++  }
++
++  /// Signed out: stop replaying and forget that account's pending writes.
++  Future<void> detach({bool forgetPending = false}) async {
++    final account = _account;
++    _github = null;
++    _account = null;
++    _timer?.cancel();
++    _timer = null;
++    if (forgetPending) await queue.clearFor(account);
++    notifyListeners();
++  }
++
++  /// Returns true when [online] ran, false when the write was queued.
++  /// Any error that is not "offline" is rethrown for the caller to show.
++  Future<bool> perform(String type, Map<String, dynamic> payload,
++      Future<void> Function() online) async {
++    try {
++      await online();
++      return true;
++    } catch (e) {
++      if (!isOfflineError(e) || _github == null) rethrow;
++      await queue.enqueue(type, payload, account: _account);
++      notifyListeners();
++      _arm();
++      return false;
++    }
++  }
++
++  Future<void> _execute(QueuedAction a) async {
++    final gh = _github!;
++    final p = a.payload;
++    switch (a.type) {
++      case 'star':
++        final owner = p['owner'] as String, repo = p['repo'] as String;
++        if (p['star'] == true) {
++          await gh.starRepo(owner, repo);
++        } else {
++          await gh.unstarRepo(owner, repo);
++        }
++        break;
++      case 'comment':
++        await gh.addIssueComment(p['owner'] as String, p['repo'] as String,
++            p['number'] as int, p['body'] as String);
++        break;
++    }
++  }
++
++  Future<int> flush() async {
++    if (_flushing || _github == null) return 0;
++    _flushing = true;
++    try {
++      final sent = await queue.flush(_execute, account: _account);
++      if (sent > 0) syncedTotal += sent;
++      if (sent > 0 || pendingCount == 0) notifyListeners();
++      if (pendingCount == 0) {
++        _timer?.cancel();
++        _timer = null;
++      }
++      return sent;
++    } finally {
++      _flushing = false;
++    }
++  }
++
++  void _arm() {
++    if (_timer != null || pendingCount == 0) return;
++    _timer = Timer.periodic(const Duration(seconds: 30), (_) => flush());
++  }
++
++  @override
++  void didChangeAppLifecycleState(AppLifecycleState state) {
++    if (state == AppLifecycleState.resumed && pendingCount > 0) {
++      unawaited(flush());
++    }
++  }
+ }
+diff --git a/lib/services/update_service.dart b/lib/services/update_service.dart
+new file mode 100644
+index 0000000..5c46809
+--- /dev/null
++++ b/lib/services/update_service.dart
+@@ -0,0 +1,111 @@
++import 'dart:io';
++import 'package:flutter_secure_storage/flutter_secure_storage.dart';
++import 'package:package_info_plus/package_info_plus.dart';
++import 'package:path_provider/path_provider.dart';
++import '../install/data/download_manager.dart';
++import '../install/domain/asset_selector.dart';
++import '../install/domain/version_math.dart';
++import '../install/platform/installer_channel.dart';
++import 'github_service.dart';
++
++class UpdateInfo {
++  final String tag;
++  final String notes;
++  final String pageUrl;
++  final ReleaseAsset asset;
++  const UpdateInfo({
++    required this.tag,
++    required this.notes,
++    required this.pageUrl,
++    required this.asset,
++  });
++}
++
++/// Checks the GitSwift GitHub Releases and installs a newer build with the
++/// Android package installer. No backend is involved.
++class UpdateService {
++  static const owner = 'shreyagarwal72';
++  static const repo = 'gitswift';
++  static const _lastCheckKey = 'gitswift_update_check';
++  static const _storage = FlutterSecureStorage();
++
++  final InstallerChannel _installer;
++  final DownloadManager downloads;
++
++  UpdateService({InstallerChannel? installer, DownloadManager? downloads})
++      : _installer = installer ?? InstallerChannel(),
++        downloads = downloads ?? DownloadManager();
++
++  static Future<String> installedVersion() async =>
++      (await PackageInfo.fromPlatform()).version;
++
++  /// Newest release that is newer than this build and has an APK for this
++  /// phone. Null when up to date. Throws when GitHub cannot be reached.
++  Future<UpdateInfo?> check(GitHubService github) async {
++    final rel = await github.fetchLatestRelease(owner, repo);
++    await _storage.write(
++        key: _lastCheckKey, value: DateTime.now().toIso8601String());
++    if (rel == null) return null;
++    if (rel['draft'] == true || rel['prerelease'] == true) return null;
++    final tag = (rel['tag_name'] ?? '').toString();
++    if (tag.isEmpty) return null;
++    if (!VersionMath.isUpdate(await installedVersion(), tag)) return null;
++
++    final assets = <ReleaseAsset>[
++      for (final a in (rel['assets'] as List? ?? []))
++        ReleaseAsset(
++          id: (a['id'] ?? 0) as int,
++          name: (a['name'] ?? '').toString(),
++          size: (a['size'] ?? 0) as int,
++          downloadUrl: (a['browser_download_url'] ?? '').toString(),
++          digest: a['digest']?.toString(),
++        ),
++    ];
++    final best = AssetSelector.selectBest(assets, await _installer.getSupportedAbis());
++    if (best == null) return null;
++    return UpdateInfo(
++      tag: tag,
++      notes: (rel['body'] ?? '').toString(),
++      pageUrl: (rel['html_url'] ?? '').toString(),
++      asset: best,
++    );
++  }
++
++  /// Background-friendly check: at most once a day, never throws.
++  Future<UpdateInfo?> checkIfDue(GitHubService github) async {
++    try {
++      final last = DateTime.tryParse(
++          await _storage.read(key: _lastCheckKey) ?? '');
++      if (last != null &&
++          DateTime.now().difference(last) < const Duration(hours: 24)) {
++        return null;
++      }
++      return await check(github);
++    } catch (_) {
++      return null;
++    }
++  }
++
++  /// Downloads the APK, verifies its checksum and hands it to Android.
++  Future<DownloadTask> download(UpdateInfo info,
++      {void Function(DownloadTask)? onUpdate}) async {
++    final dir = await getTemporaryDirectory();
++    final folder = Directory('${dir.path}/updates');
++    if (await folder.exists()) await folder.delete(recursive: true);
++    await folder.create(recursive: true);
++    final task = DownloadTask(
++      id: info.tag,
++      url: info.asset.downloadUrl,
++      savePath: '${folder.path}/gitswift-${info.tag}.apk',
++      expectedDigest: info.asset.digest,
++    );
++    await downloads.start(task, onUpdate: onUpdate);
++    return task;
++  }
++
++  Future<InstallOutcome> install(DownloadTask task) =>
++      _installer.installApk(task.savePath);
++
++  Future<void> openUnknownSourcesSettings() =>
++      _installer.openUnknownSourcesSettings();
++}
+diff --git a/lib/widgets/common.dart b/lib/widgets/common.dart
+index 65fe988..dc26217 100644
+--- a/lib/widgets/common.dart
++++ b/lib/widgets/common.dart
+@@ -1,4 +1,5 @@
+ import 'package:dio/dio.dart';
++import '../services/offline_queue.dart';
+ import 'package:flutter/material.dart';
+ import '../ui/shell.dart';
+ import 'skeleton_card.dart';
+@@ -38,6 +39,29 @@ Future<bool> runAction(
+   }
+ }
+ 
++/// Like [runAction], but a network failure saves the write on the device and
++/// sends it when the connection is back. Returns true when done or queued.
++Future<bool> runQueued(
++  BuildContext context,
++  String type,
++  Map<String, dynamic> payload,
++  Future<void> Function() online, {
++  String? success,
++}) async {
++  var queued = false;
++  final ok = await runAction(context, () async {
++    queued = !await OfflineSync.instance.perform(type, payload, online);
++  });
++  if (ok && context.mounted) {
++    if (queued) {
++      showGsToast(context, 'Offline: saved, will sync when you are back online');
++    } else if (success != null) {
++      showGsToast(context, success);
++    }
++  }
++  return ok;
++}
++
+ /// Scrollable, so pull-to-refresh keeps working on error states.
+ class ErrorView extends StatelessWidget {
+   final Object? error;
+diff --git a/lib/widgets/lock_gate.dart b/lib/widgets/lock_gate.dart
+new file mode 100644
+index 0000000..bc11740
+--- /dev/null
++++ b/lib/widgets/lock_gate.dart
+@@ -0,0 +1,105 @@
++import 'package:flutter/material.dart';
++import '../services/app_lock_service.dart';
++import '../ui/components.dart';
++import '../ui/icons.dart';
++import '../ui/tokens.dart';
++
++/// Covers the app with an unlock screen on launch and after the app has been
++/// in the background for a while. The app underneath stays mounted, so no
++/// state is lost on unlock.
++class LockGate extends StatefulWidget {
++  final Widget child;
++  const LockGate({super.key, required this.child});
++
++  @override
++  State<LockGate> createState() => _LockGateState();
++}
++
++class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
++  bool _locked = true;
++  bool _checked = false;
++  bool _authing = false;
++  DateTime? _pausedAt;
++
++  @override
++  void initState() {
++    super.initState();
++    WidgetsBinding.instance.addObserver(this);
++    _startup();
++  }
++
++  @override
++  void dispose() {
++    WidgetsBinding.instance.removeObserver(this);
++    super.dispose();
++  }
++
++  Future<void> _startup() async {
++    final on = await AppLockService.isEnabled();
++    if (!mounted) return;
++    setState(() {
++      _locked = on;
++      _checked = true;
++    });
++    if (on) _unlock();
++  }
++
++  Future<void> _unlock() async {
++    if (_authing) return;
++    _authing = true;
++    final ok = await AppLockService.authenticate();
++    _authing = false;
++    if (ok && mounted) setState(() => _locked = false);
++  }
++
++  @override
++  void didChangeAppLifecycleState(AppLifecycleState state) {
++    if (state == AppLifecycleState.paused) {
++      if (!_authing) _pausedAt = DateTime.now();
++    } else if (state == AppLifecycleState.resumed) {
++      final since = _pausedAt;
++      _pausedAt = null;
++      if (since == null || _locked || _authing) return;
++      if (DateTime.now().difference(since) < AppLockService.relockAfter) return;
++      AppLockService.isEnabled().then((on) {
++        if (!on || !mounted) return;
++        setState(() => _locked = true);
++        _unlock();
++      });
++    }
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final g = Gs.of(context);
++    return Stack(
++      children: [
++        widget.child,
++        if (!_checked || _locked)
++          Positioned.fill(
++            child: Material(
++              color: g.bg,
++              child: Center(
++                child: !_checked
++                  ? const SizedBox.shrink()
++                  : Column(
++                      mainAxisSize: MainAxisSize.min,
++                      children: [
++                        const GsIcon(GsGlyph.key, color: Gs.accent, size: 48),
++                        const SizedBox(height: Gs.l),
++                        Text('GitSwift is locked',
++                            style: g.heading.copyWith(decoration: TextDecoration.none)),
++                        const SizedBox(height: Gs.s),
++                        Text('Use your fingerprint, face or screen lock.',
++                            style: g.caption.copyWith(decoration: TextDecoration.none)),
++                        const SizedBox(height: Gs.l),
++                        GsButton('Unlock', onTap: _unlock),
++                      ],
++                    ),
++              ),
++            ),
++          ),
++      ],
++    );
++  }
++}
+diff --git a/lib/widgets/settings_extras.dart b/lib/widgets/settings_extras.dart
+index ee82298..51157f9 100644
+--- a/lib/widgets/settings_extras.dart
++++ b/lib/widgets/settings_extras.dart
+@@ -1,5 +1,10 @@
+ import 'package:flutter/material.dart';
+ import '../services/alerts_service.dart';
++import '../services/app_lock_service.dart';
++import '../services/disk_cache.dart';
++import '../services/offline_queue.dart';
++import '../ui/components.dart';
++import '../ui/shell.dart';
+ import '../theme/app_theme.dart';
+ import '../ui/controls.dart';
+ import '../ui/icons.dart';
+@@ -49,3 +54,130 @@ class AccentPicker extends StatelessWidget {
+         ),
+       );
+ }
++
++class AppLockToggle extends StatefulWidget {
++  const AppLockToggle({super.key});
++
++  @override
++  State<AppLockToggle> createState() => _AppLockToggleState();
++}
++
++class _AppLockToggleState extends State<AppLockToggle> {
++  bool _on = false;
++
++  @override
++  void initState() {
++    super.initState();
++    AppLockService.isEnabled().then((v) {
++      if (mounted) setState(() => _on = v);
++    });
++  }
++
++  Future<void> _change(bool v) async {
++    final state = await AppLockService.setEnabled(v);
++    if (!mounted) return;
++    setState(() => _on = state);
++    if (v && !state) {
++      showGsToast(
++          context,
++          'Could not turn on app lock. Set up a fingerprint or screen lock '
++          'in your phone settings first.',
++          error: true);
++    }
++  }
++
++  @override
++  Widget build(BuildContext context) => GsToggleRow(
++        glyph: GsGlyph.key,
++        title: 'App lock (fingerprint / face)',
++        value: _on,
++        onChanged: _change,
++      );
++}
++
++/// Pending offline writes, with a manual "sync now".
++class SyncStatusRow extends StatefulWidget {
++  const SyncStatusRow({super.key});
++
++  @override
++  State<SyncStatusRow> createState() => _SyncStatusRowState();
++}
++
++class _SyncStatusRowState extends State<SyncStatusRow> {
++  final _sync = OfflineSync.instance;
++
++  @override
++  void initState() {
++    super.initState();
++    _sync.addListener(_changed);
++  }
++
++  @override
++  void dispose() {
++    _sync.removeListener(_changed);
++    super.dispose();
++  }
++
++  void _changed() {
++    if (mounted) setState(() {});
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final n = _sync.pendingCount;
++    return GsRow(
++      glyph: GsGlyph.refresh,
++      title: n == 0 ? 'Offline changes: all synced' : 'Waiting to sync: $n',
++      subtitle: n == 0 ? null : 'Tap to sync now',
++      onTap: n == 0
++          ? null
++          : () async {
++              final sent = await _sync.flush();
++              if (!context.mounted) return;
++              showGsToast(
++                  context,
++                  sent > 0
++                      ? 'Synced $sent change${sent == 1 ? '' : 's'}'
++                      : 'Still offline, will retry automatically');
++            },
++    );
++  }
++}
++
++class OfflineCacheRow extends StatefulWidget {
++  const OfflineCacheRow({super.key});
++
++  @override
++  State<OfflineCacheRow> createState() => _OfflineCacheRowState();
++}
++
++class _OfflineCacheRowState extends State<OfflineCacheRow> {
++  int? _bytes;
++
++  @override
++  void initState() {
++    super.initState();
++    _refresh();
++  }
++
++  Future<void> _refresh() async {
++    final b = await DiskCache.instance.sizeBytes();
++    if (mounted) setState(() => _bytes = b);
++  }
++
++  static String _fmt(int b) => b < 1024 * 1024
++      ? '${(b / 1024).toStringAsFixed(0)} KB'
++      : '${(b / (1024 * 1024)).toStringAsFixed(1)} MB';
++
++  @override
++  Widget build(BuildContext context) => GsRow(
++        glyph: GsGlyph.trash,
++        title: 'Clear offline cache',
++        subtitle: _bytes == null ? null : 'Saved for airplane mode: ${_fmt(_bytes!)}',
++        onTap: () async {
++          await DiskCache.instance.clear();
++          await _refresh();
++          if (context.mounted) showGsToast(context, 'Offline cache cleared');
++        },
++      );
++}
+diff --git a/lib/widgets/update_row.dart b/lib/widgets/update_row.dart
+new file mode 100644
+index 0000000..aadac45
+--- /dev/null
++++ b/lib/widgets/update_row.dart
+@@ -0,0 +1,190 @@
++import 'package:flutter/material.dart';
++import 'package:url_launcher/url_launcher.dart';
++import '../install/data/download_manager.dart';
++import '../install/platform/installer_channel.dart';
++import '../services/github_service.dart';
++import '../services/update_service.dart';
++import '../ui/components.dart';
++import '../ui/icons.dart';
++import '../ui/shell.dart';
++import '../ui/tokens.dart';
++import 'common.dart';
++
++/// Settings row: checks GitHub Releases and installs a newer GitSwift.
++class UpdateRow extends StatefulWidget {
++  final GitHubService github;
++  const UpdateRow({super.key, required this.github});
++
++  @override
++  State<UpdateRow> createState() => _UpdateRowState();
++}
++
++class _UpdateRowState extends State<UpdateRow> {
++  final _service = UpdateService();
++  String _version = '';
++  bool _busy = false;
++
++  @override
++  void initState() {
++    super.initState();
++    UpdateService.installedVersion().then((v) {
++      if (mounted) setState(() => _version = v);
++    });
++  }
++
++  Future<void> _check() async {
++    setState(() => _busy = true);
++    UpdateInfo? info;
++    final ok = await runAction(context, () async {
++      info = await _service.check(widget.github);
++    });
++    if (!mounted) return;
++    setState(() => _busy = false);
++    if (!ok) return;
++    if (info == null) {
++      showGsToast(context, 'GitSwift $_version is up to date');
++      return;
++    }
++    await showUpdateSheet(context, _service, info!);
++  }
++
++  @override
++  Widget build(BuildContext context) => GsRow(
++        glyph: GsGlyph.release,
++        title: 'Check for updates',
++        subtitle: _busy ? 'Checking…' : 'Installed: $_version',
++        onTap: _busy ? null : _check,
++      );
++}
++
++Future<void> showUpdateSheet(
++    BuildContext context, UpdateService service, UpdateInfo info) {
++  return showGsSheet<void>(context, _UpdateSheet(service: service, info: info));
++}
++
++class _UpdateSheet extends StatefulWidget {
++  final UpdateService service;
++  final UpdateInfo info;
++  const _UpdateSheet({required this.service, required this.info});
++
++  @override
++  State<_UpdateSheet> createState() => _UpdateSheetState();
++}
++
++class _UpdateSheetState extends State<_UpdateSheet> {
++  DownloadTask? _task;
++  String? _message;
++  bool _working = false;
++
++  Future<void> _go() async {
++    setState(() {
++      _working = true;
++      _message = null;
++    });
++    final task = await widget.service.download(widget.info, onUpdate: (t) {
++      if (mounted) setState(() => _task = t);
++    });
++    if (!mounted) return;
++    if (task.stage != DownloadStage.ready) {
++      setState(() {
++        _working = false;
++        _message = task.error ?? 'Download did not finish.';
++      });
++      return;
++    }
++    setState(() => task.stage = DownloadStage.installing);
++    final outcome = await widget.service.install(task);
++    if (!mounted) return;
++    switch (outcome) {
++      case InstallOutcome.success:
++        Navigator.pop(context);
++        return;
++      case InstallOutcome.blocked:
++        setState(() {
++          _working = false;
++          _message = 'Allow GitSwift to install apps, then tap Update again.';
++        });
++        await widget.service.openUnknownSourcesSettings();
++        return;
++      case InstallOutcome.conflict:
++        _fail('This build is signed with a different key than the installed '
++            'app, so Android refuses the update. Uninstall GitSwift and '
++            'install the new APK from the release page.');
++        return;
++      case InstallOutcome.storage:
++        _fail('Not enough free storage to install the update.');
++        return;
++      case InstallOutcome.incompatible:
++        _fail('This update is not compatible with this phone.');
++        return;
++      case InstallOutcome.cancelled:
++        _fail('Install cancelled.');
++        return;
++    }
++  }
++
++  void _fail(String message) => setState(() {
++        _working = false;
++        _message = message;
++      });
++
++  @override
++  Widget build(BuildContext context) {
++    final g = Gs.of(context);
++    final task = _task;
++    final stage = task?.stage;
++    final status = switch (stage) {
++      DownloadStage.downloading =>
++        'Downloading ${((task?.progress ?? 0) * 100).round()}%',
++      DownloadStage.verifying => 'Verifying…',
++      DownloadStage.installing => 'Waiting for Android to install…',
++      _ => null,
++    };
++    return Padding(
++      padding: const EdgeInsets.all(Gs.l),
++      child: Column(
++        mainAxisSize: MainAxisSize.min,
++        crossAxisAlignment: CrossAxisAlignment.start,
++        children: [
++          Text('GitSwift ${widget.info.tag} is available', style: g.heading),
++          const SizedBox(height: Gs.s),
++          Text(widget.info.asset.name, style: g.caption),
++          if (widget.info.notes.trim().isNotEmpty) ...[
++            const SizedBox(height: Gs.m),
++            ConstrainedBox(
++              constraints: const BoxConstraints(maxHeight: 180),
++              child: SingleChildScrollView(
++                  child: Text(widget.info.notes.trim(), style: g.body)),
++            ),
++          ],
++          if (status != null) ...[
++            const SizedBox(height: Gs.m),
++            LinearProgressIndicator(
++              value: stage == DownloadStage.downloading ? task?.progress : null,
++              color: Gs.accent,
++            ),
++            const SizedBox(height: Gs.s),
++            Text(status, style: g.caption),
++          ],
++          if (_message != null) ...[
++            const SizedBox(height: Gs.m),
++            Text(_message!, style: g.body.copyWith(color: Gs.danger)),
++          ],
++          const SizedBox(height: Gs.l),
++          Row(
++            children: [
++              Expanded(
++                  child: GsButton('Update',
++                      onTap: _working ? null : _go, loading: _working)),
++              const SizedBox(width: Gs.s),
++              GsButton('Release page',
++                  primary: false,
++                  onTap: () => launchUrl(Uri.parse(widget.info.pageUrl),
++                      mode: LaunchMode.externalApplication)),
++            ],
++          ),
++        ],
++      ),
++    );
++  }
++}
+diff --git a/pubspec.yaml b/pubspec.yaml
+index 55fe5d7..b50f919 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -19,6 +19,10 @@ dependencies:
+   workmanager: ^0.7.0
+   markdown: ^7.2.2
+   flutter_widget_from_html: ^0.15.2
++  local_auth: ^2.3.0
++  path_provider: ^2.1.4
++  package_info_plus: ^8.0.0
++  crypto: ^3.0.3
+ 
+ dev_dependencies:
+   flutter_test:
+diff --git a/scripts/patch_android.py b/scripts/patch_android.py
+index 8fb587f..09b32cb 100644
+--- a/scripts/patch_android.py
++++ b/scripts/patch_android.py
+@@ -26,6 +26,13 @@ if os.path.exists(manifest):
+             '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application',
+             1,
+         )
++    for perm in ("USE_BIOMETRIC", "REQUEST_INSTALL_PACKAGES"):
++        if perm not in s:
++            s = s.replace(
++                "<application",
++                '<uses-permission android:name="android.permission.%s"/>\n    <application' % perm,
++                1,
++            )
+     s = s.replace('android:label="gitswift"', 'android:label="GitSwift"')
+     if "allowBackup" not in s:
+         # Restored backups cannot decrypt secure storage.
+@@ -85,3 +92,193 @@ rules = (
+ existing = open(proguard).read() if os.path.exists(proguard) else ""
+ if "androidx.work" not in existing:
+     open(proguard, "w").write(existing + rules)
++
++
++# --- Biometric prompt needs an AppCompat launch theme ----------------------
++import glob
++
++for styles in glob.glob("android/app/src/main/res/values*/styles.xml"):
++    x = open(styles).read()
++    x2 = re.sub(
++        r'parent="@android:style/Theme\.[A-Za-z.]*NoTitleBar"',
++        'parent="Theme.AppCompat.DayNight.NoActionBar"',
++        x,
++    )
++    if x2 != x:
++        open(styles, "w").write(x2)
++
++# --- MainActivity: FragmentActivity (local_auth) + APK installer channel ---
++KOTLIN = """package %(pkg)s
++
++import android.app.PendingIntent
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.content.pm.PackageInstaller
++import android.content.pm.PackageManager
++import android.net.Uri
++import android.os.Build
++import android.provider.Settings
++import io.flutter.embedding.android.FlutterFragmentActivity
++import io.flutter.embedding.engine.FlutterEngine
++import io.flutter.plugin.common.MethodChannel
++import java.io.File
++import java.security.MessageDigest
++
++class MainActivity : FlutterFragmentActivity() {
++    private val channelName = "dev.gitswift.app/installer"
++    private val resultAction = "dev.gitswift.app.INSTALL_RESULT"
++    private var pending: MethodChannel.Result? = null
++    private var receiverRegistered = false
++
++    private val receiver = object : BroadcastReceiver() {
++        override fun onReceive(context: Context, intent: Intent) {
++            val status = intent.getIntExtra(
++                PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE
++            )
++            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
++                val confirm: Intent? = if (Build.VERSION.SDK_INT >= 33) {
++                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
++                } else {
++                    @Suppress("DEPRECATION")
++                    intent.getParcelableExtra(Intent.EXTRA_INTENT)
++                }
++                if (confirm != null) {
++                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++                    startActivity(confirm)
++                }
++                return
++            }
++            reply(
++                when (status) {
++                    PackageInstaller.STATUS_SUCCESS -> "success"
++                    PackageInstaller.STATUS_FAILURE_ABORTED -> "cancelled"
++                    PackageInstaller.STATUS_FAILURE_BLOCKED -> "blocked"
++                    PackageInstaller.STATUS_FAILURE_CONFLICT -> "conflict"
++                    PackageInstaller.STATUS_FAILURE_STORAGE -> "storage"
++                    PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "incompatible"
++                    else -> "cancelled"
++                }
++            )
++        }
++    }
++
++    private fun reply(outcome: String) {
++        runOnUiThread {
++            pending?.success(outcome)
++            pending = null
++        }
++    }
++
++    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
++        super.configureFlutterEngine(flutterEngine)
++        val filter = IntentFilter(resultAction)
++        if (Build.VERSION.SDK_INT >= 33) {
++            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
++        } else {
++            @Suppress("UnspecifiedRegisterReceiverFlag")
++            registerReceiver(receiver, filter)
++        }
++        receiverRegistered = true
++
++        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
++            .setMethodCallHandler { call, result ->
++                when (call.method) {
++                    "getSupportedAbis" -> result.success(Build.SUPPORTED_ABIS.toList())
++                    "installApk" -> installApk(call.argument<String>("path"), result)
++                    "getSigningFingerprint" ->
++                        result.success(signingFingerprint(call.argument<String>("packageName")))
++                    "openUnknownSourcesSettings" -> {
++                        val i = Intent(
++                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
++                            Uri.parse("package:" + packageName)
++                        )
++                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++                        startActivity(i)
++                        result.success(null)
++                    }
++                    else -> result.notImplemented()
++                }
++            }
++    }
++
++    private fun installApk(path: String?, result: MethodChannel.Result) {
++        if (path == null) {
++            result.success("cancelled")
++            return
++        }
++        val file = File(path)
++        // Only APKs the app downloaded into its own cache may be installed.
++        if (!file.isFile || !file.canonicalPath.startsWith(cacheDir.canonicalPath)) {
++            result.success("cancelled")
++            return
++        }
++        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
++            result.success("blocked")
++            return
++        }
++        pending = result
++        Thread {
++            try {
++                val installer = packageManager.packageInstaller
++                val params = PackageInstaller.SessionParams(
++                    PackageInstaller.SessionParams.MODE_FULL_INSTALL
++                )
++                val id = installer.createSession(params)
++                installer.openSession(id).use { session ->
++                    file.inputStream().use { input ->
++                        session.openWrite("gitswift.apk", 0, file.length()).use { out ->
++                            input.copyTo(out)
++                            session.fsync(out)
++                        }
++                    }
++                    val flags = PendingIntent.FLAG_UPDATE_CURRENT or
++                        (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
++                    val pi = PendingIntent.getBroadcast(
++                        this, id, Intent(resultAction).setPackage(packageName), flags
++                    )
++                    session.commit(pi.intentSender)
++                }
++            } catch (e: java.io.IOException) {
++                reply("storage")
++            } catch (e: Exception) {
++                reply("incompatible")
++            }
++        }.start()
++    }
++
++    private fun signingFingerprint(pkg: String?): String? {
++        if (pkg == null) return null
++        return try {
++            val sigs = if (Build.VERSION.SDK_INT >= 28) {
++                val info = packageManager.getPackageInfo(
++                    pkg, PackageManager.GET_SIGNING_CERTIFICATES
++                )
++                info.signingInfo?.apkContentsSigners
++            } else {
++                @Suppress("DEPRECATION")
++                packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNATURES).signatures
++            }
++            val first = sigs?.firstOrNull() ?: return null
++            MessageDigest.getInstance("SHA-256").digest(first.toByteArray())
++                .joinToString("") { "%%02x".format(it) }
++        } catch (e: Exception) {
++            null
++        }
++    }
++
++    override fun onDestroy() {
++        if (receiverRegistered) {
++            unregisterReceiver(receiver)
++            receiverRegistered = false
++        }
++        super.onDestroy()
++    }
++}
++"""
++
++for kt in glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True):
++    m = re.search(r"^package\s+([\w.]+)", open(kt).read(), re.M)
++    assert m, "MainActivity package not found"
++    open(kt, "w").write(KOTLIN % {"pkg": m.group(1)})
+diff --git a/test/offline_sync_test.dart b/test/offline_sync_test.dart
+new file mode 100644
+index 0000000..3fc3fb0
+--- /dev/null
++++ b/test/offline_sync_test.dart
+@@ -0,0 +1,83 @@
++import 'package:dio/dio.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:gitswift/install/data/download_manager.dart';
++import 'package:gitswift/services/net_util.dart';
++import 'package:gitswift/services/offline_queue.dart';
++
++DioException _offline() => DioException(
++    requestOptions: RequestOptions(path: '/'),
++    type: DioExceptionType.connectionError);
++
++DioException _http(int code) => DioException(
++    requestOptions: RequestOptions(path: '/'),
++    type: DioExceptionType.badResponse,
++    response: Response(
++        requestOptions: RequestOptions(path: '/'), statusCode: code));
++
++void main() {
++  test('isOfflineError: no response means offline, an HTTP error does not', () {
++    expect(isOfflineError(_offline()), isTrue);
++    expect(isOfflineError(_http(404)), isFalse);
++    expect(isOfflineError(StateError('x')), isFalse);
++  });
++
++  test('queue replays in order and stops at the first offline error', () async {
++    final q = OfflineQueue();
++    await q.enqueue('comment', {'n': 1}, account: 'me');
++    await q.enqueue('comment', {'n': 2}, account: 'me');
++    await q.enqueue('comment', {'n': 3}, account: 'me');
++    final sent = <int>[];
++    final n = await q.flush((a) async {
++      if (a.payload['n'] == 2) throw _offline();
++      sent.add(a.payload['n'] as int);
++    }, account: 'me');
++    expect(n, 1);
++    expect(sent, [1]);
++    expect(q.count, 2);
++  });
++
++  test('queue drops a permanently rejected action but keeps server errors',
++      () async {
++    final q = OfflineQueue();
++    await q.enqueue('comment', {'n': 1}, account: 'me');
++    await q.enqueue('comment', {'n': 2}, account: 'me');
++    await q.flush((a) async {
++      throw _http(a.payload['n'] == 1 ? 404 : 503);
++    }, account: 'me');
++    expect(q.count, 1);
++    expect(q.pending.single.payload['n'], 2);
++  });
++
++  test('queue never replays an action under another account', () async {
++    final q = OfflineQueue();
++    await q.enqueue('star', {'owner': 'a', 'repo': 'b', 'star': true},
++        account: 'work');
++    var called = false;
++    await q.flush((a) async => called = true, account: 'personal');
++    expect(called, isFalse);
++    expect(q.countFor('work'), 1);
++  });
++
++  test('a later star of the same repo replaces the earlier one', () async {
++    final q = OfflineQueue();
++    await q.enqueue('star', {'owner': 'a', 'repo': 'b', 'star': true},
++        account: 'me');
++    await q.enqueue('star', {'owner': 'a', 'repo': 'b', 'star': false},
++        account: 'me');
++    expect(q.count, 1);
++    expect(q.pending.single.payload['star'], false);
++  });
++
++  test('download manager allows GitHub release hosts only, over https', () {
++    final m = DownloadManager();
++    expect(m.isAllowedHost(Uri.parse('https://github.com/a/b/releases/x.apk')),
++        isTrue);
++    expect(
++        m.isAllowedHost(
++            Uri.parse('https://release-assets.githubusercontent.com/x')),
++        isTrue);
++    expect(m.isAllowedHost(Uri.parse('http://github.com/x')), isFalse);
++    expect(m.isAllowedHost(Uri.parse('https://evil.example.com/x.apk')),
++        isFalse);
++  });
++}
+-- 
+2.43.0
+

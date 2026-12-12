@@ -62,8 +62,15 @@ class _IssueScreenState extends State<IssueScreen> {
       ],
     );
     if (send != true || text.trim().isEmpty || !mounted) return;
-    final ok = await runAction(
+    final ok = await runQueued(
       context,
+      'comment',
+      {
+        'owner': widget.owner,
+        'repo': widget.repo,
+        'number': widget.number,
+        'body': text.trim(),
+      },
       () => widget.github.addIssueComment(
           widget.owner, widget.repo, widget.number, text.trim()),
     );

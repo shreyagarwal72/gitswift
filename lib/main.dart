@@ -11,6 +11,10 @@ import 'screens/notifications_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/repo_detail_screen.dart';
 import 'services/auth_service.dart';
+import 'services/disk_cache.dart';
+import 'services/offline_queue.dart';
+import 'services/update_service.dart';
+import 'widgets/lock_gate.dart';
 import 'services/github_service.dart';
 import 'theme/app_theme.dart';
 import 'ui/components.dart';
@@ -59,7 +63,10 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
     if (uri == null || github == null || nav == null) return;
     _pendingLink = null;
     final segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-    if (uri.host != 'github.com' || segs.length < 2) return;
+    if ((uri.host != 'github.com' && uri.host != 'www.github.com') ||
+        segs.length < 2) {
+      return;
+    }
     final number = segs.length > 3 ? int.tryParse(segs[3]) : null;
     if (number != null && (segs[2] == 'issues' || segs[2] == 'pull')) {
       nav.push(gsRoute(segs[2] == 'issues'
@@ -99,6 +106,16 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
               token: token, apiBase: apiBase, onUnauthorized: _expired);
       _checkingAuth = false;
     });
+    final github = _github;
+    if (github == null) {
+      OfflineSync.instance.detach();
+    } else {
+      final username = await _auth.getUsername();
+      // Ignore a slow answer if the account changed in the meantime.
+      if (mounted && identical(_github, github)) {
+        OfflineSync.instance.attach(github, username);
+      }
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingLink());
   }
 
@@ -108,11 +125,17 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
   Future<void> _expired() async {
     if (_handlingExpiry || _token == null) return;
     _handlingExpiry = true;
-    await _removeCurrent();
+    await _removeCurrent(expired: true);
     _handlingExpiry = false;
   }
 
-  Future<void> _removeCurrent() async {
+  Future<void> _removeCurrent({bool expired = false}) async {
+    // A signed-out account's saved offline data goes with it. An expired
+    // token keeps its queued writes so they can be sent after signing in.
+    if (!expired) {
+      await OfflineSync.instance.detach(forgetPending: true);
+      await DiskCache.instance.clear();
+    }
     final username = await _auth.getUsername();
     final next =
         username == null ? null : await _auth.removeAccount(username);
@@ -159,6 +182,8 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: mode,
+          builder: (context, child) =>
+              LockGate(child: child ?? const SizedBox.shrink()),
           home: _checkingAuth
           ? Builder(
               builder: (ctx) => Scaffold(
@@ -205,6 +230,20 @@ class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
   int _reloads = 0;
   bool _dockVisible = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _quietUpdateCheck();
+  }
+
+  /// At most once a day: tell the person a newer GitSwift is out.
+  Future<void> _quietUpdateCheck() async {
+    final info = await UpdateService().checkIfDue(widget.github);
+    if (info == null || !mounted) return;
+    showGsToast(context,
+        'GitSwift ${info.tag} is available. Profile > Check for updates.');
+  }
 
   @override
   Widget build(BuildContext context) {

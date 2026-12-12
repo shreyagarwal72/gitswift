@@ -46,3 +46,14 @@ Generated in **Phase 0** on branch `features-v2` (based on `main` `59b2eae`, whi
 | Spinner | `GsSpinner` | `components.dart` | `GsButton`, `MainShell` auth check, code viewer |
 | Mascot | `GsOctoMascot` | `octo_mascot.dart` | `LoginScreen`, `NotificationsScreen` empty state |
 | Colour tokens | `Gs` | `tokens.dart` | All of the above (`AppColors` remains only in `app_theme.dart`) |
+
+
+## Standalone features (branch `standalone-features`)
+| Feature | Where | Notes |
+| :--- | :--- | :--- |
+| Biometric app lock | `lib/services/app_lock_service.dart`, `lib/widgets/lock_gate.dart` (wrapped in `MaterialApp.builder`), `AppLockToggle` in `settings_extras.dart` | Needs `MainActivity` to be a `FlutterFragmentActivity` and an AppCompat launch theme; both are applied by `scripts/patch_android.py` |
+| Offline disk cache | `lib/services/disk_cache.dart`, used by `GitHubService._withDisk` for repos, contents, files, README, issues, comments, notifications | Scoped per token; cleared on sign-out; `OfflineCacheRow` in Settings |
+| Offline write queue | `OfflineQueue` / `OfflineSync` in `offline_queue.dart`; `runQueued` in `widgets/common.dart` | Used by star (`repo_detail_screen`, `explore_screen`) and comment (`issue_screen`). Replays on app resume and every 30 s while pending. Attached in `main.dart` `_setToken` |
+| Workflow run logs | `lib/screens/run_logs_screen.dart`, opened from `ActionsScreen` | `getRunJobs`, `getJobLogs`, `rerunFailedJobs` in `GitHubService` |
+| In-app updater | `lib/services/update_service.dart`, `lib/widgets/update_row.dart` (Profile > Check for updates), quiet daily check in `MainShell` | Uses `DownloadManager` (manual redirect checks, SHA-256 verify) and the `dev.gitswift.app/installer` channel (Kotlin written by `scripts/patch_android.py`) |
+| Release publishing | `.github/workflows/build_android.yml` | Pushing a `v*` tag builds a signed APK and creates the GitHub Release the updater reads. Needs the signing secrets |

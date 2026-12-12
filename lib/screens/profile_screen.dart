@@ -7,6 +7,7 @@ import '../ui/components.dart';
 import '../widgets/profile_activity.dart';
 import 'link_list_screen.dart';
 import '../widgets/settings_extras.dart';
+import '../widgets/update_row.dart';
 import '../ui/header.dart';
 import '../ui/controls.dart';
 import '../ui/tokens.dart';
@@ -177,6 +178,10 @@ class ProfileScreen extends StatelessWidget {
                         ),
                       ),
                       const AlertsToggle(),
+                      const AppLockToggle(),
+                      const SyncStatusRow(),
+                      const OfflineCacheRow(),
+                      UpdateRow(github: github),
                       const AccentPicker(),
                       for (final a in accounts.data ?? <AuthAccount>[])
                         if (a.username != user['login'])

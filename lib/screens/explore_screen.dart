@@ -119,8 +119,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                         // Star, then snap the card back into the list.
                         confirmDismiss: (_) async {
-                          await runAction(
+                          await runQueued(
                             context,
+                            'star',
+                            {'owner': repo.owner, 'repo': repo.name, 'star': true},
                             () => _gh.starRepo(repo.owner, repo.name),
                             success: 'Starred ${repo.fullName}',
                           );

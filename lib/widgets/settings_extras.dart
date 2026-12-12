@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import '../services/alerts_service.dart';
+import '../services/app_lock_service.dart';
+import '../services/disk_cache.dart';
+import '../services/offline_queue.dart';
+import '../ui/components.dart';
+import '../ui/shell.dart';
 import '../theme/app_theme.dart';
 import '../ui/controls.dart';
 import '../ui/icons.dart';
@@ -47,5 +52,132 @@ class AccentPicker extends StatelessWidget {
           selectedIndex: AppTheme.accent.value,
           onChanged: AppTheme.setAccent,
         ),
+      );
+}
+
+class AppLockToggle extends StatefulWidget {
+  const AppLockToggle({super.key});
+
+  @override
+  State<AppLockToggle> createState() => _AppLockToggleState();
+}
+
+class _AppLockToggleState extends State<AppLockToggle> {
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AppLockService.isEnabled().then((v) {
+      if (mounted) setState(() => _on = v);
+    });
+  }
+
+  Future<void> _change(bool v) async {
+    final state = await AppLockService.setEnabled(v);
+    if (!mounted) return;
+    setState(() => _on = state);
+    if (v && !state) {
+      showGsToast(
+          context,
+          'Could not turn on app lock. Set up a fingerprint or screen lock '
+          'in your phone settings first.',
+          error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => GsToggleRow(
+        glyph: GsGlyph.key,
+        title: 'App lock (fingerprint / face)',
+        value: _on,
+        onChanged: _change,
+      );
+}
+
+/// Pending offline writes, with a manual "sync now".
+class SyncStatusRow extends StatefulWidget {
+  const SyncStatusRow({super.key});
+
+  @override
+  State<SyncStatusRow> createState() => _SyncStatusRowState();
+}
+
+class _SyncStatusRowState extends State<SyncStatusRow> {
+  final _sync = OfflineSync.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _sync.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = _sync.pendingCount;
+    return GsRow(
+      glyph: GsGlyph.refresh,
+      title: n == 0 ? 'Offline changes: all synced' : 'Waiting to sync: $n',
+      subtitle: n == 0 ? null : 'Tap to sync now',
+      onTap: n == 0
+          ? null
+          : () async {
+              final sent = await _sync.flush();
+              if (!context.mounted) return;
+              showGsToast(
+                  context,
+                  sent > 0
+                      ? 'Synced $sent change${sent == 1 ? '' : 's'}'
+                      : 'Still offline, will retry automatically');
+            },
+    );
+  }
+}
+
+class OfflineCacheRow extends StatefulWidget {
+  const OfflineCacheRow({super.key});
+
+  @override
+  State<OfflineCacheRow> createState() => _OfflineCacheRowState();
+}
+
+class _OfflineCacheRowState extends State<OfflineCacheRow> {
+  int? _bytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final b = await DiskCache.instance.sizeBytes();
+    if (mounted) setState(() => _bytes = b);
+  }
+
+  static String _fmt(int b) => b < 1024 * 1024
+      ? '${(b / 1024).toStringAsFixed(0)} KB'
+      : '${(b / (1024 * 1024)).toStringAsFixed(1)} MB';
+
+  @override
+  Widget build(BuildContext context) => GsRow(
+        glyph: GsGlyph.trash,
+        title: 'Clear offline cache',
+        subtitle: _bytes == null ? null : 'Saved for airplane mode: ${_fmt(_bytes!)}',
+        onTap: () async {
+          await DiskCache.instance.clear();
+          await _refresh();
+          if (context.mounted) showGsToast(context, 'Offline cache cleared');
+        },
       );
 }

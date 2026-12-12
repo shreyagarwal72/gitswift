@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import '../services/offline_queue.dart';
 import 'package:flutter/material.dart';
 import '../ui/shell.dart';
 import 'skeleton_card.dart';
@@ -36,6 +37,29 @@ Future<bool> runAction(
     if (context.mounted) showGsToast(context, friendlyError(e), error: true);
     return false;
   }
+}
+
+/// Like [runAction], but a network failure saves the write on the device and
+/// sends it when the connection is back. Returns true when done or queued.
+Future<bool> runQueued(
+  BuildContext context,
+  String type,
+  Map<String, dynamic> payload,
+  Future<void> Function() online, {
+  String? success,
+}) async {
+  var queued = false;
+  final ok = await runAction(context, () async {
+    queued = !await OfflineSync.instance.perform(type, payload, online);
+  });
+  if (ok && context.mounted) {
+    if (queued) {
+      showGsToast(context, 'Offline: saved, will sync when you are back online');
+    } else if (success != null) {
+      showGsToast(context, success);
+    }
+  }
+  return ok;
 }
 
 /// Scrollable, so pull-to-refresh keeps working on error states.
