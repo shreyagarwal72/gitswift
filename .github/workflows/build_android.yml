@@ -38,6 +38,9 @@ jobs:
             if [ -f "android/app/src/main/AndroidManifest.xml" ] && ! grep -q "android.permission.INTERNET" android/app/src/main/AndroidManifest.xml; then
               python3 -c 'p="android/app/src/main/AndroidManifest.xml"; s=open(p).read().replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <application", 1); open(p,"w").write(s)'
             fi
+            if [ -f "android/app/src/main/AndroidManifest.xml" ] && ! grep -q "github.com" android/app/src/main/AndroidManifest.xml; then
+              python3 -c 'p="android/app/src/main/AndroidManifest.xml"; intent="<intent-filter android:autoVerify=\"true\"><action android:name=\"android.intent.action.VIEW\"/><category android:name=\"android.intent.category.DEFAULT\"/><category android:name=\"android.intent.category.BROWSABLE\"/><data android:scheme=\"https\" android:host=\"github.com\"/></intent-filter>"; s=open(p).read().replace("</activity>", intent + "\n        </activity>", 1); open(p,"w").write(s)'
+            fi
           fi
 
       - name: Install dependencies
