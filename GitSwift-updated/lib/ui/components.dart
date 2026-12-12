@@ -1,0 +1,596 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'icons.dart';
+import 'tokens.dart';
+
+/// Press-to-shrink feedback used by every tappable component.
+class Pressable extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final String? label;
+  const Pressable({super.key, required this.child, this.onTap, this.label});
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  bool _down = false;
+  void _set(bool v) => setState(() => _down = v);
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: widget.onTap != null,
+        label: widget.label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: widget.onTap == null ? null : (_) => _set(true),
+          onTapUp: widget.onTap == null ? null : (_) => _set(false),
+          onTapCancel: widget.onTap == null ? null : () => _set(false),
+          onTap: widget.onTap == null
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  widget.onTap!();
+                },
+          child: AnimatedScale(
+            scale: _down ? 0.96 : 1,
+            duration: const Duration(milliseconds: 100),
+            child: widget.child,
+          ),
+        ),
+      );
+}
+
+class GsCard extends StatelessWidget {
+  final Widget child;
+  final Color? color;
+  final VoidCallback? onTap;
+  const GsCard({super.key, required this.child, this.color, this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(Gs.m + 2),
+          decoration: BoxDecoration(
+            color: color ?? Gs.of(context).surface,
+            borderRadius: BorderRadius.circular(Gs.radius),
+          ),
+          child: child,
+        ),
+      );
+}
+
+class GsButton extends StatelessWidget {
+  final String text;
+  final VoidCallback? onTap;
+  final bool primary;
+  final bool loading;
+  const GsButton(this.text,
+      {super.key, this.onTap, this.primary = true, this.loading = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    return Pressable(
+      onTap: onTap,
+      child: Opacity(
+        opacity: onTap == null ? 0.5 : 1,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 50),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+          decoration: BoxDecoration(
+            color: primary ? Gs.accent : g.sunken,
+            borderRadius: BorderRadius.circular(Gs.pill),
+          ),
+          child: loading
+              ? GsSpinner(color: primary ? Gs.onAccent : g.text)
+              : Text(text,
+                  textAlign: TextAlign.center,
+                  style: g.heading
+                      .copyWith(color: primary ? Gs.onAccent : g.text)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Needs a Material ancestor (any Scaffold provides one).
+class GsInput extends StatelessWidget {
+  final TextEditingController? controller;
+  final String hint;
+  final int maxLines;
+  final bool obscure;
+  final ValueChanged<String>? onChanged;
+  const GsInput({
+    super.key,
+    this.controller,
+    required this.hint,
+    this.maxLines = 1,
+    this.obscure = false,
+    this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        color: g.sunken,
+        borderRadius: BorderRadius.circular(Gs.radius),
+      ),
+      child: TextField(
+        controller: controller,
+        maxLines: maxLines,
+        obscureText: obscure,
+        onChanged: onChanged,
+        style: g.body,
+        cursorColor: Gs.accent,
+        decoration:
+            InputDecoration.collapsed(hintText: hint, hintStyle: g.caption),
+      ),
+    );
+  }
+}
+
+/// Segmented pill track with intrinsic-width segments. Use inside a
+/// horizontal scroll view for long label lists; use [GsSegmented] when the
+/// labels fit in equal columns.
+class GsTabs extends StatelessWidget {
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onChanged;
+  const GsTabs({
+    super.key,
+    required this.labels,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: g.sunken,
+        borderRadius: BorderRadius.circular(Gs.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            Pressable(
+              label: labels[i],
+              onTap: () => onChanged(i),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                decoration: BoxDecoration(
+                  color: i == selected
+                      ? (g.dark ? Gs.accent : const Color(0xFF121212))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(Gs.pill),
+                ),
+                child: Text(labels[i],
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: i == selected
+                            ? (g.dark ? Gs.onAccent : Colors.white)
+                            : g.text)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class GsIconButton extends StatelessWidget {
+  final GsGlyph glyph;
+  final String label;
+  final VoidCallback onTap;
+  final Color? color;
+  const GsIconButton(this.glyph,
+      {super.key, required this.label, required this.onTap, this.color});
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        label: label,
+        onTap: onTap,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(child: GsIcon(glyph, size: 24, color: color)),
+        ),
+      );
+}
+
+/// Tappable list row: leading icon, title, optional subtitle.
+class GsRow extends StatelessWidget {
+  final GsGlyph? glyph;
+  final Color? iconColor;
+  final String title;
+  final String? subtitle;
+  final bool mono;
+  final bool card;
+  final VoidCallback? onTap;
+  const GsRow({
+    super.key,
+    this.glyph,
+    this.iconColor,
+    required this.title,
+    this.subtitle,
+    this.mono = false,
+    this.card = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    return Pressable(
+      onTap: onTap,
+      child: Container(
+        decoration: card
+            ? BoxDecoration(
+                color: g.surface,
+                borderRadius: BorderRadius.circular(Gs.radius))
+            : null,
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: Gs.m, vertical: 10),
+        child: Row(
+          children: [
+            if (glyph != null) ...[
+              GsIcon(glyph!, color: iconColor ?? g.muted),
+              const SizedBox(width: Gs.m),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: mono
+                          ? g.code
+                          : g.body.copyWith(fontWeight: FontWeight.w600)),
+                  if (subtitle != null)
+                    Text(subtitle!,
+                        style: mono ? g.code.copyWith(color: g.muted) : g.caption),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Loading placeholder, empty state and error state.
+class GsSkeleton extends StatelessWidget {
+  final double height;
+  const GsSkeleton({super.key, this.height = 80});
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.3, end: 1),
+        duration: const Duration(milliseconds: 700),
+        builder: (context, v, _) => Opacity(
+          opacity: v,
+          child: Container(
+            height: height,
+            decoration: BoxDecoration(
+              color: Gs.of(context).sunken,
+              borderRadius: BorderRadius.circular(Gs.radius),
+            ),
+          ),
+        ),
+      );
+}
+
+class GsState extends StatelessWidget {
+  final String message;
+  final VoidCallback? onRetry;
+  const GsState(this.message, {super.key, this.onRetry});
+
+  @override
+  Widget build(BuildContext context) => GsCard(
+        child: Column(
+          children: [
+            Text(message,
+                textAlign: TextAlign.center, style: Gs.of(context).caption),
+            if (onRetry != null) ...[
+              const SizedBox(height: Gs.m),
+              GsButton('Retry', onTap: onRetry, primary: false),
+            ],
+          ],
+        ),
+      );
+}
+
+Future<T?> showGsSheet<T>(BuildContext context, Widget child) =>
+    showGeneralDialog<T>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close',
+      transitionDuration: const Duration(milliseconds: 220),
+      transitionBuilder: (_, a, __, c) => SlideTransition(
+        position: Tween(begin: const Offset(0, 1), end: Offset.zero)
+            .animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+        child: c,
+      ),
+      pageBuilder: (context, _, __) => Align(
+        alignment: Alignment.bottomCenter,
+        child: Material(
+          color: Gs.of(context).surface,
+          borderRadius:
+              const BorderRadius.vertical(top: Radius.circular(Gs.radius)),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(Gs.l),
+              child: SizedBox(width: double.infinity, child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+
+/// Rotating arc spinner in the accent colour (replaces the Material
+/// CircularProgressIndicator).
+class GsSpinner extends StatefulWidget {
+  final double size;
+  final Color? color;
+  const GsSpinner({super.key, this.size = 20, this.color});
+
+  @override
+  State<GsSpinner> createState() => _GsSpinnerState();
+}
+
+class _GsSpinnerState extends State<GsSpinner>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Loading',
+        child: RotationTransition(
+          turns: _c,
+          child: CustomPaint(
+            size: Size.square(widget.size),
+            painter: _SpinnerPainter(widget.color ?? Gs.accent),
+          ),
+        ),
+      );
+}
+
+class _SpinnerPainter extends CustomPainter {
+  final Color color;
+  _SpinnerPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width * 0.11;
+    canvas.drawArc(
+      Rect.fromLTWH(w / 2, w / 2, size.width - w, size.height - w),
+      0,
+      4.4,
+      false,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = w,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SpinnerPainter old) => old.color != color;
+}
+
+/// Rounded search box: magnifier, text field and submit/change callbacks.
+class GsSearchField extends StatelessWidget {
+  final TextEditingController? controller;
+  final String hint;
+  final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
+  const GsSearchField({
+    super.key,
+    this.controller,
+    required this.hint,
+    this.onSubmitted,
+    this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        color: g.sunken,
+        borderRadius: BorderRadius.circular(Gs.radius),
+      ),
+      child: Row(
+        children: [
+          GsIcon(GsGlyph.search, color: g.muted),
+          const SizedBox(width: Gs.s),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              textInputAction: TextInputAction.search,
+              onSubmitted: onSubmitted,
+              onChanged: onChanged,
+              style: g.body,
+              cursorColor: Gs.accent,
+              decoration:
+                  InputDecoration.collapsed(hintText: hint, hintStyle: g.caption),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Card with a tappable heading that shows or hides [children].
+class GsExpandable extends StatefulWidget {
+  final String title;
+  final List<Widget> children;
+  final bool initiallyExpanded;
+  const GsExpandable({
+    super.key,
+    required this.title,
+    required this.children,
+    this.initiallyExpanded = true,
+  });
+
+  @override
+  State<GsExpandable> createState() => _GsExpandableState();
+}
+
+class _GsExpandableState extends State<GsExpandable> {
+  late bool _open = widget.initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: g.surface,
+        borderRadius: BorderRadius.circular(Gs.radius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Pressable(
+            label: widget.title,
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.all(Gs.m + 2),
+              child: Row(
+                children: [
+                  Expanded(child: Text(widget.title, style: g.heading)),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: GsIcon(GsGlyph.chevronDown, color: g.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _open
+                ? Padding(
+                    padding: const EdgeInsets.only(bottom: Gs.s),
+                    child: Column(children: widget.children),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Floating navigation with a centre action.
+class GsDock extends StatelessWidget {
+  final int selected;
+  final ValueChanged<int> onChanged;
+  final VoidCallback onAdd;
+  const GsDock({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+    required this.onAdd,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    const items = [
+      (GsGlyph.home, 'Home'),
+      (GsGlyph.search, 'Explore'),
+      (GsGlyph.bell, 'Inbox'),
+      (GsGlyph.person, 'Profile'),
+    ];
+    Widget item(int i) {
+      final on = i == selected;
+      return Pressable(
+        label: items[i].$2,
+        onTap: () => onChanged(i),
+        child: SizedBox(
+          width: 52,
+          height: 52,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              GsIcon(items[i].$1,
+                  size: 26, color: on ? Gs.accent : g.muted),
+              const SizedBox(height: 3),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: on ? Gs.accent : Colors.transparent,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Gs.m, vertical: Gs.s),
+      decoration: BoxDecoration(
+        color: g.surface,
+        borderRadius: BorderRadius.circular(32),
+        border: Border.all(
+            color: g.line),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x1A000000), blurRadius: 24, offset: Offset(0, 8)),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          item(0),
+          item(1),
+          Pressable(
+            label: 'Create',
+            onTap: onAdd,
+            child: CircleAvatar(
+              radius: 28,
+              backgroundColor: g.text,
+              child: GsIcon(GsGlyph.add, size: 28, color: g.bg),
+            ),
+          ),
+          item(2),
+          item(3),
+        ],
+      ),
+    );
+  }
+}
