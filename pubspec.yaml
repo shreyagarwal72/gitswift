@@ -13,6 +13,7 @@ dependencies:
   flutter_riverpod: ^3.5.0
   flutter_secure_storage: ^11.2.0
   flutter_markdown_plus: ^1.0.12
+  file_picker: ^8.1.4
 
 dev_dependencies:
   flutter_test:

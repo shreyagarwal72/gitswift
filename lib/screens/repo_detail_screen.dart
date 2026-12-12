@@ -1,8 +1,11 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/markdown_helper.dart';
 import 'actions_screen.dart';
 import 'code_viewer_screen.dart';
 import 'pr_detail_screen.dart';
@@ -21,6 +24,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   late GitHubService _gh;
+  String _currentPath = '';
 
   @override
   void initState() {
@@ -47,6 +51,11 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Upload File',
+            onPressed: _uploadFile,
+            icon: const Icon(Icons.upload_file_rounded),
+          ),
           IconButton(
             tooltip: 'Star',
             onPressed: () async {
@@ -115,7 +124,11 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
         ),
         const SizedBox(height: 8),
         FutureBuilder<List<Map<String, dynamic>>>(
-          future: _gh.getRepoContents(widget.repo.owner, widget.repo.name),
+          future: _gh.getRepoContents(
+            widget.repo.owner,
+            widget.repo.name,
+            path: _currentPath,
+          ),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Padding(
@@ -131,46 +144,70 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                   style: TextStyle(color: AppColors.textSecondary));
             }
             return Column(
-              children: files.take(15).map((f) {
-                final isDir = f['type'] == 'dir';
-                final name = (f['name'] ?? '').toString();
-                final path = (f['path'] ?? '').toString();
-                return ListTile(
-                  dense: true,
-                  leading: Icon(
-                    isDir ? Icons.folder_rounded : Icons.insert_drive_file_outlined,
-                    color: isDir ? AppColors.orange : AppColors.textSecondary,
-                    size: 20,
+              children: [
+                if (_currentPath.isNotEmpty)
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.arrow_upward_rounded,
+                        color: AppColors.orange, size: 20),
+                    title: Text('.. ($_currentPath)',
+                        style: const TextStyle(
+                            fontFamily: 'monospace', fontSize: 13)),
+                    onTap: () {
+                      final parts = _currentPath.split('/');
+                      parts.removeLast();
+                      setState(() => _currentPath = parts.join('/'));
+                    },
                   ),
-                  title: Text(
-                    name,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 13,
-                      color: AppColors.textPrimary,
+                ...files.map((f) {
+                  final isDir = f['type'] == 'dir';
+                  final name = (f['name'] ?? '').toString();
+                  final path = (f['path'] ?? '').toString();
+                  final sha = (f['sha'] ?? '').toString();
+                  return ListTile(
+                    dense: true,
+                    leading: Icon(
+                      isDir
+                          ? Icons.folder_rounded
+                          : Icons.insert_drive_file_outlined,
+                      color: isDir ? AppColors.orange : AppColors.textSecondary,
+                      size: 20,
                     ),
-                  ),
-                  onTap: isDir
-                      ? null
-                      : () async {
-                          final content = await _gh.getFileContent(
-                            widget.repo.owner,
-                            widget.repo.name,
-                            path,
-                          );
-                          if (!mounted) return;
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => CodeViewerScreen(
-                                fileName: name,
-                                content: content,
+                    title: Text(
+                      name,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 13,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    onTap: isDir
+                        ? () => setState(() => _currentPath = path)
+                        : () async {
+                            final content = await _gh.getFileContent(
+                              widget.repo.owner,
+                              widget.repo.name,
+                              path,
+                            );
+                            if (!mounted) return;
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => CodeViewerScreen(
+                                  fileName: name,
+                                  content: content,
+                                  github: _gh,
+                                  owner: widget.repo.owner,
+                                  repo: widget.repo.name,
+                                  path: path,
+                                  sha: sha,
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                );
-              }).toList(),
+                            );
+                          },
+                  );
+                }),
+              ],
             );
           },
         ),
@@ -195,12 +232,39 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: AppColors.border),
               ),
-              child: MarkdownBody(data: md),
+              child: MarkdownBody(
+                data: cleanGitHubMarkdown(md),
+                selectable: true,
+              ),
             );
           },
         ),
       ],
     );
+  }
+
+  Future<void> _uploadFile() async {
+    final result = await FilePicker.platform.pickFiles();
+    if (result == null || result.files.single.path == null) return;
+    final file = File(result.files.single.path!);
+    final name = result.files.single.name;
+    final content = await file.readAsString();
+    final targetPath = _currentPath.isEmpty ? name : '$_currentPath/$name';
+
+    await _gh.updateFileContent(
+      owner: widget.repo.owner,
+      repo: widget.repo.name,
+      path: targetPath,
+      content: content,
+      message: 'Upload $name via GitSwift',
+      sha: '',
+    );
+    if (mounted) {
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Uploaded $name!')),
+      );
+    }
   }
 
   Widget _buildIssuesPrsTab() {
