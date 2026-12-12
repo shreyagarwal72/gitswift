@@ -182,23 +182,63 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-          child: SizedBox(
-            height: 50,
-            child: ElevatedButton.icon(
-              onPressed: _merging ? null : _mergePr,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.orange,
-                foregroundColor: AppColors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(25),
+          child: Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 50,
+                  child: OutlinedButton.icon(
+                    onPressed: _merging
+                        ? null
+                        : () async {
+                            await widget.github.submitPrReview(
+                              owner: widget.owner,
+                              repo: widget.repo,
+                              prNumber: widget.number,
+                              event: 'APPROVE',
+                            );
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('Pull Request approved!')),
+                              );
+                            }
+                          },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.mergedGreen,
+                      side: const BorderSide(color: AppColors.mergedGreen),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(25),
+                      ),
+                    ),
+                    icon: const Icon(Icons.check_rounded),
+                    label: const Text('Approve',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
                 ),
               ),
-              icon: const Icon(Icons.merge_rounded),
-              label: Text(
-                _merging ? 'Merging...' : 'Merge Pull Request',
-                style: const TextStyle(fontWeight: FontWeight.w700),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 50,
+                  child: ElevatedButton.icon(
+                    onPressed: _merging ? null : _mergePr,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.orange,
+                      foregroundColor: AppColors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(25),
+                      ),
+                    ),
+                    icon: const Icon(Icons.merge_rounded),
+                    label: Text(
+                      _merging ? 'Merging...' : 'Merge',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
