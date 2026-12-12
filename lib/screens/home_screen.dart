@@ -66,51 +66,54 @@ class _HomeScreenState extends State<HomeScreen> {
             builder: (context, snap) => GsHeader(
               title: 'Hello, ${snap.data?['login'] ?? 'Dev'}',
               titleSize: 28,
-              actions: [
-                GsIconButton(
-                  glyph: GsGlyph.search,
-                  tooltip: 'Search GitHub',
-                  onTap: () => Navigator.push(
-                    context,
-                    gsRoute(SearchScreen(github: widget.github)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GsIconButton(
+                    GsGlyph.search,
+                    label: 'Search GitHub',
+                    onTap: () => Navigator.push(
+                      context,
+                      gsRoute(SearchScreen(github: widget.github)),
+                    ),
                   ),
-                ),
-                const SizedBox(width: Gs.s),
-                FutureBuilder<List<Map<String, dynamic>>>(
-                  future: _notifsFuture,
-                  builder: (context, nSnap) {
-                    final hasUnread = (nSnap.data ?? const []).any(
-                      (n) => n['unread'] == true,
-                    );
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        GsIconButton(
-                          glyph: GsGlyph.bell,
-                          tooltip: 'Notifications',
-                          onTap: () => Navigator.push(
-                            context,
-                            gsRoute(NotificationsScreen(github: widget.github)),
-                          ),
-                        ),
-                        if (hasUnread)
-                          Positioned(
-                            right: 10,
-                            top: 10,
-                            child: Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: Gs.accent,
-                                shape: BoxShape.circle,
-                              ),
+                  const SizedBox(width: Gs.s),
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _notifsFuture,
+                    builder: (context, nSnap) {
+                      final hasUnread = (nSnap.data ?? const []).any(
+                        (n) => n['unread'] == true,
+                      );
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          GsIconButton(
+                            GsGlyph.bell,
+                            label: 'Notifications',
+                            onTap: () => Navigator.push(
+                              context,
+                              gsRoute(NotificationsScreen(github: widget.github)),
                             ),
                           ),
-                      ],
-                    );
-                  },
-                ),
-              ],
+                          if (hasUnread)
+                            Positioned(
+                              right: 10,
+                              top: 10,
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: Gs.accent,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -134,8 +137,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     child: Text(
                       'See all',
-                      style: g.meta.copyWith(
-                        color: g.isDark ? Gs.accent : const Color(0xFFC2410C),
+                      style: g.sub.copyWith(
+                        color: g.dark ? Gs.accent : const Color(0xFFC2410C),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -203,7 +206,6 @@ class _HomeScreenState extends State<HomeScreen> {
       return Expanded(
         child: GsCard(
           onTap: item.onTap,
-          padding: const EdgeInsets.symmetric(horizontal: Gs.m, vertical: Gs.m),
           child: Row(
             children: [
               GsIcon(item.glyph, color: Gs.accent, size: 20),

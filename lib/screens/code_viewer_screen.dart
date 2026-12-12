@@ -302,9 +302,9 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
                     padding: const EdgeInsets.all(20),
                     child: ReadmeView(
                       markdown: currentText,
-                      owner: widget.owner,
-                      repo: widget.repo,
-                      branch: widget.branch,
+                      owner: widget.owner ?? '',
+                      repo: widget.repo ?? '',
+                      branch: widget.branch ?? 'main',
                     ),
                   )
                 : SingleChildScrollView(
