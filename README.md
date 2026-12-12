@@ -1,44 +1,38 @@
-<div align="center">
-  <img src="assets/banner.png" width="100%" alt="GitSwift: an unofficial GitHub client for Android" />
-  <p><code>dev.gitswift.app</code> • Built with Dart & Material 3 • Crisp White, Obsidian Black & Vibrant Orange</p>
-</div>
+<img src="assets/banner.png" width="100%" alt="GitSwift: an unofficial GitHub client for Android" />
 
----
+# GitSwift
 
-## ✨ Key Features
+An unofficial GitHub client for Android, built with Flutter.
 
-- 🔐 **Secure Authentication:** Encrypted Personal Access Token (PAT) storage via `flutter_secure_storage`, OAuth Device Flow support, multi-account switching, and a built-in 30-second token setup guide.
-- 🏠 **Live Home Dashboard:** Real-time user profile, repositories carousel, active notifications summary, and pull-to-refresh.
-- 🔍 **Explore & Global Search:** Search GitHub repositories with quick language/topic filters (`Trending`, `Dart`, `Rust`, `Android`).
-- 📂 **Full Repository Browser:** Navigate folders, preview `README.md` with clean GitHub-style Markdown rendering, view syntax-highlighted code, **edit & commit** files directly, and **upload files** from Android storage.
-- 🔀 **Pull Requests & Code Review:** Inspect file-by-file `+`/`-` diffs, **Approve**, and **Merge** PRs directly from mobile.
-- ⚙️ **GitHub Actions:** Monitor workflow runs, statuses, and trigger 1-tap re-runs on failed jobs.
-- 🔔 **Notifications Inbox:** Filter by `All` or `Participating` and **swipe-to-read**.
-- 🎨 **Obsidian Dark Mode & Custom Animations:** Instant Light/Obsidian Dark theme toggle, glassmorphic floating navigation bar, haptic feedback, and `SwiftPageRoute` transitions.
-- 🔗 **GitHub Web Link Support:** Open `https://github.com/owner/repo` links directly in **GitSwift**.
+> GitSwift is an independent project. It is not affiliated with, endorsed by or sponsored by GitHub, Inc.
 
----
+## Features
 
-## 🛠️ Tech Stack
+- **Repositories:** browse folders, read README files, view commits and releases
+- **Editing:** edit and commit files, or upload new text files
+- **Pull requests:** preview changes, approve and merge
+- **Actions:** check workflow runs and run them again
+- **Notifications:** filter them and mark them as read
+- **Search:** find repositories on GitHub
+- **Appearance:** light and dark themes
 
-- **UI & State:** Material 3, Custom Animations (`SwiftPageRoute`, `TactileScale`), `flutter_markdown_plus`
-- **Networking & Caching:** `dio` (GitHub REST API `2026-03-10`) + in-memory TTL `CacheService`
-- **Platform & Security:** `flutter_secure_storage`, `app_links`, `file_picker`, `local_auth`
-- **CI/CD:** Automated Android APK builds with R8 shrinking, `--split-per-abi`, `--obfuscate`, and `flutter test`
+## Sign in
 
----
+GitSwift uses a GitHub personal access token. The login screen explains how to create one. The token is kept in encrypted storage on your device.
 
-## 🚀 Getting Started
+Only give the token the permissions you need.
+
+## Build
+
+You need the Flutter SDK. The Android project files are generated, so create them first:
 
 ```bash
 git clone https://github.com/shreyagarwal72/gitswift.git
 cd gitswift
+flutter create --no-pub --platforms=android .
+python3 scripts/patch_android.py
 flutter pub get
 flutter run
 ```
 
-To build release APKs locally:
-
-```bash
-flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/debug-info
-```
+GitHub Actions also builds an APK on every push to `main`.
