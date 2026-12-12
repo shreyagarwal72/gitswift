@@ -167,19 +167,19 @@ class _MainShellState extends State<MainShell> {
                         leading: const Icon(Icons.book_rounded,
                             color: AppColors.orange),
                         title: const Text('New Repository'),
-                        onTap: () => Navigator.pop(ctx),
-                      ),
-                      ListTile(
-                        leading: const Icon(Icons.adjust_rounded,
-                            color: AppColors.issuePurple),
-                        title: const Text('New Issue'),
-                        onTap: () => Navigator.pop(ctx),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _showCreateRepoDialog();
+                        },
                       ),
                       ListTile(
                         leading: const Icon(Icons.code_rounded,
                             color: AppColors.mergedGreen),
                         title: const Text('New Gist'),
-                        onTap: () => Navigator.pop(ctx),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _showCreateGistDialog();
+                        },
                       ),
                     ],
                   ),
@@ -203,6 +203,100 @@ class _MainShellState extends State<MainShell> {
       ),
     ),
     ),
+    );
+  }
+
+  void _showCreateRepoDialog() {
+    final nameCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New Repository'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(hintText: 'Repository name'),
+            ),
+            TextField(
+              controller: descCtrl,
+              decoration: const InputDecoration(hintText: 'Description'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              if (nameCtrl.text.trim().isEmpty) return;
+              await widget.github.createRepo(
+                nameCtrl.text.trim(),
+                descCtrl.text.trim(),
+              );
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Repository created!')),
+                );
+              }
+            },
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showCreateGistDialog() {
+    final fileCtrl = TextEditingController(text: 'snippet.dart');
+    final codeCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New Gist'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: fileCtrl,
+              decoration: const InputDecoration(hintText: 'Filename'),
+            ),
+            TextField(
+              controller: codeCtrl,
+              maxLines: 4,
+              decoration: const InputDecoration(hintText: 'Code snippet...'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              if (codeCtrl.text.trim().isEmpty) return;
+              await widget.github.createGist(
+                fileCtrl.text.trim(),
+                codeCtrl.text,
+                'Created with GitSwift',
+              );
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Gist created!')),
+                );
+              }
+            },
+            child: const Text('Create'),
+          ),
+        ],
+      ),
     );
   }
 
