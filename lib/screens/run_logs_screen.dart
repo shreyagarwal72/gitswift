@@ -227,7 +227,7 @@ class _JobLogScreenState extends State<JobLogScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: Gs.accent));
+            return Center(child: CircularProgressIndicator(color: Gs.accent));
           }
           if (snap.hasError) {
             return ErrorView(
