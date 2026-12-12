@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
+import '../install/presentation/library_screen.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
 import '../ui/components.dart';
