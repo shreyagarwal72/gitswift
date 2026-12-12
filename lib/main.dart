@@ -1,3 +1,4 @@
+import 'dart:async' show Completer;
 import 'dart:ui' show PlatformDispatcher;
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +27,7 @@ import 'ui/components.dart';
 import 'ui/tokens.dart';
 import 'widgets/common.dart';
 import 'ui/shell.dart';
+import 'ui/splash/splash_gate.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,6 +58,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
   bool _checkingAuth = true;
   GitHubService? _github;
   Uri? _pendingLink;
+  final _splashDone = Completer<void>();
 
   @override
   void initState() {
@@ -226,8 +229,14 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: mode,
-          builder: (context, child) =>
-              LockGate(child: child ?? const SizedBox.shrink()),
+          builder: (context, child) => SplashGate(
+            ready: !_checkingAuth,
+            onDone: _splashDone.complete,
+            child: LockGate(
+              ready: _splashDone.future,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
           home: _checkingAuth
           ? Builder(
               builder: (ctx) => Scaffold(

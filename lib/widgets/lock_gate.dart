@@ -9,7 +9,10 @@ import '../ui/tokens.dart';
 /// state is lost on unlock.
 class LockGate extends StatefulWidget {
   final Widget child;
-  const LockGate({super.key, required this.child});
+
+  /// The first unlock prompt waits for this, so it does not cover the splash.
+  final Future<void>? ready;
+  const LockGate({super.key, required this.child, this.ready});
 
   @override
   State<LockGate> createState() => _LockGateState();
@@ -41,7 +44,9 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
       _locked = on;
       _checked = true;
     });
-    if (on) _unlock();
+    if (!on) return;
+    await widget.ready;
+    if (mounted) _unlock();
   }
 
   Future<void> _unlock() async {

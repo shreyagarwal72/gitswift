@@ -530,3 +530,28 @@ shortcuts_xml = """<shortcuts xmlns:android="http://schemas.android.com/apk/res/
 </shortcuts>
 """
 open(os.path.join(shortcuts_dir, "shortcuts.xml"), "w").write(shortcuts_xml)
+
+# --- Dark native launch screen, so the animated splash starts seamlessly ----
+res = "android/app/src/main/res"
+
+for drawable in glob.glob(res + "/drawable*/launch_background.xml"):
+    open(drawable, "w").write(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <item><shape><solid android:color="#121212"/></shape></item>\n'
+        '</layer-list>\n'
+    )
+
+# Android 12+ draws its own splash: keep it plain dark with no icon.
+for folder in ("values-v31", "values-night-v31"):
+    os.makedirs(os.path.join(res, folder), exist_ok=True)
+    open(os.path.join(res, folder, "styles.xml"), "w").write(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<resources>\n'
+        '    <style name="LaunchTheme" parent="Theme.AppCompat.DayNight.NoActionBar">\n'
+        '        <item name="android:windowBackground">@drawable/launch_background</item>\n'
+        '        <item name="android:windowSplashScreenBackground">#121212</item>\n'
+        '        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>\n'
+        '    </style>\n'
+        '</resources>\n'
+    )
