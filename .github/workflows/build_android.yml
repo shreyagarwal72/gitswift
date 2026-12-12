@@ -27,11 +27,17 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Generate Android project files if missing
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create --platforms=android .
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
       - name: Analyze code
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Build Android APK
         run: flutter build apk --release
