@@ -4,6 +4,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/markdown_helper.dart';
+import '../widgets/common.dart';
 
 class CodeViewerScreen extends StatefulWidget {
   final String fileName;
@@ -34,6 +35,8 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
   bool _editing = false;
   bool _previewMd = false;
   bool _committing = false;
+  late String? _sha = widget.sha;
+  late String _saved = widget.content;
 
   bool get _isMarkdown => widget.fileName.toLowerCase().endsWith('.md');
   bool get _canCommit =>
@@ -83,14 +86,16 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
 
     setState(() => _committing = true);
     try {
-      await widget.github!.updateFileContent(
+      final newSha = await widget.github!.updateFileContent(
         owner: widget.owner!,
         repo: widget.repo!,
         path: widget.path!,
         content: _editorController.text,
         message: msg,
-        sha: widget.sha!,
+        sha: _sha!,
       );
+      _sha = newSha;
+      _saved = _editorController.text;
       if (mounted) {
         setState(() => _editing = false);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -100,7 +105,7 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Commit failed: $e')),
+          SnackBar(content: Text(friendlyError(e))),
         );
       }
     } finally {
@@ -145,7 +150,10 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
                 _editing ? Icons.close_rounded : Icons.edit_rounded,
                 size: 20,
               ),
-              onPressed: () => setState(() => _editing = !_editing),
+              onPressed: () => setState(() {
+                if (_editing) _editorController.text = _saved;
+                _editing = !_editing;
+              }),
             ),
           if (_editing)
             IconButton(

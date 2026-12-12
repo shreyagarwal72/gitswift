@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
 
 class ActionsScreen extends StatefulWidget {
   final GitHubService github;
@@ -37,12 +38,21 @@ class _ActionsScreenState extends State<ActionsScreen> {
             child: CircularProgressIndicator(color: AppColors.orange),
           );
         }
+        if (snapshot.hasError) {
+          return ErrorView(
+            error: snapshot.error,
+            onRetry: () => setState(() {
+              _future =
+                  widget.github.getWorkflowRuns(widget.owner, widget.repo);
+            }),
+          );
+        }
         final runs = snapshot.data ?? [];
         if (runs.isEmpty) {
-          return const Center(
+          return Center(
             child: Text(
               'No workflow runs found',
-              style: TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: AppColors.subtext(context)),
             ),
           );
         }
@@ -64,7 +74,7 @@ class _ActionsScreenState extends State<ActionsScreen> {
             return Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.cardSurface,
+                color: AppColors.surface(context),
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Row(
@@ -84,17 +94,17 @@ class _ActionsScreenState extends State<ActionsScreen> {
                       children: [
                         Text(
                           (run['name'] ?? 'Workflow').toString(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
-                            color: AppColors.textPrimary,
+                            color: AppColors.text(context),
                           ),
                         ),
                         Text(
                           '${run['head_branch'] ?? 'main'} • $conclusion',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: AppColors.subtext(context),
                           ),
                         ),
                       ],
@@ -105,18 +115,15 @@ class _ActionsScreenState extends State<ActionsScreen> {
                       tooltip: 'Re-run',
                       icon: const Icon(Icons.refresh_rounded,
                           color: AppColors.orange),
-                      onPressed: () async {
-                        await widget.github.rerunWorkflow(
+                      onPressed: () => runAction(
+                        context,
+                        () => widget.github.rerunWorkflow(
                           widget.owner,
                           widget.repo,
                           run['id'] as int,
-                        );
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Re-run triggered')),
-                          );
-                        }
-                      },
+                        ),
+                        success: 'Re-run triggered',
+                      ),
                     ),
                 ],
               ),

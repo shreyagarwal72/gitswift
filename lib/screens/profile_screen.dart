@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
+import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
 import 'gists_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   final GitHubService github;
   final VoidCallback onSignOut;
+  final VoidCallback onAddAccount;
+  final ValueChanged<AuthAccount> onSwitchAccount;
 
   const ProfileScreen({
     super.key,
     required this.github,
     required this.onSignOut,
+    required this.onAddAccount,
+    required this.onSwitchAccount,
   });
 
   @override
@@ -22,7 +28,7 @@ class ProfileScreen extends StatelessWidget {
         builder: (context, snapshot) {
           final user = snapshot.data ?? {};
           final login = (user['login'] ?? 'Developer').toString();
-          final bio = (user['bio'] ?? 'Building with GitSwift').toString();
+          final bio = (user['bio'] ?? (snapshot.hasError ? friendlyError(snapshot.error) : '')).toString();
           final followers = user['followers'] ?? 0;
           final following = user['following'] ?? 0;
           final repos = user['public_repos'] ?? 0;
@@ -105,19 +111,8 @@ class ProfileScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Contributions',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _buildContributionHeatmap(),
-                    const SizedBox(height: 20),
                     ListTile(
-                      tileColor: AppColors.cardSurface,
+                      tileColor: AppColors.surface(context),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(18),
                       ),
@@ -142,7 +137,7 @@ class ProfileScreen extends StatelessWidget {
                       valueListenable: AppTheme.themeMode,
                       builder: (_, mode, __) {
                         return SwitchListTile(
-                          tileColor: AppColors.cardSurface,
+                          tileColor: AppColors.surface(context),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
                           ),
@@ -155,15 +150,35 @@ class ProfileScreen extends StatelessWidget {
                           activeColor: AppColors.orange,
                           value: mode == ThemeMode.dark,
                           onChanged: (val) {
-                            AppTheme.themeMode.value =
-                                val ? ThemeMode.dark : ThemeMode.light;
+                            AppTheme.setDark(val);
                           },
                         );
                       },
                     ),
                     const SizedBox(height: 10),
+                    FutureBuilder<List<AuthAccount>>(
+                      future: AuthService().getAccounts(),
+                      builder: (context, accounts) => Column(
+                        children: [
+                          for (final a in accounts.data ?? <AuthAccount>[])
+                            if (a.username != user['login'])
+                              ListTile(
+                                leading:
+                                    const Icon(Icons.switch_account_rounded),
+                                title: Text('Switch to ${a.username}'),
+                                onTap: () => onSwitchAccount(a),
+                              ),
+                          ListTile(
+                            leading: const Icon(Icons.person_add_rounded),
+                            title: const Text('Add account'),
+                            onTap: onAddAccount,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     ListTile(
-                      tileColor: AppColors.cardSurface,
+                      tileColor: AppColors.surface(context),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(18),
                       ),
@@ -204,38 +219,6 @@ class ProfileScreen extends StatelessWidget {
           style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 12),
         ),
       ],
-    );
-  }
-
-  Widget _buildContributionHeatmap() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Wrap(
-        spacing: 4,
-        runSpacing: 4,
-        children: List.generate(70, (i) {
-          final level = (i * 7 + 3) % 4;
-          final color = switch (level) {
-            0 => AppColors.border,
-            1 => AppColors.orange.withOpacity(0.35),
-            2 => AppColors.orange.withOpacity(0.7),
-            _ => AppColors.orange,
-          };
-          return Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          );
-        }),
-      ),
     );
   }
 }

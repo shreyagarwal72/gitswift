@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/markdown_helper.dart';
+import '../widgets/common.dart';
 import 'actions_screen.dart';
 import 'code_viewer_screen.dart';
 import 'pr_detail_screen.dart';
@@ -25,12 +27,34 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   late TabController _tabController;
   late GitHubService _gh;
   String _currentPath = '';
+  late Future<List<Map<String, dynamic>>> _contents;
+  late Future<String> _readme;
+  late Future<List<Map<String, dynamic>>> _issues;
+  late Future<List<Map<String, dynamic>>> _commits;
+  late Future<List<Map<String, dynamic>>> _releases;
+
+  String get _owner => widget.repo.owner;
+  String get _name => widget.repo.name;
+
+  void _loadAll() {
+    _openPath(_currentPath);
+    _readme = _gh.getRepoReadme(_owner, _name)..ignore();
+    _issues = _gh.getIssues(_owner, _name)..ignore();
+    _commits = _gh.getCommits(_owner, _name)..ignore();
+    _releases = _gh.getReleases(_owner, _name)..ignore();
+  }
+
+  void _openPath(String path) {
+    _currentPath = path;
+    _contents = _gh.getRepoContents(_owner, _name, path: path)..ignore();
+  }
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 5, vsync: this);
     _gh = widget.github ?? GitHubService();
+    _loadAll();
   }
 
   @override
@@ -42,7 +66,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.bg(context),
       appBar: AppBar(
         backgroundColor: AppColors.obsidian,
         foregroundColor: AppColors.white,
@@ -58,14 +82,11 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
           ),
           IconButton(
             tooltip: 'Star',
-            onPressed: () async {
-              await _gh.starRepo(widget.repo.owner, widget.repo.name);
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Starred repository')),
-                );
-              }
-            },
+            onPressed: () => runAction(
+              context,
+              () => _gh.starRepo(_owner, _name),
+              success: 'Starred repository',
+            ),
             icon: const Icon(Icons.star_border_rounded),
           ),
         ],
@@ -107,28 +128,24 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
       children: [
         Text(
           widget.repo.description,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
-            color: AppColors.textPrimary,
+            color: AppColors.text(context),
             height: 1.4,
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'Files',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+            color: AppColors.text(context),
           ),
         ),
         const SizedBox(height: 8),
         FutureBuilder<List<Map<String, dynamic>>>(
-          future: _gh.getRepoContents(
-            widget.repo.owner,
-            widget.repo.name,
-            path: _currentPath,
-          ),
+          future: _contents,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Padding(
@@ -138,10 +155,21 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                 ),
               );
             }
+            if (snapshot.hasError) {
+              return Column(
+                children: [
+                  Text(friendlyError(snapshot.error)),
+                  TextButton(
+                    onPressed: () => setState(() => _openPath('')),
+                    child: const Text('Retry from root'),
+                  ),
+                ],
+              );
+            }
             final files = snapshot.data ?? [];
             if (files.isEmpty) {
-              return const Text('No files loaded.',
-                  style: TextStyle(color: AppColors.textSecondary));
+              return Text('No files loaded.',
+                  style: TextStyle(color: AppColors.subtext(context)));
             }
             return Column(
               children: [
@@ -156,7 +184,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                     onTap: () {
                       final parts = _currentPath.split('/');
                       parts.removeLast();
-                      setState(() => _currentPath = parts.join('/'));
+                      setState(() => _openPath(parts.join('/')));
                     },
                   ),
                 ...files.map((f) {
@@ -170,41 +198,20 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                       isDir
                           ? Icons.folder_rounded
                           : Icons.insert_drive_file_outlined,
-                      color: isDir ? AppColors.orange : AppColors.textSecondary,
+                      color: isDir ? AppColors.orange : AppColors.subtext(context),
                       size: 20,
                     ),
                     title: Text(
                       name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 13,
-                        color: AppColors.textPrimary,
+                        color: AppColors.text(context),
                       ),
                     ),
                     onTap: isDir
-                        ? () => setState(() => _currentPath = path)
-                        : () async {
-                            final content = await _gh.getFileContent(
-                              widget.repo.owner,
-                              widget.repo.name,
-                              path,
-                            );
-                            if (!mounted) return;
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => CodeViewerScreen(
-                                  fileName: name,
-                                  content: content,
-                                  github: _gh,
-                                  owner: widget.repo.owner,
-                                  repo: widget.repo.name,
-                                  path: path,
-                                  sha: sha,
-                                ),
-                              ),
-                            );
-                          },
+                        ? () => setState(() => _openPath(path))
+                        : () => _openFile(name, path, sha),
                   );
                 }),
               ],
@@ -212,25 +219,25 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
           },
         ),
         const SizedBox(height: 20),
-        const Text(
+        Text(
           'README.md',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+            color: AppColors.text(context),
           ),
         ),
         const SizedBox(height: 10),
         FutureBuilder<String>(
-          future: _gh.getRepoReadme(widget.repo.owner, widget.repo.name),
+          future: _readme,
           builder: (context, snapshot) {
             final md = snapshot.data ?? '# ${widget.repo.name}\n\n${widget.repo.description}';
             return Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.cardSurface,
+                color: AppColors.surface(context),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.borderCol(context)),
               ),
               child: MarkdownBody(
                 data: cleanGitHubMarkdown(md),
@@ -243,44 +250,74 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     );
   }
 
+  Future<void> _openFile(String name, String path, String sha) async {
+    String? content;
+    final ok = await runAction(context, () async {
+      content = await _gh.getFileContent(_owner, _name, path);
+    });
+    if (!ok || !mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CodeViewerScreen(
+          fileName: name,
+          content: content!,
+          github: _gh,
+          owner: _owner,
+          repo: _name,
+          path: path,
+          sha: sha,
+        ),
+      ),
+    );
+    if (mounted) setState(_loadAll);
+  }
+
   Future<void> _uploadFile() async {
     final result = await FilePicker.platform.pickFiles();
     if (result == null || result.files.single.path == null) return;
+    if (!mounted) return;
     final file = File(result.files.single.path!);
     final name = result.files.single.name;
-    final content = await file.readAsString();
     final targetPath = _currentPath.isEmpty ? name : '$_currentPath/$name';
 
-    await _gh.updateFileContent(
-      owner: widget.repo.owner,
-      repo: widget.repo.name,
-      path: targetPath,
-      content: content,
-      message: 'Upload $name via GitSwift',
-      sha: '',
-    );
-    if (mounted) {
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Uploaded $name!')),
+    final ok = await runAction(context, () async {
+      final String content;
+      try {
+        content = utf8.decode(await file.readAsBytes());
+      } on FormatException {
+        throw const FormatException('Only UTF-8 text files can be uploaded.');
+      }
+      // No sha: GitHub rejects the upload if the file already exists.
+      await _gh.updateFileContent(
+        owner: _owner,
+        repo: _name,
+        path: targetPath,
+        content: content,
+        message: 'Upload $name via GitSwift',
       );
-    }
+    }, success: 'Uploaded $name!');
+    if (ok && mounted) setState(_loadAll);
   }
+
+  Widget _errorView(Object? error) =>
+      ErrorView(error: error, onRetry: () => setState(_loadAll));
 
   Widget _buildIssuesPrsTab() {
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _gh.getIssues(widget.repo.owner, widget.repo.name),
+      future: _issues,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
             child: CircularProgressIndicator(color: AppColors.orange),
           );
         }
+        if (snapshot.hasError) return _errorView(snapshot.error);
         final items = snapshot.data ?? [];
         if (items.isEmpty) {
-          return const Center(
+          return Center(
             child: Text('No open issues or PRs',
-                style: TextStyle(color: AppColors.textSecondary)),
+                style: TextStyle(color: AppColors.subtext(context))),
           );
         }
         return ListView.separated(
@@ -291,7 +328,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             final item = items[index];
             final isPr = item['pull_request'] != null;
             return ListTile(
-              tileColor: AppColors.cardSurface,
+              tileColor: AppColors.surface(context),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
@@ -301,22 +338,22 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
               ),
               title: Text(
                 (item['title'] ?? '').toString(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
-                  color: AppColors.textPrimary,
+                  color: AppColors.text(context),
                 ),
               ),
               subtitle: Text(
                 '#${item['number']} • ${item['state']}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.textSecondary,
+                  color: AppColors.subtext(context),
                 ),
               ),
               onTap: isPr
-                  ? () {
-                      Navigator.push(
+                  ? () async {
+                      await Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => PrDetailScreen(
@@ -328,6 +365,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                           ),
                         ),
                       );
+                      if (mounted) setState(_loadAll);
                     }
                   : null,
             );
@@ -339,18 +377,19 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
 
   Widget _buildCommitsTab() {
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _gh.getCommits(widget.repo.owner, widget.repo.name),
+      future: _commits,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
             child: CircularProgressIndicator(color: AppColors.orange),
           );
         }
+        if (snapshot.hasError) return _errorView(snapshot.error);
         final commits = snapshot.data ?? [];
         if (commits.isEmpty) {
-          return const Center(
+          return Center(
             child: Text('No commits found',
-                style: TextStyle(color: AppColors.textSecondary)),
+                style: TextStyle(color: AppColors.subtext(context))),
           );
         }
         return ListView.separated(
@@ -383,18 +422,19 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
 
   Widget _buildReleasesTab() {
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _gh.getReleases(widget.repo.owner, widget.repo.name),
+      future: _releases,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
             child: CircularProgressIndicator(color: AppColors.orange),
           );
         }
+        if (snapshot.hasError) return _errorView(snapshot.error);
         final releases = snapshot.data ?? [];
         if (releases.isEmpty) {
-          return const Center(
+          return Center(
             child: Text('No releases published',
-                style: TextStyle(color: AppColors.textSecondary)),
+                style: TextStyle(color: AppColors.subtext(context))),
           );
         }
         return ListView.separated(

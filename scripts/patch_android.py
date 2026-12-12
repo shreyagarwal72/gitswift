@@ -21,6 +21,16 @@ if os.path.exists(manifest):
         )
         s = s.replace("</activity>", intent + "\n        </activity>", 1)
     s = s.replace('android:label="gitswift"', 'android:label="GitSwift"')
+    if "allowBackup" not in s:
+        # Restored backups cannot decrypt secure storage.
+        s = s.replace("<application", '<application android:allowBackup="false"', 1)
+    if "flutter_deeplinking_enabled" not in s:
+        # app_links handles links; Flutter's own handler would conflict.
+        s = s.replace(
+            "</activity>",
+            '<meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>\n        </activity>',
+            1,
+        )
     open(manifest, "w").write(s)
 
 gradle = "android/app/build.gradle.kts"

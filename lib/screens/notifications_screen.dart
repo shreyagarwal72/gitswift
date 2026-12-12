@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final GitHubService github;
@@ -96,24 +97,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     );
                   }
                   if (snapshot.hasError) {
-                    return Center(
-                      child: Text(
-                        'Could not load notifications',
-                        style: TextStyle(color: AppColors.textSecondary),
-                      ),
+                    return ErrorView(
+                      error: snapshot.error,
+                      onRetry: () => setState(() => _load(refresh: true)),
                     );
                   }
                   final items = snapshot.data ?? [];
                   if (items.isEmpty) {
-                    return const Center(
-                      child: Text(
-                        'All caught up!',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
+                    return ListView(
+                      children: const [
+                        SizedBox(height: 120),
+                        Center(child: Text('All caught up!')),
+                      ],
                     );
                   }
                   return ListView.separated(
@@ -128,7 +123,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       final id = item['id']?.toString() ?? '$index';
                       return Dismissible(
                         key: ValueKey(id),
-                        direction: DismissDirection.endToStart,
+                        direction: unread
+                            ? DismissDirection.endToStart
+                            : DismissDirection.none,
                         background: Container(
                           alignment: Alignment.centerRight,
                           padding: const EdgeInsets.only(right: 20),
@@ -139,13 +136,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           child: const Icon(Icons.done_all_rounded,
                               color: AppColors.white),
                         ),
-                        onDismissed: (_) async {
-                          if (unread) {
-                            await widget.github.markNotificationRead(id);
+                        confirmDismiss: (_) async {
+                          final ok = await runAction(
+                            context,
+                            () => widget.github.markNotificationRead(id),
+                          );
+                          if (ok && mounted) {
+                            setState(() => _load(refresh: true));
                           }
+                          // The reload removes the row.
+                          return false;
                         },
                         child: ListTile(
-                        tileColor: AppColors.cardSurface,
+                        tileColor: AppColors.surface(context),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(18),
                         ),
@@ -157,7 +160,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             Icons.notifications_rounded,
                             color: unread
                                 ? AppColors.orange
-                                : AppColors.textSecondary,
+                                : AppColors.subtext(context),
                             size: 20,
                           ),
                         ),
@@ -169,21 +172,24 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             fontWeight:
                                 unread ? FontWeight.w700 : FontWeight.w500,
                             fontSize: 14,
-                            color: AppColors.textPrimary,
+                            color: AppColors.text(context),
                           ),
                         ),
                         subtitle: Text(
                           (repo['full_name'] ?? '').toString(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'monospace',
                             fontSize: 11,
-                            color: AppColors.textSecondary,
+                            color: AppColors.subtext(context),
                           ),
                         ),
                         onTap: () async {
-                          final id = item['id']?.toString();
-                          if (id != null && unread) {
-                            await widget.github.markNotificationRead(id);
+                          if (!unread) return;
+                          final ok = await runAction(
+                            context,
+                            () => widget.github.markNotificationRead(id),
+                          );
+                          if (ok && mounted) {
                             setState(() => _load(refresh: true));
                           }
                         },

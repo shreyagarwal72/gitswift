@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
 
 class LoginScreen extends StatefulWidget {
   final void Function(String token, Map<String, dynamic> user) onAuthenticated;
@@ -18,9 +20,12 @@ class _LoginScreenState extends State<LoginScreen> {
   final _auth = AuthService();
   bool _loading = false;
   String? _error;
+  DeviceCode? _device;
+  int _attempt = 0;
 
   @override
   void dispose() {
+    _attempt++; // stops polling
     _tokenController.dispose();
     super.dispose();
   }
@@ -36,19 +41,101 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
 
+    await _finish(token);
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _finish(String token) async {
     try {
-      final gh = GitHubService(token: token);
-      final user = await gh.getAuthenticatedUser(refresh: true);
-      final username = (user['login'] ?? 'dev').toString();
+      final user =
+          await GitHubService(token: token).getAuthenticatedUser(refresh: true);
+      final username = (user['login'] ?? '').toString();
       await _auth.saveSession(token: token, username: username);
-      widget.onAuthenticated(token, user);
+      if (mounted) widget.onAuthenticated(token, user);
     } catch (e) {
-      setState(() {
-        _error = 'Sign-in failed: $e';
-      });
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _error = friendlyError(e));
     }
+  }
+
+  Future<void> _signInWithBrowser() async {
+    final attempt = ++_attempt;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final device = await _auth.requestDeviceCode();
+      if (!mounted || attempt != _attempt) return;
+      setState(() => _device = device);
+      final token = await _auth.waitForToken(
+        device,
+        isCancelled: () => !mounted || attempt != _attempt,
+      );
+      if (token != null) await _finish(token);
+    } catch (e) {
+      if (mounted && attempt == _attempt) {
+        setState(() =>
+            _error = e is AuthException ? e.message : friendlyError(e));
+      }
+    }
+    if (mounted && attempt == _attempt) {
+      setState(() {
+        _loading = false;
+        _device = null;
+      });
+    }
+  }
+
+  void _cancelBrowser() {
+    _attempt++;
+    setState(() {
+      _loading = false;
+      _device = null;
+    });
+  }
+
+  Future<void> _openGitHub(DeviceCode device) async {
+    await Clipboard.setData(ClipboardData(text: device.userCode));
+    final opened = await launchUrl(
+      Uri.parse(device.verificationUri),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened && mounted) {
+      setState(() => _error = 'Open ${device.verificationUri} in a browser.');
+    }
+  }
+
+  Widget _buildBrowserSignIn() {
+    final device = _device;
+    if (device == null) {
+      return SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: FilledButton.icon(
+          onPressed: _loading ? null : _signInWithBrowser,
+          icon: const Icon(Icons.open_in_browser_rounded),
+          label: const Text('Sign in with GitHub'),
+        ),
+      );
+    }
+    return Column(
+      children: [
+        const Text('Enter this code on GitHub'),
+        const SizedBox(height: 8),
+        SelectableText(
+          device.userCode,
+          style: const TextStyle(
+              fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 3),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: () => _openGitHub(device),
+          child: const Text('Copy code and open GitHub'),
+        ),
+        TextButton(onPressed: _cancelBrowser, child: const Text('Cancel')),
+        const LinearProgressIndicator(),
+      ],
+    );
   }
 
   void _showBeginnerGuide() {
@@ -73,7 +160,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 'Go to github.com/settings/tokens/new in your browser.'),
             const SizedBox(height: 10),
             _guideStep('2', 'Select Permissions',
-                'Check: repo, notifications, read:user, and gist.'),
+                'Check: repo, workflow, notifications, read:user, read:org, and gist.'),
             const SizedBox(height: 10),
             _guideStep('3', 'Generate & Paste',
                 'Tap "Generate token", copy it, and paste it here.'),
@@ -136,8 +223,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: 14)),
               Text(desc,
-                  style: const TextStyle(
-                      color: AppColors.textSecondary, fontSize: 12.5)),
+                  style: TextStyle(
+                      color: AppColors.subtext(context), fontSize: 12.5)),
             ],
           ),
         ),
@@ -148,7 +235,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.bg(context),
       body: Column(
         children: [
           Container(
@@ -199,15 +286,19 @@ class _LoginScreenState extends State<LoginScreen> {
             child: ListView(
               padding: const EdgeInsets.all(24),
               children: [
+                if (AuthService.clientId.isNotEmpty) ...[
+                  _buildBrowserSignIn(),
+                  const SizedBox(height: 24),
+                ],
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'Sign in with Token',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                        color: AppColors.text(context),
                       ),
                     ),
                     TextButton(
@@ -224,11 +315,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Paste your GitHub Personal Access Token. Stored encrypted on device.',
                   style: TextStyle(
                     fontSize: 13,
-                    color: AppColors.textSecondary,
+                    color: AppColors.subtext(context),
                     height: 1.4,
                   ),
                 ),
@@ -239,14 +330,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   decoration: InputDecoration(
                     hintText: 'github_pat_... or ghp_...',
                     filled: true,
-                    fillColor: AppColors.cardSurface,
+                    fillColor: AppColors.surface(context),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: AppColors.border),
+                      borderSide: BorderSide(color: AppColors.borderCol(context)),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: AppColors.border),
+                      borderSide: BorderSide(color: AppColors.borderCol(context)),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),

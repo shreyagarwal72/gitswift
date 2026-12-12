@@ -65,7 +65,7 @@ jobs:
       - name: Build Android APK (R8 + Split ABI)
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/debug-info
+        run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/debug-info --dart-define=OAUTH_CLIENT_ID=${{ vars.OAUTH_CLIENT_ID }}
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

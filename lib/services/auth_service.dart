@@ -16,6 +16,30 @@ class AuthAccount {
       );
 }
 
+class AuthException implements Exception {
+  final String message;
+  const AuthException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+class DeviceCode {
+  final String deviceCode;
+  final String userCode;
+  final String verificationUri;
+  final int expiresIn;
+  final int interval;
+
+  const DeviceCode({
+    required this.deviceCode,
+    required this.userCode,
+    required this.verificationUri,
+    required this.expiresIn,
+    required this.interval,
+  });
+}
+
 class AuthService {
   static const _tokenKey = 'gitswift_pat_token';
   static const _usernameKey = 'gitswift_username';
@@ -32,7 +56,15 @@ class AuthService {
   AuthService({FlutterSecureStorage? storage})
       : _storage = storage ?? const FlutterSecureStorage();
 
-  Future<String?> getToken() => _storage.read(key: _tokenKey);
+  Future<String?> getToken() async {
+    try {
+      return await _storage.read(key: _tokenKey);
+    } catch (_) {
+      // Unreadable encrypted storage (e.g. restored backup): start fresh.
+      await _storage.deleteAll();
+      return null;
+    }
+  }
 
   Future<String?> getUsername() => _storage.read(key: _usernameKey);
 
@@ -66,26 +98,91 @@ class AuthService {
     await _storage.write(key: _usernameKey, value: account.username);
   }
 
-  /// GitHub OAuth Device Flow: Step 1 - Request device & user verification code.
-  Future<Map<String, dynamic>> requestDeviceCode(String clientId) async {
+  /// Set at build time: --dart-define=OAUTH_CLIENT_ID=xxx
+  static const clientId = String.fromEnvironment('OAUTH_CLIENT_ID');
+
+  static const scopes = 'repo workflow notifications read:user read:org gist';
+
+  Future<DeviceCode> requestDeviceCode() async {
     final res = await _oauthDio.post(
       'https://github.com/login/device/code',
-      data: {'client_id': clientId, 'scope': 'repo notifications read:user gist'},
+      data: {'client_id': clientId, 'scope': scopes},
     );
-    return Map<String, dynamic>.from(res.data);
+    final data = Map<String, dynamic>.from(res.data);
+    if (data['error'] != null) {
+      throw AuthException(
+          (data['error_description'] ?? data['error']).toString());
+    }
+    return DeviceCode(
+      deviceCode: data['device_code'] as String,
+      userCode: data['user_code'] as String,
+      verificationUri: data['verification_uri'] as String,
+      expiresIn: data['expires_in'] as int,
+      interval: (data['interval'] ?? 5) as int,
+    );
   }
 
-  /// GitHub OAuth Device Flow: Step 2 - Poll for access token.
-  Future<String?> pollDeviceToken(String clientId, String deviceCode) async {
-    final res = await _oauthDio.post(
-      'https://github.com/login/oauth/access_token',
-      data: {
-        'client_id': clientId,
-        'device_code': deviceCode,
-        'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
-      },
+  /// Polls until the user approves. Returns null if [isCancelled] turns true.
+  Future<String?> waitForToken(
+    DeviceCode code, {
+    required bool Function() isCancelled,
+  }) async {
+    var interval = code.interval;
+    final deadline = DateTime.now().add(Duration(seconds: code.expiresIn));
+    while (DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(Duration(seconds: interval));
+      if (isCancelled()) return null;
+      final Map<String, dynamic> data;
+      try {
+        final res = await _oauthDio.post(
+          'https://github.com/login/oauth/access_token',
+          data: {
+            'client_id': clientId,
+            'device_code': code.deviceCode,
+            'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
+          },
+        );
+        data = Map<String, dynamic>.from(res.data);
+      } on DioException {
+        // Network often drops while the app is in the background.
+        continue;
+      }
+      if (isCancelled()) return null;
+      final token = data['access_token'];
+      if (token != null) return token.toString();
+      switch (data['error']) {
+        case 'authorization_pending':
+          break;
+        case 'slow_down':
+          interval += 5;
+          break;
+        case 'access_denied':
+          throw const AuthException('Sign-in was cancelled on GitHub.');
+        case 'expired_token':
+          throw const AuthException('The code expired. Try again.');
+        default:
+          throw AuthException(
+              (data['error_description'] ?? 'Sign-in failed.').toString());
+      }
+    }
+    throw const AuthException('The code expired. Try again.');
+  }
+
+  /// Removes the account and its token. Returns the next account, if any.
+  Future<AuthAccount?> removeAccount(String username) async {
+    final accounts = await getAccounts();
+    accounts.removeWhere((a) => a.username == username);
+    await _storage.write(
+      key: _accountsKey,
+      value: jsonEncode(accounts.map((a) => a.toJson()).toList()),
     );
-    return res.data['access_token']?.toString();
+    if (await getUsername() != username) return null;
+    if (accounts.isEmpty) {
+      await signOut();
+      return null;
+    }
+    await switchAccount(accounts.first);
+    return accounts.first;
   }
 
   Future<void> signOut() async {

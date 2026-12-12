@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
 import 'repo_detail_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -57,11 +58,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     child: CircularProgressIndicator(color: AppColors.orange),
                   );
                 }
+                if (snapshot.hasError) {
+                  return ErrorView(
+                    error: snapshot.error,
+                    onRetry: () => _runSearch(_searchController.text),
+                  );
+                }
                 final repos = snapshot.data ?? [];
                 if (repos.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Text('No repositories found',
-                        style: TextStyle(color: AppColors.textSecondary)),
+                        style: TextStyle(color: AppColors.subtext(context))),
                   );
                 }
                 return ListView.separated(
@@ -127,8 +134,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
               controller: _searchController,
               textInputAction: TextInputAction.search,
               onSubmitted: _runSearch,
-              decoration: const InputDecoration(
-                icon: Icon(Icons.search_rounded, color: AppColors.textSecondary),
+              style: const TextStyle(color: AppColors.obsidian),
+              decoration: InputDecoration(
+                icon: Icon(Icons.search_rounded, color: AppColors.subtext(context)),
                 hintText: 'Search GitHub repositories...',
                 border: InputBorder.none,
               ),
@@ -145,6 +153,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 final selected = _selectedFilter == index;
                 return GestureDetector(
                   onTap: () {
+                    _searchController.clear();
                     setState(() => _selectedFilter = index);
                     _runSearch(_filters[index]);
                   },

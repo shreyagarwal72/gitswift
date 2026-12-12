@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class AppColors {
   static const Color white = Color(0xFFFFFFFF);
@@ -33,6 +34,24 @@ class AppColors {
 class AppTheme {
   static final ValueNotifier<ThemeMode> themeMode =
       ValueNotifier(ThemeMode.light);
+
+  static const _storage = FlutterSecureStorage();
+  static const _key = 'gitswift_theme';
+
+  static Future<void> load() async {
+    try {
+      if (await _storage.read(key: _key) == 'dark') {
+        themeMode.value = ThemeMode.dark;
+      }
+    } catch (_) {
+      // Keep the default theme.
+    }
+  }
+
+  static Future<void> setDark(bool dark) async {
+    themeMode.value = dark ? ThemeMode.dark : ThemeMode.light;
+    await _storage.write(key: _key, value: dark ? 'dark' : 'light');
+  }
 
   static ThemeData get lightTheme {
     return ThemeData(

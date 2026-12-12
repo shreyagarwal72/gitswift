@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
 import 'repo_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -15,7 +16,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedCategory = 0;
-  final List<String> _categories = ['All', 'PRs', 'Issues', 'Stars'];
+  final List<String> _categories = ['All', 'PRs', 'Issues'];
 
   late Future<Map<String, dynamic>> _userFuture;
   late Future<List<Map<String, dynamic>>> _reposFuture;
@@ -41,14 +42,20 @@ class _HomeScreenState extends State<HomeScreen> {
         color: AppColors.orange,
         onRefresh: () async {
           setState(() => _loadAll(refresh: true));
+          try {
+            await Future.wait<Object>([_reposFuture, _notifsFuture]);
+          } catch (_) {
+            // Each section shows its own error.
+          }
         },
         child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(child: _buildCurvedHeader()),
             SliverToBoxAdapter(child: _buildCategoryPills()),
             SliverToBoxAdapter(child: _buildActivePrHeroCard()),
             SliverToBoxAdapter(child: _buildReposSection()),
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(20, 20, 20, 10),
                 child: Text(
@@ -56,7 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: AppColors.text(context),
                   ),
                 ),
               ),
@@ -150,13 +157,13 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.obsidian : AppColors.cardSurface,
+                color: isSelected ? AppColors.obsidian : AppColors.surface(context),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
                 _categories[index],
                 style: TextStyle(
-                  color: isSelected ? AppColors.white : AppColors.textSecondary,
+                  color: isSelected ? AppColors.white : AppColors.subtext(context),
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
                 ),
@@ -194,7 +201,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                '$count Active Notifications',
+                snapshot.hasError
+                    ? 'Notifications unavailable'
+                    : '$count Active Notifications',
                 style: const TextStyle(
                   color: AppColors.white,
                   fontSize: 20,
@@ -212,14 +221,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(20, 18, 20, 10),
           child: Text(
             'Your Repositories',
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: AppColors.text(context),
             ),
           ),
         ),
@@ -233,11 +242,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: CircularProgressIndicator(color: AppColors.orange),
                 );
               }
+              if (snapshot.hasError) {
+                return Center(
+                  child: TextButton(
+                    onPressed: () => setState(() => _loadAll(refresh: true)),
+                    child: Text(friendlyError(snapshot.error),
+                        textAlign: TextAlign.center),
+                  ),
+                );
+              }
               final repos = snapshot.data ?? [];
               if (repos.isEmpty) {
-                return const Center(
+                return Center(
                   child: Text('No repositories found',
-                      style: TextStyle(color: AppColors.textSecondary)),
+                      style: TextStyle(color: AppColors.subtext(context))),
                 );
               }
               return ListView.separated(
@@ -272,9 +290,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       width: 185,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppColors.cardSurface,
+                        color: AppColors.surface(context),
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: AppColors.borderCol(context)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -284,28 +302,28 @@ class _HomeScreenState extends State<HomeScreen> {
                             repo.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 15,
-                              color: AppColors.textPrimary,
+                              color: AppColors.text(context),
                             ),
                           ),
                           Text(
                             repo.description,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.textSecondary,
+                              color: AppColors.subtext(context),
                             ),
                           ),
                           Row(
                             children: [
                               Text(
                                 repo.language,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.subtext(context),
                                 ),
                               ),
                               const Spacer(),
@@ -314,10 +332,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               const SizedBox(width: 3),
                               Text(
                                 '${repo.stars}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
+                                  color: AppColors.text(context),
                                 ),
                               ),
                             ],
@@ -339,7 +357,21 @@ class _HomeScreenState extends State<HomeScreen> {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _notifsFuture,
       builder: (context, snapshot) {
-        final items = snapshot.data ?? [];
+        const types = ['', 'PullRequest', 'Issue'];
+        final items = (snapshot.data ?? [])
+            .where((n) =>
+                _selectedCategory == 0 ||
+                n['subject']?['type'] == types[_selectedCategory])
+            .toList();
+        if (snapshot.hasError) {
+          return SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 110),
+              child: Text(friendlyError(snapshot.error),
+                  textAlign: TextAlign.center),
+            ),
+          );
+        }
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SliverToBoxAdapter(
             child: Padding(
@@ -351,12 +383,12 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         }
         if (items.isEmpty) {
-          return const SliverToBoxAdapter(
+          return SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Center(
                 child: Text('No recent activity',
-                    style: TextStyle(color: AppColors.textSecondary)),
+                    style: TextStyle(color: AppColors.subtext(context))),
               ),
             ),
           );
@@ -373,7 +405,7 @@ class _HomeScreenState extends State<HomeScreen> {
               return Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.cardSurface,
+                  color: AppColors.surface(context),
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Column(
@@ -383,19 +415,19 @@ class _HomeScreenState extends State<HomeScreen> {
                       title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
-                        color: AppColors.textPrimary,
+                        color: AppColors.text(context),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       repo,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 11,
-                        color: AppColors.textSecondary,
+                        color: AppColors.subtext(context),
                       ),
                     ),
                   ],

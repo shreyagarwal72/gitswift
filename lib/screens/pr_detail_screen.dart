@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
 
 class PrDetailScreen extends StatefulWidget {
   final GitHubService github;
@@ -53,7 +54,7 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not merge PR')),
+          SnackBar(content: Text(friendlyError(e))),
         );
       }
     } finally {
@@ -64,7 +65,7 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.bg(context),
       appBar: AppBar(
         backgroundColor: AppColors.obsidian,
         foregroundColor: AppColors.white,
@@ -78,13 +79,13 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
-            color: AppColors.cardSurface,
+            color: AppColors.surface(context),
             child: Text(
               widget.title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                color: AppColors.text(context),
               ),
             ),
           ),
@@ -97,11 +98,14 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
                     child: CircularProgressIndicator(color: AppColors.orange),
                   );
                 }
+                if (snapshot.hasError) {
+                  return Center(child: Text(friendlyError(snapshot.error)));
+                }
                 final files = snapshot.data ?? [];
                 if (files.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Text('No changed files',
-                        style: TextStyle(color: AppColors.textSecondary)),
+                        style: TextStyle(color: AppColors.subtext(context))),
                   );
                 }
                 return ListView.separated(
@@ -151,7 +155,7 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
                               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
-                                children: patch.split('\n').take(30).map((line) {
+                                children: patch.split('\n').map((line) {
                                   final isAdd = line.startsWith('+');
                                   final isDel = line.startsWith('-');
                                   return Text(
@@ -190,20 +194,16 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _merging
                         ? null
-                        : () async {
-                            await widget.github.submitPrReview(
-                              owner: widget.owner,
-                              repo: widget.repo,
-                              prNumber: widget.number,
-                              event: 'APPROVE',
-                            );
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text('Pull Request approved!')),
-                              );
-                            }
-                          },
+                        : () => runAction(
+                              context,
+                              () => widget.github.submitPrReview(
+                                owner: widget.owner,
+                                repo: widget.repo,
+                                prNumber: widget.number,
+                                event: 'APPROVE',
+                              ),
+                              success: 'Pull Request approved!',
+                            ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.mergedGreen,
                       side: const BorderSide(color: AppColors.mergedGreen),

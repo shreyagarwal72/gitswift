@@ -12,6 +12,7 @@ import 'screens/repo_detail_screen.dart';
 import 'services/auth_service.dart';
 import 'services/github_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/common.dart';
 
 void main() {
   runApp(const GitSwiftApp());
@@ -30,6 +31,8 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
   final _appLinks = AppLinks();
   String? _token;
   bool _checkingAuth = true;
+  GitHubService? _github;
+  Uri? _pendingLink;
 
   @override
   void initState() {
@@ -40,37 +43,88 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
 
   void _initDeepLinks() {
     _appLinks.uriLinkStream.listen((uri) {
-      if (_token == null) return;
-      final segs = uri.pathSegments;
-      if (uri.host == 'github.com' && segs.length >= 2) {
-        final owner = segs[0];
-        final repoName = segs[1];
-        _navKey.currentState?.push(
-          MaterialPageRoute(
-            builder: (_) => RepoDetailScreen(
-              repo: RepoItem(
-                name: repoName,
-                owner: owner,
-                description: 'Opened from GitHub link',
-                language: 'Code',
-                stars: 0,
-              ),
-              github: GitHubService(token: _token),
-            ),
-          ),
-        );
-      }
+      _pendingLink = uri;
+      _openPendingLink();
     });
   }
 
+  void _openPendingLink() {
+    final uri = _pendingLink;
+    final github = _github;
+    final nav = _navKey.currentState;
+    if (uri == null || github == null || nav == null) return;
+    _pendingLink = null;
+    final segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    if (uri.host != 'github.com' || segs.length < 2) return;
+    nav.push(
+      MaterialPageRoute(
+        builder: (_) => RepoDetailScreen(
+          repo: RepoItem(
+            name: segs[1],
+            owner: segs[0],
+            description: 'Opened from GitHub link',
+            language: 'Code',
+            stars: 0,
+          ),
+          github: github,
+        ),
+      ),
+    );
+  }
+
+  void _setToken(String? token) {
+    setState(() {
+      _token = token;
+      _github = token == null
+          ? null
+          : GitHubService(token: token, onUnauthorized: _expired);
+      _checkingAuth = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingLink());
+  }
+
+  bool _handlingExpiry = false;
+
+  /// GitHub rejected the token: drop it and return to sign-in.
+  Future<void> _expired() async {
+    if (_handlingExpiry || _token == null) return;
+    _handlingExpiry = true;
+    await _removeCurrent();
+    _handlingExpiry = false;
+  }
+
+  Future<void> _removeCurrent() async {
+    final username = await _auth.getUsername();
+    final next =
+        username == null ? null : await _auth.removeAccount(username);
+    if (username == null) await _auth.signOut();
+    if (!mounted) return;
+    _navKey.currentState?.popUntil((r) => r.isFirst);
+    _setToken(next?.token);
+  }
+
+  void _addAccount() {
+    _navKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (_) => LoginScreen(
+          onAuthenticated: (token, _) {
+            _navKey.currentState?.popUntil((r) => r.isFirst);
+            _setToken(token);
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _switchAccount(AuthAccount account) async {
+    await _auth.switchAccount(account);
+    if (mounted) _setToken(account.token);
+  }
+
   Future<void> _restoreSession() async {
+    await AppTheme.load();
     final token = await _auth.getToken();
-    if (mounted) {
-      setState(() {
-        _token = token;
-        _checkingAuth = false;
-      });
-    }
+    if (mounted) _setToken(token);
   }
 
   @override
@@ -94,16 +148,14 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
             )
           : _token == null
               ? LoginScreen(
-                  onAuthenticated: (token, _) {
-                    setState(() => _token = token);
-                  },
+                  onAuthenticated: (token, _) => _setToken(token),
                 )
               : MainShell(
-                  github: GitHubService(token: _token),
-                  onSignOut: () async {
-                    await _auth.signOut();
-                    setState(() => _token = null);
-                  },
+                  key: ValueKey(_token),
+                  github: _github!,
+                  onSignOut: _removeCurrent,
+                  onAddAccount: _addAccount,
+                  onSwitchAccount: _switchAccount,
                 ),
         );
       },
@@ -114,11 +166,15 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
 class MainShell extends StatefulWidget {
   final GitHubService github;
   final VoidCallback onSignOut;
+  final VoidCallback onAddAccount;
+  final ValueChanged<AuthAccount> onSwitchAccount;
 
   const MainShell({
     super.key,
     required this.github,
     required this.onSignOut,
+    required this.onAddAccount,
+    required this.onSwitchAccount,
   });
 
   @override
@@ -127,6 +183,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
+  int _reloads = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +191,12 @@ class _MainShellState extends State<MainShell> {
       HomeScreen(github: widget.github),
       ExploreScreen(github: widget.github),
       NotificationsScreen(github: widget.github),
-      ProfileScreen(github: widget.github, onSignOut: widget.onSignOut),
+      ProfileScreen(
+        github: widget.github,
+        onSignOut: widget.onSignOut,
+        onAddAccount: widget.onAddAccount,
+        onSwitchAccount: widget.onSwitchAccount,
+      ),
     ];
 
     return Scaffold(
@@ -151,7 +213,7 @@ class _MainShellState extends State<MainShell> {
               ),
             ),
             child: KeyedSubtree(
-              key: ValueKey(_currentIndex),
+              key: ValueKey('$_currentIndex-$_reloads'),
               child: screens[_currentIndex],
             ),
           ),
@@ -280,16 +342,17 @@ class _MainShellState extends State<MainShell> {
           ElevatedButton(
             onPressed: () async {
               if (nameCtrl.text.trim().isEmpty) return;
-              await widget.github.createRepo(
-                nameCtrl.text.trim(),
-                descCtrl.text.trim(),
+              final ok = await runAction(
+                context,
+                () => widget.github.createRepo(
+                  nameCtrl.text.trim(),
+                  descCtrl.text.trim(),
+                ),
+                success: 'Repository created!',
               );
+              if (!ok) return;
               if (ctx.mounted) Navigator.pop(ctx);
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Repository created!')),
-                );
-              }
+              if (mounted) setState(() => _reloads++);
             },
             child: const Text('Create'),
           ),
@@ -327,17 +390,16 @@ class _MainShellState extends State<MainShell> {
           ElevatedButton(
             onPressed: () async {
               if (codeCtrl.text.trim().isEmpty) return;
-              await widget.github.createGist(
-                fileCtrl.text.trim(),
-                codeCtrl.text,
-                'Created with GitSwift',
+              final ok = await runAction(
+                context,
+                () => widget.github.createGist(
+                  fileCtrl.text.trim(),
+                  codeCtrl.text,
+                  'Created with GitSwift',
+                ),
+                success: 'Gist created!',
               );
-              if (ctx.mounted) Navigator.pop(ctx);
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Gist created!')),
-                );
-              }
+              if (ok && ctx.mounted) Navigator.pop(ctx);
             },
             child: const Text('Create'),
           ),
@@ -358,7 +420,7 @@ class _MainShellState extends State<MainShell> {
         children: [
           Icon(
             icon,
-            color: isActive ? AppColors.obsidian : AppColors.textSecondary,
+            color: isActive ? AppColors.text(context) : AppColors.subtext(context),
             size: 24,
           ),
           const SizedBox(height: 4),

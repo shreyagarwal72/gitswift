@@ -1,16 +1,25 @@
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
 
-class GistsScreen extends StatelessWidget {
+class GistsScreen extends StatefulWidget {
   final GitHubService github;
 
   const GistsScreen({super.key, required this.github});
 
   @override
+  State<GistsScreen> createState() => _GistsScreenState();
+}
+
+class _GistsScreenState extends State<GistsScreen> {
+  late Future<List<Map<String, dynamic>>> _future =
+      widget.github.getUserGists();
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.bg(context),
       appBar: AppBar(
         backgroundColor: AppColors.obsidian,
         foregroundColor: AppColors.white,
@@ -18,18 +27,26 @@ class GistsScreen extends StatelessWidget {
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: github.getUserGists(),
+        future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(color: AppColors.orange),
             );
           }
+          if (snapshot.hasError) {
+            return ErrorView(
+              error: snapshot.error,
+              onRetry: () => setState(() {
+                _future = widget.github.getUserGists();
+              }),
+            );
+          }
           final gists = snapshot.data ?? [];
           if (gists.isEmpty) {
-            return const Center(
+            return Center(
               child: Text('No gists found',
-                  style: TextStyle(color: AppColors.textSecondary)),
+                  style: TextStyle(color: AppColors.subtext(context))),
             );
           }
           return ListView.separated(
@@ -41,7 +58,7 @@ class GistsScreen extends StatelessWidget {
               final files = (g['files'] as Map?)?.keys.join(', ') ?? 'gist';
               final desc = (g['description'] ?? 'No description').toString();
               return ListTile(
-                tileColor: AppColors.cardSurface,
+                tileColor: AppColors.surface(context),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),

@@ -6,7 +6,11 @@ class GitHubService {
   final Dio _dio;
   final CacheService _cache;
 
-  GitHubService({String? token, CacheService? cache})
+  GitHubService({
+    String? token,
+    CacheService? cache,
+    void Function()? onUnauthorized,
+  })
       : _cache = cache ?? CacheService(),
         _dio = Dio(
           BaseOptions(
@@ -20,7 +24,18 @@ class GitHubService {
                 'Authorization': 'Bearer $token',
             },
           ),
-        );
+        ) {
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onError: (error, handler) {
+          if (error.response?.statusCode == 401) onUnauthorized?.call();
+          handler.next(error);
+        },
+      ),
+    );
+  }
+  static String _encodePath(String path) =>
+      path.split('/').map(Uri.encodeComponent).join('/');
 
   Future<Map<String, dynamic>> getAuthenticatedUser(
       {bool refresh = false}) async {
@@ -102,7 +117,7 @@ class GitHubService {
     String? ref,
   }) async {
     final res = await _dio.get(
-      '/repos/$owner/$repo/contents/$path',
+      '/repos/$owner/$repo/contents/${_encodePath(path)}',
       queryParameters: {if (ref != null) 'ref': ref},
     );
     if (res.data is List) {
@@ -118,12 +133,19 @@ class GitHubService {
     String? ref,
   }) async {
     final res = await _dio.get(
-      '/repos/$owner/$repo/contents/$path',
+      '/repos/$owner/$repo/contents/${_encodePath(path)}',
       queryParameters: {if (ref != null) 'ref': ref},
     );
     final encoded = (res.data['content'] ?? '').toString().replaceAll('\n', '');
-    if (encoded.isEmpty) return '';
-    return utf8.decode(base64.decode(encoded), allowMalformed: true);
+    if (encoded.isEmpty) {
+      // Files over 1 MB come back without content. Never treat that as empty.
+      if ((res.data['size'] ?? 0) != 0) {
+        throw const FormatException('File is too large to open here.');
+      }
+      return '';
+    }
+    // Strict decoding: editing a lossily decoded binary file would corrupt it.
+    return utf8.decode(base64.decode(encoded));
   }
 
   Future<String> getRepoReadme(String owner, String repo) async {
@@ -248,6 +270,7 @@ class GitHubService {
         'private': isPrivate,
       },
     );
+    _cache.clear();
   }
 
   Future<void> createGist(
@@ -283,24 +306,25 @@ class GitHubService {
     return List<Map<String, dynamic>>.from(res.data['items'] ?? []);
   }
 
-  Future<void> updateFileContent({
+  Future<String> updateFileContent({
     required String owner,
     required String repo,
     required String path,
     required String content,
     required String message,
-    required String sha,
+    String? sha,
     String? branch,
   }) async {
-    await _dio.put(
-      '/repos/$owner/$repo/contents/$path',
+    final res = await _dio.put(
+      '/repos/$owner/$repo/contents/${_encodePath(path)}',
       data: {
         'message': message,
         'content': base64Encode(utf8.encode(content)),
-        'sha': sha,
+        if (sha != null) 'sha': sha,
         if (branch != null) 'branch': branch,
       },
     );
+    return (res.data['content']?['sha'] ?? '').toString();
   }
 
   Future<void> addReaction(
@@ -394,7 +418,7 @@ class GitHubService {
     required String sha,
   }) async {
     await _dio.delete(
-      '/repos/$owner/$repo/contents/$path',
+      '/repos/$owner/$repo/contents/${_encodePath(path)}',
       data: {'message': message, 'sha': sha},
     );
   }
