@@ -5,11 +5,11 @@ Generated in **Phase 0** on branch `features-v2` (based on `main` `59b2eae`, whi
 ## 1. Dock Tabs (`lib/main.dart` → `MainShell`)
 | Tab | Icon | Handler / Screen |
 | :--- | :--- | :--- |
-| Home | `Icons.home_rounded` | `HomeScreen(github)` |
-| Explore | `Icons.explore_rounded` | `ExploreScreen(github)` |
-| Quick Create (`+`) | `Icons.add_rounded` | `_showCreateRepoDialog()` / `_showCreateGistDialog()` |
-| Notifications | `Icons.notifications_none_rounded` | `NotificationsScreen(github)` |
-| Profile | `Icons.person_outline_rounded` | `ProfileScreen(github, onSignOut)` |
+| Home | `GsGlyph.home` | `HomeScreen(github)` |
+| Explore | `GsGlyph.search` | `ExploreScreen(github)` |
+| Quick Create (`+`) | `GsGlyph.add` | `_showCreateRepoDialog()` / `_showCreateGistDialog()` |
+| Notifications | `GsGlyph.bell` | `NotificationsScreen(github)` |
+| Profile | `GsGlyph.person` | `ProfileScreen(github, onSignOut)` |
 
 ## 2. Screens & Routes
 | Screen | File | Entry Points |
@@ -30,5 +30,19 @@ Generated in **Phase 0** on branch `features-v2` (based on `main` `59b2eae`, whi
 ## 3. Settings & Toggles
 | Setting | Location | Handler |
 | :--- | :--- | :--- |
-| Obsidian Dark Mode | `ProfileScreen` | `AppTheme.themeMode.value` |
+| Obsidian Dark Mode | `ProfileScreen` (`GsToggleRow`) | `AppTheme.setDark` / `AppTheme.themeMode.value` |
 | Sign Out | `ProfileScreen` | `AuthService.signOut()` |
+
+## 4. UI Design System (`lib/ui/`)
+| Piece | Widget | File | Used by |
+| :--- | :--- | :--- | :--- |
+| Icons (duotone, path-drawn) | `GsIcon`, `GsGlyph` | `icons.dart` | Every screen, dock, `GsRow`, `GsIconButton` |
+| Capsule toggle / row / group | `GsToggle`, `GsToggleRow`, `GsGroupCard` | `controls.dart` | `ProfileScreen` (dark mode) |
+| Segmented pill | `GsSegmented` | `controls.dart` | `HomeScreen`, `ExploreScreen` |
+| Scrollable segmented pill | `GsTabs` | `components.dart` | `RepoDetailScreen` |
+| Stepped slider | `GsSlider`, `GsSliderField` | `controls.dart` | Not wired to a setting yet |
+| Header + filter chips | `GsHeader`, `GsHeaderChips` | `header.dart` | `NotificationsScreen` |
+| Search field / expandable card | `GsSearchField`, `GsExpandable` | `components.dart` | `ExploreScreen`, `LibraryScreen`, `MyWorkScreen` |
+| Spinner | `GsSpinner` | `components.dart` | `GsButton`, `MainShell` auth check, code viewer |
+| Mascot | `GsOctoMascot` | `octo_mascot.dart` | `LoginScreen`, `NotificationsScreen` empty state |
+| Colour tokens | `Gs` | `tokens.dart` | All of the above (`AppColors` remains only in `app_theme.dart`) |

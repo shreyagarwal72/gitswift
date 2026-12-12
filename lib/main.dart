@@ -142,9 +142,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
           ? Builder(
               builder: (ctx) => Scaffold(
                 backgroundColor: Gs.of(ctx).bg,
-                body: const Center(
-                  child: CircularProgressIndicator(color: Gs.accent),
-                ),
+                body: const Center(child: GsSpinner(size: 32)),
               ),
             )
           : _token == null

@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../ui/components.dart';
 import '../ui/shell.dart';
 import '../utils/markdown_helper.dart';
+import '../ui/icons.dart';
 
 Future<void> openUrl(String url) async {
   final uri = Uri.tryParse(url);
@@ -32,7 +33,7 @@ class DetailScreen extends StatelessWidget {
       actions: [
         if (url.isNotEmpty)
           GsIconButton(
-            Icons.open_in_browser_rounded,
+            GsGlyph.external,
             label: 'Open on GitHub',
             onTap: () => openUrl(url),
           ),

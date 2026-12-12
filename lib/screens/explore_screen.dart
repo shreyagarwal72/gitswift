@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
+import '../ui/controls.dart';
 import '../ui/icons.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
@@ -122,37 +123,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
         children: [
           Text('Explore Repos', style: g.title),
           const SizedBox(height: Gs.m),
-          // GsInput has no submit handling, so the search field is built
-          // from the same tokens to keep search-on-submit.
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            decoration: BoxDecoration(
-              color: g.sunken,
-              borderRadius: BorderRadius.circular(Gs.radius),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.search_rounded, color: g.muted, size: 22),
-                const SizedBox(width: Gs.s),
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: _runSearch,
-                    style: g.body,
-                    cursorColor: Gs.accent,
-                    decoration: InputDecoration.collapsed(
-                        hintText: 'Search GitHub repositories...',
-                        hintStyle: g.caption),
-                  ),
-                ),
-              ],
-            ),
+          GsSearchField(
+            controller: _searchController,
+            hint: 'Search GitHub repositories...',
+            onSubmitted: _runSearch,
           ),
           const SizedBox(height: Gs.m),
-          GsTabs(
-            labels: _filterLabels,
-            selected: _selectedFilter,
+          GsSegmented(
+            options: _filterLabels,
+            selectedIndex: _selectedFilter,
             onChanged: (index) {
               _searchController.clear();
               setState(() => _selectedFilter = index);

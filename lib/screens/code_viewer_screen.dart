@@ -7,6 +7,7 @@ import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
+import '../ui/icons.dart';
 
 class CodeViewerScreen extends StatefulWidget {
   final String fileName;
@@ -188,8 +189,8 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
           padding: const EdgeInsets.symmetric(horizontal: Gs.s),
           child: Row(
             children: [
-              GsIconButton(Icons.undo_rounded, label: 'Undo', onTap: _undo.undo),
-              GsIconButton(Icons.redo_rounded, label: 'Redo', onTap: _undo.redo),
+              GsIconButton(GsGlyph.undo, label: 'Undo', onTap: _undo.undo),
+              GsIconButton(GsGlyph.redo, label: 'Redo', onTap: _undo.redo),
               for (final s in symbols)
                 Padding(
                   padding: const EdgeInsets.only(left: Gs.s),
@@ -231,13 +232,13 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
         actions: [
           if (_isMarkdown && !_editing)
             GsIconButton(
-              _previewMd ? Icons.code_rounded : Icons.visibility_rounded,
+              _previewMd ? GsGlyph.code : GsGlyph.eye,
               label: _previewMd ? 'View Raw' : 'Preview Markdown',
               onTap: () => setState(() => _previewMd = !_previewMd),
             ),
           if (_canCommit)
             GsIconButton(
-              _editing ? Icons.close_rounded : Icons.edit_rounded,
+              _editing ? GsGlyph.close : GsGlyph.edit,
               label: _editing ? 'Cancel Edit' : 'Edit File',
               onTap: () => setState(() {
                 if (_editing) _editorController.text = _saved;
@@ -249,31 +250,22 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
                 ? const SizedBox(
                     width: 44,
                     height: 44,
-                    child: Center(
-                      child: SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Gs.accent,
-                        ),
-                      ),
-                    ),
+                    child: Center(child: GsSpinner(size: 18)),
                   )
                 : GsIconButton(
-                    Icons.check_rounded,
+                    GsGlyph.check,
                     label: 'Commit',
                     color: Gs.accent,
                     onTap: _commitChanges,
                   ),
           if (_canCommit && !_editing)
             GsIconButton(
-              Icons.delete_outline_rounded,
+              GsGlyph.trash,
               label: 'Delete file',
               onTap: _delete,
             ),
           GsIconButton(
-            Icons.copy_rounded,
+            GsGlyph.copy,
             label: 'Copy',
             onTap: () {
               Clipboard.setData(ClipboardData(text: currentText));

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'components.dart';
 import 'tokens.dart';
+import 'icons.dart';
 
 /// Top bar: back button, title, optional action buttons.
 /// Use as the first child of a SafeArea Column, or via [GsScaffold].
@@ -21,7 +22,7 @@ class GsTopBar extends StatelessWidget {
       child: Row(
         children: [
           if (showBack && Navigator.of(context).canPop())
-            GsIconButton(Icons.arrow_back_rounded,
+            GsIconButton(GsGlyph.back,
                 label: 'Back', onTap: () => Navigator.maybePop(context))
           else
             const SizedBox(width: Gs.m),

@@ -64,11 +64,6 @@ class AppTheme {
         surface: AppColors.white,
       ),
       fontFamily: 'Roboto',
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.obsidian,
-        foregroundColor: AppColors.white,
-        elevation: 0,
-      ),
     );
   }
 
@@ -84,11 +79,6 @@ class AppTheme {
         surface: AppColors.obsidianSurface,
       ),
       fontFamily: 'Roboto',
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.obsidian,
-        foregroundColor: AppColors.white,
-        elevation: 0,
-      ),
     );
   }
 }

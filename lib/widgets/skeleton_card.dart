@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../ui/components.dart';
+import '../ui/icons.dart';
 import '../ui/tokens.dart';
 
 class SkeletonCard extends StatefulWidget {
@@ -46,13 +47,13 @@ class _SkeletonCardState extends State<SkeletonCard>
 }
 
 class EmptyStateCard extends StatelessWidget {
-  final IconData icon;
+  final GsGlyph glyph;
   final String message;
   final VoidCallback? onRetry;
 
   const EmptyStateCard({
     super.key,
-    required this.icon,
+    required this.glyph,
     required this.message,
     this.onRetry,
   });
@@ -62,7 +63,14 @@ class EmptyStateCard extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(Gs.l),
-        child: GsState(message, onRetry: onRetry),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GsIcon(glyph, size: 40),
+            const SizedBox(height: Gs.m),
+            GsState(message, onRetry: onRetry),
+          ],
+        ),
       ),
     );
   }

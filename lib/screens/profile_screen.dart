@@ -4,11 +4,13 @@ import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
 import '../ui/components.dart';
+import '../ui/controls.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'gists_screen.dart';
 import 'my_work_screen.dart';
 import '../ui/shell.dart';
+import '../ui/icons.dart';
 
 class ProfileScreen extends StatelessWidget {
   final GitHubService github;
@@ -94,37 +96,33 @@ class ProfileScreen extends StatelessWidget {
                 const SizedBox(height: Gs.m),
                 GsRow(
                   card: true,
-                  icon: Icons.apps_rounded,
+                  glyph: GsGlyph.apps,
                   iconColor: Gs.accent,
                   title: 'Apps',
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
-                        builder: (_) => const LibraryScreen(),
-                      ),
+                      gsRoute(const LibraryScreen()),
                     );
                   },
                 ),
                 const SizedBox(height: Gs.s),
                 GsRow(
                   card: true,
-                  icon: Icons.work_outline_rounded,
+                  glyph: GsGlyph.work,
                   iconColor: Gs.accent,
                   title: 'My Work',
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
-                        builder: (_) => MyWorkScreen(github: github),
-                      ),
+                      gsRoute(MyWorkScreen(github: github)),
                     );
                   },
                 ),
                 const SizedBox(height: Gs.s),
                 GsRow(
                   card: true,
-                  icon: Icons.code_rounded,
+                  glyph: GsGlyph.code,
                   iconColor: Gs.accent,
                   title: 'My Gists',
                   onTap: () {
@@ -138,38 +136,15 @@ class ProfileScreen extends StatelessWidget {
                 ValueListenableBuilder<ThemeMode>(
                   valueListenable: AppTheme.themeMode,
                   builder: (_, mode, __) {
-                    final isDark = mode == ThemeMode.dark;
-                    return Pressable(
-                      label: 'Dark mode',
-                      onTap: () => AppTheme.setDark(!isDark),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 52),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: Gs.m, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: g.surface,
-                          borderRadius: BorderRadius.circular(Gs.radius),
+                    return GsGroupCard(
+                      children: [
+                        GsToggleRow(
+                          glyph: GsGlyph.moon,
+                          title: 'Obsidian Dark Mode',
+                          value: mode == ThemeMode.dark,
+                          onChanged: AppTheme.setDark,
                         ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.dark_mode_rounded,
-                                color: g.muted, size: 22),
-                            const SizedBox(width: Gs.m),
-                            Expanded(
-                              child: Text('Obsidian Dark Mode',
-                                  style: g.body
-                                      .copyWith(fontWeight: FontWeight.w600)),
-                            ),
-                            Switch(
-                              activeColor: Gs.accent,
-                              value: isDark,
-                              onChanged: (val) {
-                                AppTheme.setDark(val);
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
+                      ],
                     );
                   },
                 ),
@@ -182,7 +157,7 @@ class ProfileScreen extends StatelessWidget {
                         if (a.username != user['login']) ...[
                           GsRow(
                             card: true,
-                            icon: Icons.switch_account_rounded,
+                            glyph: GsGlyph.switchAccount,
                             title: 'Switch to ${a.username}',
                             onTap: () => onSwitchAccount(a),
                           ),
@@ -190,7 +165,7 @@ class ProfileScreen extends StatelessWidget {
                         ],
                       GsRow(
                         card: true,
-                        icon: Icons.person_add_rounded,
+                        glyph: GsGlyph.userAdd,
                         title: 'Add account',
                         onTap: onAddAccount,
                       ),
@@ -200,7 +175,7 @@ class ProfileScreen extends StatelessWidget {
                 const SizedBox(height: Gs.s),
                 GsRow(
                   card: true,
-                  icon: Icons.logout_rounded,
+                  glyph: GsGlyph.logout,
                   iconColor: Gs.danger,
                   title: 'Sign Out',
                   onTap: onSignOut,

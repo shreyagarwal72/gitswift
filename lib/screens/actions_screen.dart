@@ -3,6 +3,7 @@ import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import '../ui/icons.dart';
 
 class ActionsScreen extends StatefulWidget {
   final GitHubService github;
@@ -83,12 +84,11 @@ class _ActionsScreenState extends State<ActionsScreen> {
             return GsCard(
               child: Row(
                 children: [
-                  Icon(
-                    isSuccess
-                        ? Icons.check_circle_rounded
+                  GsIcon(isSuccess
+                        ? GsGlyph.checkCircle
                         : isFailure
-                            ? Icons.cancel_rounded
-                            : Icons.timelapse_rounded,
+                            ? GsGlyph.cancel
+                            : GsGlyph.timer,
                     color: color,
                   ),
                   const SizedBox(width: 12),
@@ -105,7 +105,7 @@ class _ActionsScreenState extends State<ActionsScreen> {
                   ),
                   if (isFailure)
                     GsIconButton(
-                      Icons.refresh_rounded,
+                      GsGlyph.refresh,
                       label: 'Re-run',
                       color: Gs.accent,
                       onTap: () => runAction(

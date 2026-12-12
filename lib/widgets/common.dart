@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../ui/shell.dart';
 import 'skeleton_card.dart';
+import '../ui/icons.dart';
 
 /// Turns API exceptions into messages a person can act on.
 String friendlyError(Object? error) {
@@ -49,7 +50,7 @@ class ErrorView extends StatelessWidget {
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       child: EmptyStateCard(
-        icon: Icons.error_outline_rounded,
+        glyph: GsGlyph.error,
         message: friendlyError(error),
         onRetry: onRetry,
       ),

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../theme/app_theme.dart';
+import '../../ui/components.dart';
+import '../../ui/icons.dart';
+import '../../ui/shell.dart';
+import '../../ui/tokens.dart';
 import '../../widgets/skeleton_card.dart';
 
 class LibraryScreen extends StatefulWidget {
@@ -20,41 +23,20 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg(context),
-      appBar: AppBar(
-        backgroundColor: AppColors.obsidian,
-        foregroundColor: AppColors.white,
-        title: const Text(
-          'Apps Library',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-      ),
-      body: RefreshIndicator(
-        color: AppColors.orange,
+    return GsScaffold(
+      title: 'Apps Library',
+      body: GsRefresh(
         onRefresh: () async {},
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(Gs.l),
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: AppColors.surface(context),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.borderCol(context)),
-              ),
-              child: TextField(
-                controller: _searchCtrl,
-                decoration: const InputDecoration(
-                  icon: Icon(Icons.search_rounded),
-                  hintText: 'Search tracked apps...',
-                  border: InputBorder.none,
-                ),
-              ),
+            GsSearchField(
+              controller: _searchCtrl,
+              hint: 'Search tracked apps...',
             ),
             const SizedBox(height: 24),
             const EmptyStateCard(
-              icon: Icons.apps_rounded,
+              glyph: GsGlyph.apps,
               message:
                   'No apps tracked yet. Install an APK from any GitHub release to track updates here.',
             ),

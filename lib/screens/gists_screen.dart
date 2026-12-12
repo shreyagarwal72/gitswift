@@ -5,6 +5,7 @@ import 'detail_screen.dart';
 import '../ui/components.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
+import '../ui/icons.dart';
 
 class GistsScreen extends StatefulWidget {
   final GitHubService github;
@@ -66,7 +67,7 @@ class _GistsScreenState extends State<GistsScreen> {
               final desc = (g['description'] ?? 'No description').toString();
               return GsRow(
                 card: true,
-                icon: Icons.snippet_folder_rounded,
+                glyph: GsGlyph.gist,
                 iconColor: Gs.accent,
                 title: files,
                 subtitle: desc,

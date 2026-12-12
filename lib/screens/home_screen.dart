@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
+import '../ui/controls.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'open_notification.dart';
@@ -73,9 +74,9 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: Gs.l),
               Text('Recent activity', style: g.heading),
               const SizedBox(height: Gs.m),
-              GsTabs(
-                labels: _categories,
-                selected: _selectedCategory,
+              GsSegmented(
+                options: _categories,
+                selectedIndex: _selectedCategory,
                 onChanged: (i) => setState(() => _selectedCategory = i),
               ),
               const SizedBox(height: Gs.m),

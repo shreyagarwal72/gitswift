@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
-import '../theme/app_theme.dart';
+import 'tokens.dart';
+import 'components.dart';
+import 'icons.dart';
+import 'shell.dart';
 
 /// Resolves `<picture>` elements by picking the `<source>` matching
 /// `prefers-color-scheme: dark` or `light`, placing its `srcset` into `<img>`.
@@ -72,8 +75,8 @@ class _AuthWidgetFactory extends WidgetFactory {
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (_) => _ImageZoomScreen(
+              gsRoute(
+                _ImageZoomScreen(
                   url: url,
                   headers: token != null && token!.isNotEmpty
                       ? {'Authorization': 'Bearer $token'}
@@ -111,17 +114,26 @@ class _ImageZoomScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.obsidian,
-      appBar: AppBar(
-        backgroundColor: AppColors.obsidian,
-        foregroundColor: AppColors.white,
-      ),
-      body: Center(
-        child: InteractiveViewer(
-          minScale: 0.5,
-          maxScale: 4.0,
-          child: Image.network(url, headers: headers),
-        ),
+      backgroundColor: Gs.obsidian,
+      body: Stack(
+        children: [
+          Center(
+            child: InteractiveViewer(
+              minScale: 0.5,
+              maxScale: 4.0,
+              child: Image.network(url, headers: headers),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: GsIconButton(GsGlyph.back,
+                  label: 'Back',
+                  color: Colors.white,
+                  onTap: () => Navigator.maybePop(context)),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -162,7 +174,7 @@ class ReadmeView extends StatelessWidget {
       ),
       factoryBuilder: () => _AuthWidgetFactory(token),
       textStyle: TextStyle(
-        color: isDark ? AppColors.white : AppColors.textPrimary,
+        color: isDark ? Colors.white : Gs.obsidian,
         fontSize: 14,
         height: 1.5,
       ),

@@ -7,6 +7,7 @@ import '../ui/tokens.dart';
 import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
 import 'detail_screen.dart';
+import '../ui/icons.dart';
 
 class IssueScreen extends StatefulWidget {
   final GitHubService github;
@@ -76,13 +77,13 @@ class _IssueScreenState extends State<IssueScreen> {
       title: '#${widget.number}',
       actions: [
         GsIconButton(
-          Icons.add_comment_rounded,
+          GsGlyph.addComment,
           label: 'Add comment',
           color: Gs.accent,
           onTap: _comment,
         ),
         GsIconButton(
-          Icons.open_in_browser_rounded,
+          GsGlyph.external,
           label: 'Open on GitHub',
           onTap: () => openUrl(
               'https://github.com/${widget.owner}/${widget.repo}/issues/${widget.number}'),

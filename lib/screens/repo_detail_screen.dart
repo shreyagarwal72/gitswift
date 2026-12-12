@@ -180,7 +180,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
         mainAxisSize: MainAxisSize.min,
         children: [
           GsRow(
-            icon: Icons.note_add_rounded,
+            glyph: GsGlyph.noteAdd,
             title: 'New file',
             onTap: () {
               Navigator.pop(context);
@@ -221,7 +221,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
               padding: const EdgeInsets.fromLTRB(Gs.s, Gs.s, Gs.s, 0),
               child: Row(
                 children: [
-                  GsIconButton(Icons.arrow_back_rounded,
+                  GsIconButton(GsGlyph.back,
                       label: 'Back', onTap: () => Navigator.maybePop(context)),
                   Expanded(
                     child: Text(widget.repo.fullName,
@@ -229,16 +229,15 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                         overflow: TextOverflow.ellipsis,
                         style: g.heading),
                   ),
-                  GsIconButton(Icons.upload_file_rounded,
+                  GsIconButton(GsGlyph.upload,
                       label: 'Upload file', onTap: _openUpload),
-                  GsIconButton(
-                      _starred ? Icons.star_rounded : Icons.star_border_rounded,
+                  GsIconButton(GsGlyph.star,
                       label: _starred ? 'Unstar' : 'Star',
                       color: _starred ? Gs.accent : null,
                       onTap: _toggleStar),
-                  GsIconButton(Icons.account_tree_rounded,
+                  GsIconButton(GsGlyph.branch,
                       label: 'Branch', onTap: _pickBranch),
-                  GsIconButton(Icons.more_vert_rounded,
+                  GsIconButton(GsGlyph.more,
                       label: 'More', onTap: _showMenu),
                 ],
               ),
@@ -340,7 +339,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                 children: [
                   if (_currentPath.isNotEmpty)
                     GsRow(
-                      icon: Icons.arrow_upward_rounded,
+                      glyph: GsGlyph.arrowUp,
                       iconColor: Gs.accent,
                       title: '.. ($_currentPath)',
                       mono: true,

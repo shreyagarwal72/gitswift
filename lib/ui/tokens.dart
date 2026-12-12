@@ -11,10 +11,14 @@ class Gs {
   Color get surface => dark ? const Color(0xFF1E1E1E) : const Color(0xFFFFFFFF);
   Color get sunken => dark ? const Color(0xFF2A2A2A) : const Color(0xFFF1EEEB);
   Color get text => dark ? const Color(0xFFF7F5F3) : const Color(0xFF151413);
+  /// Hairline borders and dividers.
+  Color get line => dark ? const Color(0xFF2D2D2D) : const Color(0xFFE8EAED);
   Color get muted => dark ? const Color(0xFFA8A29E) : const Color(0xFF6B6661);
   /// Orange for small text: darker in light mode to reach 4.5:1 contrast.
   Color get accentText => dark ? accent : const Color(0xFFC2410C);
   static const accent = Color(0xFFFF6B00);
+  static const obsidian = Color(0xFF121212);
+  static const obsidianSurface = Color(0xFF1E1E1E);
   static const onAccent = Color(0xFF1A0B00);
   static const danger = Color(0xFFD92D20);
 

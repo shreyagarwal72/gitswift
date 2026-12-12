@@ -8,6 +8,7 @@ import '../ui/octo_mascot.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import '../ui/icons.dart';
 
 class LoginScreen extends StatefulWidget {
   final void Function(String token, Map<String, dynamic> user) onAuthenticated;
@@ -209,65 +210,178 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
-    return Scaffold(
-      backgroundColor: g.bg,
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-            Gs.l, MediaQuery.of(context).padding.top + 48, Gs.l, Gs.l),
-        children: [
-          const GsOctoMascot(size: 64),
-          const SizedBox(height: Gs.l),
-          Text('Welcome to GitSwift',
-              style: g.title.copyWith(fontSize: 28)),
-          const SizedBox(height: 6),
-          Text('Fast, focused GitHub client for Android.', style: g.caption),
-          const SizedBox(height: 36),
-          if (AuthService.clientId.isNotEmpty) ...[
-            _buildBrowserSignIn(),
-            const SizedBox(height: Gs.l + 4),
-          ],
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Sign in with Token', style: g.heading),
-              Pressable(
-                onTap: _showBeginnerGuide,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text('How to get one?',
-                      style: g.caption.copyWith(
-                          color: g.accentText, fontWeight: FontWeight.w700)),
-                ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+      ),
+      child: Scaffold(
+        backgroundColor: g.bg,
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            _hero(context),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Gs.l + 4, 40, Gs.l + 4, Gs.l),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (AuthService.clientId.isNotEmpty) ...[
+                    _buildBrowserSignIn(),
+                    const SizedBox(height: Gs.l + 4),
+                  ],
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Sign in with Token',
+                          style: g.heading.copyWith(fontSize: 20)),
+                      Pressable(
+                        onTap: _showBeginnerGuide,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'How to get one?',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: g.accentText,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: g.accentText,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              GsIcon(GsGlyph.northEast,
+                                  size: 16, color: g.accentText),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Gs.s),
+                  _tokenField(g),
+                  if (_error != null) ...[
+                    const SizedBox(height: Gs.s + 2),
+                    Text(_error!,
+                        style: g.caption.copyWith(
+                            color: Gs.danger,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600)),
+                  ],
+                  const SizedBox(height: 56),
+                  _continueButton(g),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Paste your GitHub Personal Access Token. Stored encrypted on device.',
-            style: g.caption.copyWith(fontSize: 13, height: 1.4),
-          ),
-          const SizedBox(height: Gs.m),
-          GsInput(
-            controller: _tokenController,
-            hint: 'github_pat_... or ghp_...',
-            obscure: true,
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: Gs.s + 2),
-            Text(_error!,
-                style: g.caption.copyWith(
-                    color: Gs.danger,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600)),
+            ),
           ],
-          const SizedBox(height: Gs.l),
-          GsButton(
-            'Continue',
-            loading: _loading,
-            onTap: _loading ? null : _signInWithPat,
-          ),
-        ],
+        ),
       ),
     );
   }
+
+  /// Obsidian hero with the mascot and a curved lower edge.
+  Widget _hero(BuildContext context) {
+    final top = MediaQuery.of(context).padding.top;
+    return ClipPath(
+      clipper: _CurvedBottomClipper(),
+      child: Container(
+        color: Gs.obsidian,
+        padding: EdgeInsets.fromLTRB(Gs.l, top + 56, Gs.l, 96),
+        child: Column(
+          children: [
+            const GsOctoMascot(size: 210),
+            const SizedBox(height: Gs.m),
+            const Text(
+              'Welcome to GitSwift',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: Gs.s),
+            const Text(
+              'Fast, focused GitHub client for Android.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16, color: Color(0xFF9CA3AF)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tokenField(Gs g) {
+    OutlineInputBorder border(Color c, double w) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(Gs.m + 4),
+          borderSide: BorderSide(color: c, width: w),
+        );
+    return TextField(
+      controller: _tokenController,
+      obscureText: true,
+      autocorrect: false,
+      enableSuggestions: false,
+      style: g.body.copyWith(fontSize: 17),
+      cursorColor: Gs.accent,
+      decoration: InputDecoration(
+        filled: true,
+        fillColor: g.sunken,
+        labelText: 'Personal Access Token',
+        labelStyle: g.caption.copyWith(fontSize: 14),
+        floatingLabelStyle: g.caption.copyWith(fontSize: 15),
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        hintText: 'ghp_xxxxxxxxxxxxxxxxxxxx',
+        hintStyle: g.caption.copyWith(fontSize: 17),
+        prefixIcon: GsIcon(GsGlyph.key, color: g.muted),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        enabledBorder: border(g.sunken, 1.5),
+        focusedBorder: border(Gs.accent, 2),
+      ),
+    );
+  }
+
+  Widget _continueButton(Gs g) {
+    return Pressable(
+      onTap: _loading ? null : _signInWithPat,
+      child: Opacity(
+        opacity: _loading ? 0.6 : 1,
+        child: Container(
+          height: 60,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: g.text,
+            borderRadius: BorderRadius.circular(Gs.pill),
+          ),
+          child: _loading
+              ? GsSpinner(size: 22, color: g.bg)
+              : Text('Continue',
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: g.bg)),
+        ),
+      ),
+    );
+  }
+}
+
+class _CurvedBottomClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    const dip = 44.0;
+    return Path()
+      ..lineTo(0, size.height - dip)
+      ..quadraticBezierTo(
+          size.width / 2, size.height + dip, size.width, size.height - dip)
+      ..lineTo(size.width, 0)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }
