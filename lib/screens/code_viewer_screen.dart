@@ -305,7 +305,6 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
                       owner: widget.owner,
                       repo: widget.repo,
                       branch: widget.branch,
-                      token: _gh.token,
                     ),
                   )
                 : SingleChildScrollView(

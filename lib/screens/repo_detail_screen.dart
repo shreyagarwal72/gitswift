@@ -445,8 +445,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                 markdown: md,
                 owner: _owner,
                 repo: _name,
-                branch: _branch,
-                token: _gh.token,
+                branch: _branch ?? 'main',
               ),
             );
           },
