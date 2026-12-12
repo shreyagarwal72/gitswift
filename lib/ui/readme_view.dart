@@ -1,0 +1,197 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
+import 'package:markdown/markdown.dart' as md;
+import 'package:url_launcher/url_launcher.dart';
+import '../theme/app_theme.dart';
+
+/// Resolves `<picture>` elements by picking the `<source>` matching
+/// `prefers-color-scheme: dark` or `light`, placing its `srcset` into `<img>`.
+String resolvePictures(String html, bool dark) {
+  final targetScheme = dark ? 'dark' : 'light';
+  final pictureRegex = RegExp(
+    r'<picture\b[^>]*>([\s\S]*?)<\/picture>',
+    caseSensitive: false,
+  );
+
+  return html.replaceAllMapped(pictureRegex, (match) {
+    final inner = match.group(1) ?? '';
+    final sourceRegex = RegExp(r'<source\b([^>]*)>', caseSensitive: false);
+    String? matchedSrc;
+
+    for (final s in sourceRegex.allMatches(inner)) {
+      final attrs = s.group(1) ?? '';
+      final mediaMatch = RegExp(
+        r'''media\s*=\s*["']([^"']*)["']''',
+        caseSensitive: false,
+      ).firstMatch(attrs);
+      final media = mediaMatch?.group(1) ?? '';
+      if (media.contains('prefers-color-scheme') &&
+          media.contains(targetScheme)) {
+        final srcsetMatch = RegExp(
+          r'''srcset\s*=\s*["']([^"']*)["']''',
+          caseSensitive: false,
+        ).firstMatch(attrs);
+        if (srcsetMatch != null) {
+          matchedSrc = srcsetMatch.group(1)?.split(',').first.trim().split(' ').first;
+          break;
+        }
+      }
+    }
+
+    final imgMatch = RegExp(r'<img\b([^>]*)>', caseSensitive: false).firstMatch(inner);
+    if (imgMatch == null) return '';
+
+    final imgAttrs = imgMatch.group(1) ?? '';
+    if (matchedSrc == null || matchedSrc.isEmpty) {
+      return '<img$imgAttrs>';
+    }
+
+    if (RegExp(r'''src\s*=\s*["'][^"']*["']''', caseSensitive: false)
+        .hasMatch(imgAttrs)) {
+      final updated = imgAttrs.replaceFirst(
+        RegExp(r'''src\s*=\s*["'][^"']*["']''', caseSensitive: false),
+        'src="$matchedSrc"',
+      );
+      return '<img$updated>';
+    }
+    return '<img src="$matchedSrc"$imgAttrs>';
+  });
+}
+
+class _AuthWidgetFactory extends WidgetFactory {
+  final String? token;
+
+  _AuthWidgetFactory(this.token);
+
+  @override
+  Widget? buildImageWidget(BuildTree tree, ImageSource src) {
+    final url = src.url;
+    if (url.startsWith('http')) {
+      return Builder(
+        builder: (context) => GestureDetector(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => _ImageZoomScreen(
+                  url: url,
+                  headers: token != null && token!.isNotEmpty
+                      ? {'Authorization': 'Bearer $token'}
+                      : null,
+                ),
+              ),
+            );
+          },
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.of(context).size.width - 32,
+            ),
+            child: Image.network(
+              url,
+              headers: token != null && token!.isNotEmpty
+                  ? {'Authorization': 'Bearer $token'}
+                  : null,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+    }
+    return super.buildImageWidget(tree, src);
+  }
+}
+
+class _ImageZoomScreen extends StatelessWidget {
+  final String url;
+  final Map<String, String>? headers;
+
+  const _ImageZoomScreen({required this.url, this.headers});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.obsidian,
+      appBar: AppBar(
+        backgroundColor: AppColors.obsidian,
+        foregroundColor: AppColors.white,
+      ),
+      body: Center(
+        child: InteractiveViewer(
+          minScale: 0.5,
+          maxScale: 4.0,
+          child: Image.network(url, headers: headers),
+        ),
+      ),
+    );
+  }
+}
+
+class ReadmeView extends StatelessWidget {
+  final String markdown;
+  final String owner;
+  final String repo;
+  final String branch;
+  final String? token;
+
+  const ReadmeView({
+    super.key,
+    required this.markdown,
+    required this.owner,
+    required this.repo,
+    this.branch = 'main',
+    this.token,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final rawHtml = md.markdownToHtml(
+      markdown,
+      extensionSet: md.ExtensionSet.gitHubWeb,
+    );
+    final html = resolvePictures(rawHtml, isDark);
+    final linkColor = isDark ? '#FB923C' : '#C2410C';
+    final textColor = isDark ? '#FFFFFF' : '#121212';
+    final codeBg = isDark ? '#1E1E1E' : '#F5F6F8';
+
+    return HtmlWidget(
+      html,
+      baseUrl: Uri.parse(
+        'https://raw.githubusercontent.com/$owner/$repo/$branch/',
+      ),
+      factoryBuilder: () => _AuthWidgetFactory(token),
+      textStyle: TextStyle(
+        color: isDark ? AppColors.white : AppColors.textPrimary,
+        fontSize: 14,
+        height: 1.5,
+      ),
+      customStylesBuilder: (element) {
+        if (element.localName == 'a') {
+          return {'color': linkColor, 'text-decoration': 'none'};
+        }
+        if (element.localName == 'code' || element.localName == 'pre') {
+          return {
+            'font-family': 'monospace',
+            'font-size': '13px',
+            'background-color': codeBg,
+            'color': textColor,
+            'padding': '6px',
+          };
+        }
+        if (element.localName == 'table') {
+          return {'display': 'block', 'overflow-x': 'auto'};
+        }
+        return null;
+      },
+      onTapUrl: (url) async {
+        if (url.startsWith('#')) return true;
+        final uri = Uri.tryParse(url);
+        if (uri != null) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        }
+        return true;
+      },
+    );
+  }
+}
