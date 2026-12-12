@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
+import '../ui/octo_mascot.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
@@ -214,13 +215,7 @@ class _LoginScreenState extends State<LoginScreen> {
         padding: EdgeInsets.fromLTRB(
             Gs.l, MediaQuery.of(context).padding.top + 48, Gs.l, Gs.l),
         children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: const BoxDecoration(
-                color: Gs.accent, shape: BoxShape.circle),
-            child: const Icon(Icons.code_rounded, color: Gs.onAccent, size: 28),
-          ),
+          const GsOctoMascot(size: 64),
           const SizedBox(height: Gs.l),
           Text('Welcome to GitSwift',
               style: g.title.copyWith(fontSize: 28)),
