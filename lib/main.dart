@@ -1,11 +1,14 @@
 import 'dart:ui';
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'models/github_models.dart';
 import 'screens/explore_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/repo_detail_screen.dart';
 import 'services/auth_service.dart';
 import 'services/github_service.dart';
 import 'theme/app_theme.dart';
@@ -23,6 +26,8 @@ class GitSwiftApp extends StatefulWidget {
 
 class _GitSwiftAppState extends State<GitSwiftApp> {
   final _auth = AuthService();
+  final _navKey = GlobalKey<NavigatorState>();
+  final _appLinks = AppLinks();
   String? _token;
   bool _checkingAuth = true;
 
@@ -30,6 +35,32 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
   void initState() {
     super.initState();
     _restoreSession();
+    _initDeepLinks();
+  }
+
+  void _initDeepLinks() {
+    _appLinks.uriLinkStream.listen((uri) {
+      if (_token == null) return;
+      final segs = uri.pathSegments;
+      if (uri.host == 'github.com' && segs.length >= 2) {
+        final owner = segs[0];
+        final repoName = segs[1];
+        _navKey.currentState?.push(
+          MaterialPageRoute(
+            builder: (_) => RepoDetailScreen(
+              repo: RepoItem(
+                name: repoName,
+                owner: owner,
+                description: 'Opened from GitHub link',
+                language: 'Code',
+                stars: 0,
+              ),
+              github: GitHubService(token: _token),
+            ),
+          ),
+        );
+      }
+    });
   }
 
   Future<void> _restoreSession() async {
@@ -48,6 +79,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
       valueListenable: AppTheme.themeMode,
       builder: (_, mode, __) {
         return MaterialApp(
+          navigatorKey: _navKey,
           title: 'GitSwift',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
