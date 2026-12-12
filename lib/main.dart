@@ -97,7 +97,7 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final screens = [
-      const HomeScreen(),
+      HomeScreen(github: widget.github),
       const ExploreScreen(),
       NotificationsScreen(github: widget.github),
       ProfileScreen(github: widget.github, onSignOut: widget.onSignOut),
