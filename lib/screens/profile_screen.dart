@@ -16,7 +16,7 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.bg(context),
       body: FutureBuilder<Map<String, dynamic>>(
         future: github.getAuthenticatedUser(),
         builder: (context, snapshot) {

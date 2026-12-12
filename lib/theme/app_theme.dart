@@ -15,6 +15,19 @@ class AppColors {
   static const Color mergedGreen = Color(0xFF16A34A);
   static const Color issuePurple = Color(0xFF7C3AED);
   static const Color dartBlue = Color(0xFF00B4AB);
+
+  static bool isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+  static Color bg(BuildContext context) =>
+      isDark(context) ? obsidian : white;
+  static Color surface(BuildContext context) =>
+      isDark(context) ? obsidianSurface : cardSurface;
+  static Color text(BuildContext context) =>
+      isDark(context) ? white : textPrimary;
+  static Color subtext(BuildContext context) =>
+      isDark(context) ? const Color(0xFF9CA3AF) : textSecondary;
+  static Color borderCol(BuildContext context) =>
+      isDark(context) ? const Color(0xFF2D2D2D) : border;
 }
 
 class AppTheme {

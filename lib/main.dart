@@ -123,9 +123,9 @@ class _MainShellState extends State<MainShell> {
       height: 66,
       padding: const EdgeInsets.symmetric(horizontal: 20),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: AppColors.bg(context),
         borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderCol(context)),
         boxShadow: [
           BoxShadow(
             color: AppColors.obsidian.withOpacity(0.08),
