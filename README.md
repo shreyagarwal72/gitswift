@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/banner.png" width="100%" alt="GitSwift: a fast, focused GitHub client for Android" />
+  <img src="assets/banner.png" width="100%" alt="GitSwift: an unofficial GitHub client for Android" />
   <p><code>dev.gitswift.app</code> • Built with Dart & Material 3 • Crisp White, Obsidian Black & Vibrant Orange</p>
 </div>
 
