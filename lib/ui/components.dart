@@ -64,7 +64,9 @@ class GsButton extends StatelessWidget {
   final String text;
   final VoidCallback? onTap;
   final bool primary;
-  const GsButton(this.text, {super.key, this.onTap, this.primary = true});
+  final bool loading;
+  const GsButton(this.text,
+      {super.key, this.onTap, this.primary = true, this.loading = false});
 
   @override
   Widget build(BuildContext context) {
@@ -80,10 +82,17 @@ class GsButton extends StatelessWidget {
             color: primary ? Gs.accent : g.sunken,
             borderRadius: BorderRadius.circular(Gs.pill),
           ),
-          child: Text(text,
-              textAlign: TextAlign.center,
-              style: g.heading
-                  .copyWith(color: primary ? Gs.onAccent : g.text)),
+          child: loading
+              ? SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: primary ? Gs.onAccent : g.text))
+              : Text(text,
+                  textAlign: TextAlign.center,
+                  style: g.heading
+                      .copyWith(color: primary ? Gs.onAccent : g.text)),
         ),
       ),
     );
@@ -163,6 +172,86 @@ class GsTabs extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class GsIconButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color? color;
+  const GsIconButton(this.icon,
+      {super.key, required this.label, required this.onTap, this.color});
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        label: label,
+        onTap: onTap,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Icon(icon, color: color ?? Gs.of(context).text, size: 24),
+        ),
+      );
+}
+
+/// Tappable list row: leading icon, title, optional subtitle.
+class GsRow extends StatelessWidget {
+  final IconData icon;
+  final Color? iconColor;
+  final String title;
+  final String? subtitle;
+  final bool mono;
+  final bool card;
+  final VoidCallback? onTap;
+  const GsRow({
+    super.key,
+    required this.icon,
+    this.iconColor,
+    required this.title,
+    this.subtitle,
+    this.mono = false,
+    this.card = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    return Pressable(
+      onTap: onTap,
+      child: Container(
+        decoration: card
+            ? BoxDecoration(
+                color: g.surface,
+                borderRadius: BorderRadius.circular(Gs.radius))
+            : null,
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: Gs.m, vertical: 10),
+        child: Row(
+          children: [
+            Icon(icon, color: iconColor ?? g.muted, size: 22),
+            const SizedBox(width: Gs.m),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: mono
+                          ? g.code
+                          : g.body.copyWith(fontWeight: FontWeight.w600)),
+                  if (subtitle != null)
+                    Text(subtitle!,
+                        style: mono ? g.code.copyWith(color: g.muted) : g.caption),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 import '../services/github_service.dart';
-import '../theme/app_theme.dart';
+import '../ui/components.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -106,125 +107,98 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildBrowserSignIn() {
+    final g = Gs.of(context);
     final device = _device;
     if (device == null) {
-      return SizedBox(
-        width: double.infinity,
-        height: 52,
-        child: FilledButton.icon(
-          onPressed: _loading ? null : _signInWithBrowser,
-          icon: const Icon(Icons.open_in_browser_rounded),
-          label: const Text('Sign in with GitHub'),
-        ),
+      return GsButton(
+        'Sign in with GitHub',
+        loading: _loading,
+        onTap: _loading ? null : _signInWithBrowser,
       );
     }
-    return Column(
-      children: [
-        const Text('Enter this code on GitHub'),
-        const SizedBox(height: 8),
-        SelectableText(
-          device.userCode,
-          style: const TextStyle(
-              fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 3),
-        ),
-        const SizedBox(height: 8),
-        FilledButton(
-          onPressed: () => _openGitHub(device),
-          child: const Text('Copy code and open GitHub'),
-        ),
-        TextButton(onPressed: _cancelBrowser, child: const Text('Cancel')),
-        const LinearProgressIndicator(),
-      ],
+    return GsCard(
+      child: Column(
+        children: [
+          Text('Enter this code on GitHub', style: g.caption),
+          const SizedBox(height: Gs.s),
+          SelectableText(
+            device.userCode,
+            style: g.title.copyWith(fontSize: 30, letterSpacing: 3),
+          ),
+          const SizedBox(height: Gs.m),
+          SizedBox(
+            width: double.infinity,
+            child: GsButton('Copy code and open GitHub',
+                onTap: () => _openGitHub(device)),
+          ),
+          const SizedBox(height: Gs.s),
+          SizedBox(
+            width: double.infinity,
+            child: GsButton('Cancel', primary: false, onTap: _cancelBrowser),
+          ),
+        ],
+      ),
     );
   }
 
   void _showBeginnerGuide() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'How to get a GitHub Token (30s)',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 14),
-            _guideStep('1', 'Open GitHub Settings',
-                'Go to github.com/settings/tokens/new in your browser.'),
-            const SizedBox(height: 10),
-            _guideStep('2', 'Select Permissions',
-                'Check: repo, workflow, notifications, read:user, read:org, and gist.'),
-            const SizedBox(height: 10),
-            _guideStep('3', 'Generate & Paste',
-                'Tap "Generate token", copy it, and paste it here.'),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              height: 46,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  Clipboard.setData(
-                    const ClipboardData(
-                        text: 'https://github.com/settings/tokens/new'),
-                  );
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content: Text('Token URL copied to clipboard!')),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.orange,
-                  foregroundColor: AppColors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(23),
-                  ),
-                ),
-                icon: const Icon(Icons.copy_rounded, size: 18),
-                label: const Text('Copy Token Setup Link',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-              ),
-            ),
-          ],
-        ),
+    final g = Gs.of(context);
+    showGsSheet(
+      context,
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('How to get a GitHub Token (30s)', style: g.title),
+          const SizedBox(height: Gs.m),
+          _guideStep('1', 'Open GitHub Settings',
+              'Go to github.com/settings/tokens/new in your browser.'),
+          const SizedBox(height: Gs.m),
+          _guideStep('2', 'Select Permissions',
+              'Check: repo, workflow, notifications, read:user, read:org, and gist.'),
+          const SizedBox(height: Gs.m),
+          _guideStep('3', 'Generate & Paste',
+              'Tap "Generate token", copy it, and paste it here.'),
+          const SizedBox(height: Gs.l),
+          SizedBox(
+            width: double.infinity,
+            child: GsButton('Copy Token Setup Link', onTap: () {
+              Clipboard.setData(const ClipboardData(
+                  text: 'https://github.com/settings/tokens/new'));
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Token URL copied to clipboard!')),
+              );
+            }),
+          ),
+        ],
       ),
     );
   }
 
   Widget _guideStep(String num, String title, String desc) {
+    final g = Gs.of(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CircleAvatar(
-          radius: 13,
-          backgroundColor: AppColors.orangeSoft,
-          child: Text(
-            num,
-            style: const TextStyle(
-              color: AppColors.orange,
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
-            ),
-          ),
+        Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration:
+              BoxDecoration(color: g.sunken, shape: BoxShape.circle),
+          child: Text(num,
+              style: g.caption
+                  .copyWith(color: Gs.accent, fontWeight: FontWeight.w800)),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w700, fontSize: 14)),
-              Text(desc,
-                  style: TextStyle(
-                      color: AppColors.subtext(context), fontSize: 12.5)),
+              Text(title, style: g.heading.copyWith(fontSize: 14)),
+              const SizedBox(height: 2),
+              Text(desc, style: g.caption.copyWith(fontSize: 12.5)),
             ],
           ),
         ),
@@ -234,161 +208,69 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final g = Gs.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bg(context),
-      body: Column(
+      backgroundColor: g.bg,
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+            Gs.l, MediaQuery.of(context).padding.top + 48, Gs.l, Gs.l),
         children: [
           Container(
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(
-              24,
-              MediaQuery.of(context).padding.top + 40,
-              24,
-              36,
-            ),
+            width: 56,
+            height: 56,
             decoration: const BoxDecoration(
-              color: AppColors.obsidian,
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(32),
-                bottomRight: Radius.circular(32),
-              ),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  radius: 26,
-                  backgroundColor: AppColors.orange,
-                  child: Icon(Icons.code_rounded,
-                      color: AppColors.white, size: 28),
-                ),
-                SizedBox(height: 18),
-                Text(
-                  'Welcome to GitSwift',
-                  style: TextStyle(
-                    color: AppColors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Fast, focused GitHub client for Android.',
-                  style: TextStyle(
-                    color: Color(0xFF9CA3AF),
-                    fontSize: 14,
-                  ),
-                ),
-              ],
-            ),
+                color: Gs.accent, shape: BoxShape.circle),
+            child: const Icon(Icons.code_rounded, color: Gs.onAccent, size: 28),
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                if (AuthService.clientId.isNotEmpty) ...[
-                  _buildBrowserSignIn(),
-                  const SizedBox(height: 24),
-                ],
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Sign in with Token',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.text(context),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: _showBeginnerGuide,
-                      child: const Text(
-                        'How to get one?',
-                        style: TextStyle(
-                          color: AppColors.orange,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ],
+          const SizedBox(height: Gs.l),
+          Text('Welcome to GitSwift',
+              style: g.title.copyWith(fontSize: 28)),
+          const SizedBox(height: 6),
+          Text('Fast, focused GitHub client for Android.', style: g.caption),
+          const SizedBox(height: 36),
+          if (AuthService.clientId.isNotEmpty) ...[
+            _buildBrowserSignIn(),
+            const SizedBox(height: Gs.l + 4),
+          ],
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Sign in with Token', style: g.heading),
+              Pressable(
+                onTap: _showBeginnerGuide,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text('How to get one?',
+                      style: g.caption.copyWith(
+                          color: Gs.accent, fontWeight: FontWeight.w700)),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Paste your GitHub Personal Access Token. Stored encrypted on device.',
-                  style: TextStyle(
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Paste your GitHub Personal Access Token. Stored encrypted on device.',
+            style: g.caption.copyWith(fontSize: 13, height: 1.4),
+          ),
+          const SizedBox(height: Gs.m),
+          GsInput(
+            controller: _tokenController,
+            hint: 'github_pat_... or ghp_...',
+            obscure: true,
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: Gs.s + 2),
+            Text(_error!,
+                style: g.caption.copyWith(
+                    color: Gs.danger,
                     fontSize: 13,
-                    color: AppColors.subtext(context),
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _tokenController,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    hintText: 'github_pat_... or ghp_...',
-                    filled: true,
-                    fillColor: AppColors.surface(context),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: AppColors.borderCol(context)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: AppColors.borderCol(context)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(
-                          color: AppColors.orange, width: 1.5),
-                    ),
-                  ),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    _error!,
-                    style: const TextStyle(
-                      color: Colors.redAccent,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 20),
-                SizedBox(
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _loading ? null : _signInWithPat,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.obsidian,
-                      foregroundColor: AppColors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(26),
-                      ),
-                    ),
-                    child: _loading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Continue',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                  ),
-                ),
-              ],
-            ),
+                    fontWeight: FontWeight.w600)),
+          ],
+          const SizedBox(height: Gs.l),
+          GsButton(
+            'Continue',
+            loading: _loading,
+            onTap: _loading ? null : _signInWithPat,
           ),
         ],
       ),

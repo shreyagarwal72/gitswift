@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
-import '../theme/app_theme.dart';
+import '../ui/components.dart';
+import '../ui/tokens.dart';
 import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
 import '../widgets/dialogs.dart';
@@ -58,7 +59,10 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 5, vsync: this)
+      ..addListener(() {
+        if (mounted) setState(() {});
+      });
     _gh = widget.github ?? GitHubService();
     _loadAll();
     _gh.isStarred(_owner, _name).then((v) {
@@ -84,16 +88,23 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
       branches = await _gh.getBranches(_owner, _name);
     });
     if (!ok || !mounted) return;
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => ListView(
-        children: [
-          for (final b in branches)
-            ListTile(
-              title: Text(b['name'].toString()),
-              onTap: () => Navigator.pop(ctx, b['name'].toString()),
-            ),
-        ],
+    final picked = await showGsSheet<String>(
+      context,
+      ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.6),
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final b in branches)
+              GsRow(
+                icon: Icons.account_tree_rounded,
+                iconColor: b['name'] == _branch ? Gs.accent : null,
+                title: b['name'].toString(),
+                onTap: () => Navigator.pop(context, b['name'].toString()),
+              ),
+          ],
+        ),
       ),
     );
     if (picked == null || !mounted) return;
@@ -161,63 +172,88 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg(context),
-      appBar: AppBar(
-        backgroundColor: AppColors.obsidian,
-        foregroundColor: AppColors.white,
-        title: Text(
-          widget.repo.fullName,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Upload File',
-            onPressed: _openUpload,
-            icon: const Icon(Icons.upload_file_rounded),
-          ),
-          IconButton(
-            tooltip: _starred ? 'Unstar' : 'Star',
-            onPressed: _toggleStar,
-            icon: Icon(
-                _starred ? Icons.star_rounded : Icons.star_border_rounded),
-          ),
-          IconButton(
-            tooltip: 'Branch',
-            onPressed: _pickBranch,
-            icon: const Icon(Icons.account_tree_rounded),
-          ),
-          PopupMenuButton<String>(
-            onSelected: (v) => switch (v) {
-              'issue' => _newIssue(),
-              'pr' => _newPr(),
-              _ => _openUpload(newFile: true),
+  void _showMenu() {
+    showGsSheet(
+      context,
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GsRow(
+            icon: Icons.note_add_rounded,
+            title: 'New file',
+            onTap: () {
+              Navigator.pop(context);
+              _openUpload(newFile: true);
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'file', child: Text('New file')),
-              PopupMenuItem(value: 'issue', child: Text('New issue')),
-              PopupMenuItem(value: 'pr', child: Text('New pull request')),
-            ],
+          ),
+          GsRow(
+            icon: Icons.adjust_rounded,
+            title: 'New issue',
+            onTap: () {
+              Navigator.pop(context);
+              _newIssue();
+            },
+          ),
+          GsRow(
+            icon: Icons.call_split_rounded,
+            title: 'New pull request',
+            onTap: () {
+              Navigator.pop(context);
+              _newPr();
+            },
           ),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          indicatorColor: AppColors.orange,
-          labelColor: AppColors.white,
-          unselectedLabelColor: const Color(0xFF9CA3AF),
-          tabs: const [
-            Tab(text: 'Code'),
-            Tab(text: 'PRs & Issues'),
-            Tab(text: 'Commits'),
-            Tab(text: 'Releases'),
-            Tab(text: 'Actions'),
-          ],
-        ),
       ),
-      body: TabBarView(
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    const tabs = ['Code', 'PRs & Issues', 'Commits', 'Releases', 'Actions'];
+    return Scaffold(
+      backgroundColor: g.bg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Gs.s, Gs.s, Gs.s, 0),
+              child: Row(
+                children: [
+                  GsIconButton(Icons.arrow_back_rounded,
+                      label: 'Back', onTap: () => Navigator.maybePop(context)),
+                  Expanded(
+                    child: Text(widget.repo.fullName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: g.heading),
+                  ),
+                  GsIconButton(Icons.upload_file_rounded,
+                      label: 'Upload file', onTap: _openUpload),
+                  GsIconButton(
+                      _starred ? Icons.star_rounded : Icons.star_border_rounded,
+                      label: _starred ? 'Unstar' : 'Star',
+                      color: _starred ? Gs.accent : null,
+                      onTap: _toggleStar),
+                  GsIconButton(Icons.account_tree_rounded,
+                      label: 'Branch', onTap: _pickBranch),
+                  GsIconButton(Icons.more_vert_rounded,
+                      label: 'More', onTap: _showMenu),
+                ],
+              ),
+            ),
+            const SizedBox(height: Gs.s),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: Gs.l),
+              child: GsTabs(
+                labels: tabs,
+                selected: _tabController.index,
+                onChanged: _tabController.animateTo,
+              ),
+            ),
+            const SizedBox(height: Gs.s),
+            Expanded(child: TabBarView(
         controller: _tabController,
         children: [
           _buildCodeTab(),
@@ -230,160 +266,127 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             repo: widget.repo.name,
           ),
         ],
+            )),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildCodeTab() {
+    final g = Gs.of(context);
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(Gs.l, Gs.s, Gs.l, Gs.l),
       children: [
-        Text(
-          widget.repo.description,
-          style: TextStyle(
-            fontSize: 15,
-            color: AppColors.text(context),
-            height: 1.4,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Files',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.text(context),
-          ),
-        ),
-        const SizedBox(height: 8),
+        if (widget.repo.description.isNotEmpty)
+          Text(widget.repo.description,
+              style: g.body.copyWith(fontSize: 15, height: 1.4)),
+        const SizedBox(height: Gs.l),
+        Text('Files', style: g.heading),
+        const SizedBox(height: Gs.s),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              TextButton(
-                onPressed: () => setState(() => _openPath('')),
-                child: Text(_name),
+              Pressable(
+                onTap: () => setState(() => _openPath('')),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(_name,
+                      style: g.caption.copyWith(
+                          color: Gs.accent, fontWeight: FontWeight.w700)),
+                ),
               ),
               if (_currentPath.isNotEmpty)
                 for (final (i, part) in _currentPath.split('/').indexed)
-                  TextButton(
-                    onPressed: () => setState(() => _openPath(
+                  Pressable(
+                    onTap: () => setState(() => _openPath(
                         _currentPath.split('/').take(i + 1).join('/'))),
-                    child: Text('/ $part'),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(' / $part', style: g.caption),
+                    ),
                   ),
             ],
           ),
         ),
-        TextField(
+        GsInput(
           key: ValueKey('$_branch/$_currentPath'),
+          hint: 'Filter this folder',
           onChanged: (v) => setState(() => _filter = v.toLowerCase()),
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search_rounded),
-            hintText: 'Filter this folder',
-          ),
         ),
+        const SizedBox(height: Gs.m),
         FutureBuilder<List<Map<String, dynamic>>>(
           future: _contents,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.orange),
-                ),
-              );
+              return Column(children: const [
+                GsSkeleton(height: 52),
+                SizedBox(height: Gs.s),
+                GsSkeleton(height: 52),
+                SizedBox(height: Gs.s),
+                GsSkeleton(height: 52),
+              ]);
             }
             if (snapshot.hasError) {
-              return Column(
-                children: [
-                  Text(friendlyError(snapshot.error)),
-                  TextButton(
-                    onPressed: () => setState(() => _openPath('')),
-                    child: const Text('Retry from root'),
-                  ),
-                ],
-              );
+              return GsState(friendlyError(snapshot.error),
+                  onRetry: () => setState(() => _openPath('')));
             }
             final files = snapshot.data ?? [];
-            if (files.isEmpty) {
-              return Text('No files loaded.',
-                  style: TextStyle(color: AppColors.subtext(context)));
-            }
-            return Column(
-              children: [
-                if (_currentPath.isNotEmpty)
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.arrow_upward_rounded,
-                        color: AppColors.orange, size: 20),
-                    title: Text('.. ($_currentPath)',
-                        style: const TextStyle(
-                            fontFamily: 'monospace', fontSize: 13)),
-                    onTap: () {
-                      final parts = _currentPath.split('/');
-                      parts.removeLast();
-                      setState(() => _openPath(parts.join('/')));
-                    },
-                  ),
-                ...files
-                    .where((f) =>
-                        f['name'].toString().toLowerCase().contains(_filter))
-                    .map((f) {
-                  final isDir = f['type'] == 'dir';
-                  final name = (f['name'] ?? '').toString();
-                  final path = (f['path'] ?? '').toString();
-                  final sha = (f['sha'] ?? '').toString();
-                  return ListTile(
-                    dense: true,
-                    leading: Icon(
-                      isDir
+            if (files.isEmpty) return const GsState('No files loaded.');
+            return GsCard(
+              child: Column(
+                children: [
+                  if (_currentPath.isNotEmpty)
+                    GsRow(
+                      icon: Icons.arrow_upward_rounded,
+                      iconColor: Gs.accent,
+                      title: '.. ($_currentPath)',
+                      mono: true,
+                      onTap: () {
+                        final parts = _currentPath.split('/');
+                        parts.removeLast();
+                        setState(() => _openPath(parts.join('/')));
+                      },
+                    ),
+                  ...files
+                      .where((f) =>
+                          f['name'].toString().toLowerCase().contains(_filter))
+                      .map((f) {
+                    final isDir = f['type'] == 'dir';
+                    final name = (f['name'] ?? '').toString();
+                    final path = (f['path'] ?? '').toString();
+                    final sha = (f['sha'] ?? '').toString();
+                    return GsRow(
+                      icon: isDir
                           ? Icons.folder_rounded
                           : Icons.insert_drive_file_outlined,
-                      color: isDir ? AppColors.orange : AppColors.subtext(context),
-                      size: 20,
-                    ),
-                    title: Text(
-                      name,
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 13,
-                        color: AppColors.text(context),
-                      ),
-                    ),
-                    onTap: isDir
-                        ? () => setState(() => _openPath(path))
-                        : () => RegExp(r'\.(png|jpe?g|gif|webp|bmp)$',
-                                    caseSensitive: false)
-                                .hasMatch(name)
-                            ? _openImage(name, f['download_url'])
-                            : _openFile(name, path, sha),
-                  );
-                }),
-              ],
+                      iconColor: isDir ? Gs.accent : null,
+                      title: name,
+                      mono: true,
+                      onTap: isDir
+                          ? () => setState(() => _openPath(path))
+                          : () => RegExp(r'\.(png|jpe?g|gif|webp|bmp)$',
+                                      caseSensitive: false)
+                                  .hasMatch(name)
+                              ? _openImage(name, f['download_url'])
+                              : _openFile(name, path, sha),
+                    );
+                  }),
+                ],
+              ),
             );
           },
         ),
-        const SizedBox(height: 20),
-        Text(
-          'README.md',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.text(context),
-          ),
-        ),
-        const SizedBox(height: 10),
+        const SizedBox(height: Gs.l),
+        Text('README.md', style: g.heading),
+        const SizedBox(height: Gs.s + 2),
         FutureBuilder<String>(
           future: _readme,
           builder: (context, snapshot) {
-            final md = snapshot.data ?? '# ${widget.repo.name}\n\n${widget.repo.description}';
-            return Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surface(context),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.borderCol(context)),
-              ),
+            final md = snapshot.data ??
+                '# ${widget.repo.name}\n\n${widget.repo.description}';
+            return GsCard(
               child: MarkdownBody(
                 data: cleanGitHubMarkdown(md),
                 selectable: true,
@@ -465,49 +468,35 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
       future: _issues,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.orange),
+          return ListView(
+            padding: const EdgeInsets.all(Gs.l),
+            children: const [
+              GsSkeleton(height: 64),
+              SizedBox(height: Gs.s + 2),
+              GsSkeleton(height: 64),
+              SizedBox(height: Gs.s + 2),
+              GsSkeleton(height: 64),
+            ],
           );
         }
         if (snapshot.hasError) return _errorView(snapshot.error);
         final items = snapshot.data ?? [];
         if (items.isEmpty) {
-          return Center(
-            child: Text('No open issues or PRs',
-                style: TextStyle(color: AppColors.subtext(context))),
-          );
+          return Padding(padding: const EdgeInsets.all(Gs.l), child: GsState('No open issues or PRs'));
         }
         return ListView.separated(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(Gs.l),
           itemCount: items.length,
           separatorBuilder: (_, __) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
             final item = items[index];
             final isPr = item['pull_request'] != null;
-            return ListTile(
-              tileColor: AppColors.surface(context),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              leading: Icon(
-                isPr ? Icons.call_split_rounded : Icons.adjust_rounded,
-                color: isPr ? AppColors.orange : AppColors.issuePurple,
-              ),
-              title: Text(
-                (item['title'] ?? '').toString(),
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                  color: AppColors.text(context),
-                ),
-              ),
-              subtitle: Text(
-                '#${item['number']} • ${item['state']}',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.subtext(context),
-                ),
-              ),
+            return GsRow(
+              card: true,
+              icon: isPr ? Icons.call_split_rounded : Icons.adjust_rounded,
+              iconColor: isPr ? Gs.accent : const Color(0xFF8B5CF6),
+              title: (item['title'] ?? '').toString(),
+              subtitle: '#${item['number']} • ${item['state']}',
               onTap: isPr
                   ? () async {
                       await Navigator.push(
@@ -550,20 +539,24 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
       future: _commits,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.orange),
+          return ListView(
+            padding: const EdgeInsets.all(Gs.l),
+            children: const [
+              GsSkeleton(height: 64),
+              SizedBox(height: Gs.s + 2),
+              GsSkeleton(height: 64),
+              SizedBox(height: Gs.s + 2),
+              GsSkeleton(height: 64),
+            ],
           );
         }
         if (snapshot.hasError) return _errorView(snapshot.error);
         final commits = snapshot.data ?? [];
         if (commits.isEmpty) {
-          return Center(
-            child: Text('No commits found',
-                style: TextStyle(color: AppColors.subtext(context))),
-          );
+          return Padding(padding: const EdgeInsets.all(Gs.l), child: GsState('No commits found'));
         }
         return ListView.separated(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(Gs.l),
           itemCount: commits.length,
           separatorBuilder: (_, __) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
@@ -572,21 +565,17 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                 (c['commit']?['message'] ?? '').toString().split('\n').first;
             final sha = (c['sha'] ?? '').toString();
             final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
-            return ListTile(
-              tileColor: AppColors.surface(context),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
+            return GsRow(
+              card: true,
+              icon: Icons.commit_rounded,
+              iconColor: Gs.accent,
+              title: msg,
+              subtitle: shortSha,
+              mono: true,
               onTap: () => _openDetail(
                   shortSha,
                   (c['commit']?['message'] ?? '').toString(),
                   c['html_url']),
-              leading: const Icon(Icons.commit_rounded, color: AppColors.orange),
-              title: Text(msg, maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text(
-                shortSha,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-              ),
             );
           },
         );
@@ -599,37 +588,38 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
       future: _releases,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.orange),
+          return ListView(
+            padding: const EdgeInsets.all(Gs.l),
+            children: const [
+              GsSkeleton(height: 64),
+              SizedBox(height: Gs.s + 2),
+              GsSkeleton(height: 64),
+              SizedBox(height: Gs.s + 2),
+              GsSkeleton(height: 64),
+            ],
           );
         }
         if (snapshot.hasError) return _errorView(snapshot.error);
         final releases = snapshot.data ?? [];
         if (releases.isEmpty) {
-          return Center(
-            child: Text('No releases published',
-                style: TextStyle(color: AppColors.subtext(context))),
-          );
+          return Padding(padding: const EdgeInsets.all(Gs.l), child: GsState('No releases published'));
         }
         return ListView.separated(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(Gs.l),
           itemCount: releases.length,
           separatorBuilder: (_, __) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
             final r = releases[index];
-            return ListTile(
-              tileColor: AppColors.surface(context),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
+            return GsRow(
+              card: true,
+              icon: Icons.new_releases_rounded,
+              iconColor: const Color(0xFF22C55E),
+              title: (r['name'] ?? r['tag_name'] ?? 'Release').toString(),
+              subtitle: (r['tag_name'] ?? '').toString(),
               onTap: () => _openDetail(
                   (r['tag_name'] ?? 'Release').toString(),
                   (r['body'] ?? 'No release notes').toString(),
                   r['html_url']),
-              leading: const Icon(Icons.new_releases_rounded,
-                  color: AppColors.mergedGreen),
-              title: Text((r['name'] ?? r['tag_name'] ?? 'Release').toString()),
-              subtitle: Text((r['tag_name'] ?? '').toString()),
             );
           },
         );
