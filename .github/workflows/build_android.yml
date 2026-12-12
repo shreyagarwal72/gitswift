@@ -36,7 +36,7 @@ jobs:
               sed -i 's/applicationId = "dev.gitswift.gitswift"/applicationId = "dev.gitswift.app"/' android/app/build.gradle.kts
             fi
             if [ -f "android/app/src/main/AndroidManifest.xml" ] && ! grep -q "android.permission.INTERNET" android/app/src/main/AndroidManifest.xml; then
-              sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+              python3 -c 'p="android/app/src/main/AndroidManifest.xml"; s=open(p).read().replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <application", 1); open(p,"w").write(s)'
             fi
           fi
 
