@@ -3,6 +3,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../services/github_service.dart';
 import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
+import '../widgets/dialogs.dart';
 import 'detail_screen.dart';
 
 class IssueScreen extends StatefulWidget {

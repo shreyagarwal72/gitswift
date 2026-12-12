@@ -37,6 +37,7 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
   bool _editing = false;
   bool _previewMd = false;
   bool _committing = false;
+  final _undo = UndoHistoryController();
   late String? _sha = widget.sha;
   late String _saved = widget.content;
 
@@ -58,6 +59,7 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
   @override
   void dispose() {
     _editorController.dispose();
+    _undo.dispose();
     super.dispose();
   }
 
@@ -150,12 +152,104 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
     if (ok && mounted) Navigator.pop(context);
   }
 
+  void _insert(String text) {
+    final value = _editorController.value;
+    final sel = value.selection.isValid
+        ? value.selection
+        : TextSelection.collapsed(offset: value.text.length);
+    _editorController.value = TextEditingValue(
+      text: value.text.replaceRange(sel.start, sel.end, text),
+      selection: TextSelection.collapsed(offset: sel.start + text.length),
+    );
+  }
+
+  Future<void> _confirmLeave() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Discard unsaved changes?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Keep editing'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) {
+      _editorController.text = _saved;
+      setState(() => _editing = false);
+    }
+  }
+
+  Widget _buildEditor() {
+    final symbols = _isMarkdown
+        ? ['# ', '**', '_', '`', '- ', '[](url)', '```\n']
+        : ['  ', '{', '}', '(', ')', '[', ']', ';', '=', '"'];
+    return Column(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _editorController,
+            undoController: _undo,
+            onChanged: (_) => setState(() {}),
+            maxLines: null,
+            expands: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 13,
+              color: AppColors.white,
+              height: 1.5,
+            ),
+            decoration: const InputDecoration(
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.all(16),
+            ),
+          ),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              IconButton(
+                color: AppColors.white,
+                onPressed: _undo.undo,
+                icon: const Icon(Icons.undo_rounded),
+              ),
+              IconButton(
+                color: AppColors.white,
+                onPressed: _undo.redo,
+                icon: const Icon(Icons.redo_rounded),
+              ),
+              for (final s in symbols)
+                TextButton(
+                  onPressed: () => _insert(s),
+                  child: Text(s.trim().isEmpty ? 'Tab' : s.trim()),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentText = _editorController.text;
     final lines = currentText.split('\n');
 
-    return Scaffold(
+    return PopScope(
+      canPop: !_editing || _editorController.text == _saved,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: Scaffold(
       backgroundColor: _previewMd && !_editing
           ? AppColors.bg(context)
           : AppColors.obsidian,
@@ -226,21 +320,7 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
         ],
       ),
       body: _editing
-          ? Padding(
-              padding: const EdgeInsets.all(16),
-              child: TextField(
-                controller: _editorController,
-                maxLines: null,
-                expands: true,
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 13,
-                  color: AppColors.white,
-                  height: 1.5,
-                ),
-                decoration: const InputDecoration(border: InputBorder.none),
-              ),
-            )
+          ? _buildEditor()
           : _previewMd
               ? SingleChildScrollView(
                   padding: const EdgeInsets.all(20),
@@ -285,6 +365,7 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
                     ),
                   ),
                 ),
+    ),
     );
   }
 }

@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../models/github_models.dart';
@@ -14,6 +11,7 @@ import 'issue_screen.dart';
 import 'actions_screen.dart';
 import 'code_viewer_screen.dart';
 import 'pr_detail_screen.dart';
+import 'upload_screen.dart';
 
 class RepoDetailScreen extends StatefulWidget {
   final RepoItem repo;
@@ -32,6 +30,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   String _currentPath = '';
   String? _branch;
   bool _starred = false;
+  String _filter = '';
   late Future<List<Map<String, dynamic>>> _contents;
   late Future<String> _readme;
   late Future<List<Map<String, dynamic>>> _issues;
@@ -51,6 +50,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
 
   void _openPath(String path) {
     _currentPath = path;
+    _filter = '';
     _contents = _gh.getRepoContents(_owner, _name, path: path, ref: _branch)
       ..ignore();
   }
@@ -175,7 +175,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
         actions: [
           IconButton(
             tooltip: 'Upload File',
-            onPressed: _uploadFile,
+            onPressed: _openUpload,
             icon: const Icon(Icons.upload_file_rounded),
           ),
           IconButton(
@@ -190,8 +190,13 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             icon: const Icon(Icons.account_tree_rounded),
           ),
           PopupMenuButton<String>(
-            onSelected: (v) => v == 'issue' ? _newIssue() : _newPr(),
+            onSelected: (v) => switch (v) {
+              'issue' => _newIssue(),
+              'pr' => _newPr(),
+              _ => _openUpload(newFile: true),
+            },
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'file', child: Text('New file')),
               PopupMenuItem(value: 'issue', child: Text('New issue')),
               PopupMenuItem(value: 'pr', child: Text('New pull request')),
             ],
@@ -251,6 +256,32 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
           ),
         ),
         const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              TextButton(
+                onPressed: () => setState(() => _openPath('')),
+                child: Text(_name),
+              ),
+              if (_currentPath.isNotEmpty)
+                for (final (i, part) in _currentPath.split('/').indexed)
+                  TextButton(
+                    onPressed: () => setState(() => _openPath(
+                        _currentPath.split('/').take(i + 1).join('/'))),
+                    child: Text('/ $part'),
+                  ),
+            ],
+          ),
+        ),
+        TextField(
+          key: ValueKey('$_branch/$_currentPath'),
+          onChanged: (v) => setState(() => _filter = v.toLowerCase()),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.search_rounded),
+            hintText: 'Filter this folder',
+          ),
+        ),
         FutureBuilder<List<Map<String, dynamic>>>(
           future: _contents,
           builder: (context, snapshot) {
@@ -294,7 +325,10 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                       setState(() => _openPath(parts.join('/')));
                     },
                   ),
-                ...files.map((f) {
+                ...files
+                    .where((f) =>
+                        f['name'].toString().toLowerCase().contains(_filter))
+                    .map((f) {
                   final isDir = f['type'] == 'dir';
                   final name = (f['name'] ?? '').toString();
                   final path = (f['path'] ?? '').toString();
@@ -318,7 +352,11 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                     ),
                     onTap: isDir
                         ? () => setState(() => _openPath(path))
-                        : () => _openFile(name, path, sha),
+                        : () => RegExp(r'\.(png|jpe?g|gif|webp|bmp)$',
+                                    caseSensitive: false)
+                                .hasMatch(name)
+                            ? _openImage(name, f['download_url'])
+                            : _openFile(name, path, sha),
                   );
                 }),
               ],
@@ -357,6 +395,27 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     );
   }
 
+  void _openImage(String name, Object? url) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(name)),
+          body: InteractiveViewer(
+            maxScale: 8,
+            child: Center(
+              child: Image.network(
+                (url ?? '').toString(),
+                errorBuilder: (_, __, ___) =>
+                    const Text('Could not load image'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openFile(String name, String path, String sha) async {
     String? content;
     final ok = await runAction(context, () async {
@@ -381,32 +440,21 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     if (mounted) setState(_loadAll);
   }
 
-  Future<void> _uploadFile() async {
-    final result = await FilePicker.platform.pickFiles();
-    if (result == null || result.files.single.path == null) return;
-    if (!mounted) return;
-    final file = File(result.files.single.path!);
-    final name = result.files.single.name;
-    final targetPath = _currentPath.isEmpty ? name : '$_currentPath/$name';
-
-    final ok = await runAction(context, () async {
-      final String content;
-      try {
-        content = utf8.decode(await file.readAsBytes());
-      } on FormatException {
-        throw const FormatException('Only UTF-8 text files can be uploaded.');
-      }
-      // No sha: GitHub rejects the upload if the file already exists.
-      await _gh.updateFileContent(
-        owner: _owner,
-        repo: _name,
-        path: targetPath,
-        content: content,
-        branch: _branch,
-        message: 'Upload $name via GitSwift',
-      );
-    }, success: 'Uploaded $name!');
-    if (ok && mounted) setState(_loadAll);
+  Future<void> _openUpload({bool newFile = false}) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => UploadScreen(
+          github: _gh,
+          owner: _owner,
+          repo: _name,
+          folder: _currentPath,
+          branch: _branch,
+          newFile: newFile,
+        ),
+      ),
+    );
+    if (mounted) setState(_loadAll);
   }
 
   Widget _errorView(Object? error) =>

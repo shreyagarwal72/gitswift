@@ -502,5 +502,46 @@ class GitHubService {
     await _dio.delete('/user/starred/$owner/$repo');
   }
 
+  /// Commits several files (text or binary) as one commit.
+  Future<void> commitFiles({
+    required String owner,
+    required String repo,
+    required Map<String, List<int>> files,
+    required String message,
+    String? branch,
+    void Function(int done)? onProgress,
+  }) async {
+    final base = '/repos/$owner/$repo';
+    final name =
+        branch ?? (await _dio.get(base)).data['default_branch'] as String;
+    final ref =
+        await _dio.get('$base/git/ref/heads/${_encodePath(name)}');
+    final parent = ref.data['object']['sha'];
+    final commit = await _dio.get('$base/git/commits/$parent');
+    final tree = <Map<String, dynamic>>[];
+    for (final file in files.entries) {
+      final blob = await _dio.post('$base/git/blobs', data: {
+        'content': base64Encode(file.value),
+        'encoding': 'base64',
+      });
+      tree.add({
+        'path': file.key,
+        'mode': '100644',
+        'type': 'blob',
+        'sha': blob.data['sha'],
+      });
+      onProgress?.call(tree.length);
+    }
+    final newTree = await _dio.post('$base/git/trees',
+        data: {'base_tree': commit.data['tree']['sha'], 'tree': tree});
+    final newCommit = await _dio.post('$base/git/commits', data: {
+      'message': message,
+      'tree': newTree.data['sha'],
+      'parents': [parent],
+    });
+    await _dio.patch('$base/git/refs/heads/${_encodePath(name)}',
+        data: {'sha': newCommit.data['sha']});
+  }
+
   void clearSessionCache() => _cache.clear();
 }

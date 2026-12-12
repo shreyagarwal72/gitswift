@@ -1,7 +1,5 @@
-import 'dart:ui';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'models/github_models.dart';
 import 'screens/explore_screen.dart';
 import 'screens/home_screen.dart';
@@ -12,6 +10,8 @@ import 'screens/repo_detail_screen.dart';
 import 'services/auth_service.dart';
 import 'services/github_service.dart';
 import 'theme/app_theme.dart';
+import 'ui/components.dart';
+import 'ui/tokens.dart';
 import 'widgets/common.dart';
 
 void main() {
@@ -229,88 +229,35 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildFloatingBottomBar() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(32),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Container(
-          height: 66,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          decoration: BoxDecoration(
-            color: AppColors.bg(context).withOpacity(0.88),
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(color: AppColors.borderCol(context)),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.obsidian.withOpacity(0.08),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _navItem(Icons.home_rounded, 0),
-          _navItem(Icons.explore_rounded, 1),
-          GestureDetector(
-            onTap: () {
-              showModalBottomSheet(
-                context: context,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                ),
-                builder: (ctx) => Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'Quick Create',
-                        style: TextStyle(
-                            fontSize: 17, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 12),
-                      ListTile(
-                        leading: const Icon(Icons.book_rounded,
-                            color: AppColors.orange),
-                        title: const Text('New Repository'),
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          _showCreateRepoDialog();
-                        },
-                      ),
-                      ListTile(
-                        leading: const Icon(Icons.code_rounded,
-                            color: AppColors.mergedGreen),
-                        title: const Text('New Gist'),
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          _showCreateGistDialog();
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-            child: Container(
-              width: 46,
-              height: 46,
-              decoration: const BoxDecoration(
-                color: AppColors.obsidian,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.add_rounded,
-                  color: AppColors.white, size: 26),
-            ),
-          ),
-          _navItem(Icons.notifications_none_rounded, 2),
-          _navItem(Icons.person_outline_rounded, 3),
-        ],
+    return GsDock(
+      selected: _currentIndex,
+      onChanged: (i) => setState(() => _currentIndex = i),
+      onAdd: _showQuickCreate,
+    );
+  }
+
+  void _showQuickCreate() {
+    showGsSheet<void>(
+      context,
+      Builder(
+        builder: (sheet) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Quick create', style: Gs.of(sheet).heading),
+            const SizedBox(height: Gs.m),
+            GsButton('New repository', onTap: () {
+              Navigator.pop(sheet);
+              _showCreateRepoDialog();
+            }),
+            const SizedBox(height: Gs.s),
+            GsButton('New gist', primary: false, onTap: () {
+              Navigator.pop(sheet);
+              _showCreateGistDialog();
+            }),
+          ],
+        ),
       ),
-    ),
-    ),
     );
   }
 
@@ -402,35 +349,6 @@ class _MainShellState extends State<MainShell> {
               if (ok && ctx.mounted) Navigator.pop(ctx);
             },
             child: const Text('Create'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _navItem(IconData icon, int index) {
-    final isActive = _currentIndex == index;
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        setState(() => _currentIndex = index);
-      },
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            color: isActive ? AppColors.text(context) : AppColors.subtext(context),
-            size: 24,
-          ),
-          const SizedBox(height: 4),
-          Container(
-            width: 5,
-            height: 5,
-            decoration: BoxDecoration(
-              color: isActive ? AppColors.orange : Colors.transparent,
-              shape: BoxShape.circle,
-            ),
           ),
         ],
       ),
