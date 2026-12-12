@@ -17,6 +17,8 @@ if os.path.exists(manifest):
             '<category android:name="android.intent.category.DEFAULT"/>'
             '<category android:name="android.intent.category.BROWSABLE"/>'
             '<data android:scheme="https" android:host="github.com"/>'
+            '<data android:scheme="https" android:host="www.github.com"/>'
+            '<data android:scheme="https" android:host="gist.github.com"/>'
             '</intent-filter>'
         )
         s = s.replace("</activity>", intent + "\n        </activity>", 1)
@@ -383,7 +385,7 @@ class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
     private fun addShortcuts() {
         if (Build.VERSION.SDK_INT < 25) return
         val manager = activity.getSystemService(ShortcutManager::class.java) ?: return
-        manager.dynamicShortcuts = listOf("new_issue" to "New issue", "search" to "Search")
+        manager.dynamicShortcuts = listOf("new_issue" to "New issue", "search" to "Search", "notifications" to "Notifications", "my_work" to "My work")
             .map { (id, label) ->
                 ShortcutInfo.Builder(activity, id)
                     .setShortLabel(label)

@@ -21,7 +21,19 @@ class RepoDetailScreen extends StatefulWidget {
   final RepoItem repo;
   final GitHubService? github;
 
-  const RepoDetailScreen({super.key, required this.repo, this.github});
+  /// 0 Code, 1 Issues and PRs, 2 Commits, 3 Releases, 4 Actions.
+  final int initialTab;
+  final String? initialBranch;
+  final String initialPath;
+
+  const RepoDetailScreen({
+    super.key,
+    required this.repo,
+    this.github,
+    this.initialTab = 0,
+    this.initialBranch,
+    this.initialPath = '',
+  });
 
   @override
   State<RepoDetailScreen> createState() => _RepoDetailScreenState();
@@ -62,7 +74,12 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this)
+    _branch = widget.initialBranch;
+    _currentPath = widget.initialPath;
+    _tabController = TabController(
+        length: 5,
+        vsync: this,
+        initialIndex: widget.initialTab.clamp(0, 4))
       ..addListener(() {
         if (mounted) setState(() {});
       });

@@ -1,3 +1,4 @@
+import '../services/link_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
@@ -222,7 +223,10 @@ class ReadmeView extends StatelessWidget {
       onTapUrl: (url) async {
         if (url.startsWith('#')) return true;
         final uri = Uri.tryParse(url);
-        if (uri != null) {
+        if (uri == null || !uri.hasScheme) return true;
+        if (uri.scheme == 'https' || uri.scheme == 'http') {
+          openLink(url);
+        } else {
           await launchUrl(uri, mode: LaunchMode.externalApplication);
         }
         return true;

@@ -1,20 +1,18 @@
-import 'dart:async' show Completer;
+import 'dart:async' show Completer, StreamSubscription;
 import 'dart:ui' show PlatformDispatcher;
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
-import 'screens/pr_detail_screen.dart';
-import 'screens/issue_screen.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
-import 'models/github_models.dart';
 import 'screens/explore_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/my_work_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/profile_screen.dart';
-import 'screens/repo_detail_screen.dart';
 import 'services/auth_service.dart';
 import 'services/alerts_service.dart';
 import 'services/incoming.dart';
+import 'services/link_router.dart';
 import 'screens/search_screen.dart';
 import 'services/disk_cache.dart';
 import 'services/error_log.dart';
@@ -57,18 +55,39 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
   String? _token;
   bool _checkingAuth = true;
   GitHubService? _github;
+  StreamSubscription<Uri>? _linkSub;
+  final _router = LinkRouter.instance;
   Uri? _pendingLink;
+  bool _pendingExternal = false;
+  String? _pendingThread;
+  String? _lastLink;
+  DateTime _lastLinkAt = DateTime.fromMillisecondsSinceEpoch(0);
   final _splashDone = Completer<void>();
 
   @override
   void initState() {
     super.initState();
+    _router.navKey = _navKey;
     _restoreSession();
     _initDeepLinks();
     Incoming.listen((value) {
       _pendingIncoming = value;
       _openIncoming();
     });
+    AlertsService.listenForTaps((url, thread) {
+      final uri = Uri.tryParse(url);
+      if (uri == null) return;
+      _pendingThread = thread;
+      _queueLink(uri);
+    });
+  }
+
+  @override
+  void dispose() {
+    _linkSub?.cancel();
+    _router.navKey = null;
+    _router.github = null;
+    super.dispose();
   }
 
   String? _pendingIncoming;
@@ -81,60 +100,51 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
     _pendingIncoming = null;
     if (value == 'shortcut:search') {
       nav.push(gsRoute(SearchScreen(github: github)));
+    } else if (value == 'shortcut:notifications') {
+      nav.popUntil((r) => r.isFirst);
+      _router.selectTab?.call(2);
+    } else if (value == 'shortcut:my_work') {
+      nav.push(gsRoute(MyWorkScreen(github: github)));
     } else if (value == 'shortcut:new_issue') {
       newIssueDialog(nav.context, github);
     } else if (value.startsWith('share:')) {
-      shareSheet(nav.context, github, value.substring(6), (uri) {
-        _pendingLink = uri;
-        _openPendingLink();
-      });
+      shareSheet(nav.context, github, value.substring(6), _queueLink);
     }
   }
 
   void _initDeepLinks() {
-    _appLinks.uriLinkStream.listen((uri) {
-      _pendingLink = uri;
-      _openPendingLink();
+    _linkSub = _appLinks.uriLinkStream.listen((uri) {
+      // Some Android versions deliver the launch link twice.
+      final text = uri.toString();
+      final now = DateTime.now();
+      if (text == _lastLink && now.difference(_lastLinkAt).inSeconds < 2) {
+        return;
+      }
+      _lastLink = text;
+      _lastLinkAt = now;
+      _queueLink(uri, external: true);
     });
   }
 
+  void _queueLink(Uri uri, {bool external = false}) {
+    _pendingLink = uri;
+    _pendingExternal = external;
+    _openPendingLink();
+  }
+
+  /// Opens the waiting link once the app is signed in and on screen.
   void _openPendingLink() {
     final uri = _pendingLink;
-    final github = _github;
-    final nav = _navKey.currentState;
-    if (uri == null || github == null || nav == null) return;
+    if (uri == null || !_router.ready) return;
+    final external = _pendingExternal;
+    final thread = _pendingThread;
     _pendingLink = null;
-    final segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-    if ((uri.host != 'github.com' && uri.host != 'www.github.com') ||
-        segs.length < 2) {
-      return;
+    _pendingThread = null;
+    _router.open(uri, external: external);
+    // A tapped notification is read once its page is open.
+    if (thread != null) {
+      _router.github?.markNotificationRead(thread).catchError((_) {});
     }
-    final number = segs.length > 3 ? int.tryParse(segs[3]) : null;
-    if (number != null && (segs[2] == 'issues' || segs[2] == 'pull')) {
-      nav.push(gsRoute(segs[2] == 'issues'
-          ? IssueScreen(
-              github: github, owner: segs[0], repo: segs[1], number: number)
-          : PrDetailScreen(
-              github: github,
-              owner: segs[0],
-              repo: segs[1],
-              number: number,
-              title: 'Pull request #$number')));
-      return;
-    }
-    nav.push(
-      gsRoute(RepoDetailScreen(
-          repo: RepoItem(
-            name: segs[1],
-            owner: segs[0],
-            description: 'Opened from GitHub link',
-            language: 'Code',
-            stars: 0,
-          ),
-          github: github,
-        ),
-      ),
-    );
   }
 
   Future<void> _setToken(String? token) async {
@@ -149,6 +159,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
       _checkingAuth = false;
     });
     final github = _github;
+    _router.github = github;
     if (github == null) {
       OfflineSync.instance.detach();
       clearWidgetData();
@@ -287,7 +298,21 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    LinkRouter.instance.selectTab = (i) {
+      if (mounted) {
+        setState(() {
+          _currentIndex = i;
+          _dockVisible = true;
+        });
+      }
+    };
     _quietUpdateCheck();
+  }
+
+  @override
+  void dispose() {
+    LinkRouter.instance.selectTab = null;
+    super.dispose();
   }
 
   /// At most once a day: tell the person a newer GitSwift is out.
@@ -312,7 +337,13 @@ class _MainShellState extends State<MainShell> {
       ),
     ];
 
-    return Scaffold(
+    // Back from another tab goes to Home before it leaves the app.
+    return PopScope(
+      canPop: _currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _currentIndex = 0);
+      },
+      child: Scaffold(
       backgroundColor: Gs.of(context).bg,
       body: Stack(
         children: [
@@ -356,6 +387,7 @@ class _MainShellState extends State<MainShell> {
           ),
         ],
       ),
+    ),
     );
   }
 

@@ -1,3 +1,4 @@
+import '../services/link_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../services/github_service.dart';
@@ -6,7 +7,6 @@ import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
-import 'detail_screen.dart';
 
 /// Read-only browsing of public github.com repositories, without a token.
 /// It has no write actions, so none can fail for lack of sign-in.
@@ -170,7 +170,7 @@ class _GuestPathState extends State<_GuestPath> {
                   const SizedBox(height: Gs.l),
                   MarkdownBody(
                     data: cleanGitHubMarkdown(data.text),
-                    onTapLink: (_, href, __) => openUrl(href ?? ''),
+                    onTapLink: (_, href, __) => openLink(href ?? ''),
                   ),
                 ],
               ],

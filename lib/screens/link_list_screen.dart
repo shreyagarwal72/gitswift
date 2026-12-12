@@ -1,4 +1,4 @@
-import 'detail_screen.dart' show openUrl;
+import '../services/link_router.dart';
 import 'package:flutter/material.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
@@ -43,7 +43,7 @@ class LinkListScreen extends StatelessWidget {
                         glyph: glyph,
                         title: i.title,
                         subtitle: i.subtitle,
-                        onTap: () => openUrl(i.url),
+                        onTap: () => openLink(i.url),
                       ),
                   ]),
               ],

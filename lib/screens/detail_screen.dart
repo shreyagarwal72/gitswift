@@ -1,3 +1,4 @@
+import '../services/link_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -43,7 +44,7 @@ class DetailScreen extends StatelessWidget {
         child: MarkdownBody(
           data: cleanGitHubMarkdown(body),
           selectable: true,
-          onTapLink: (_, href, __) => openUrl(href ?? ''),
+          onTapLink: (_, href, __) => openLink(href ?? ''),
         ),
       ),
     );

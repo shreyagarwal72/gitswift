@@ -695,6 +695,58 @@ class GitHubService {
     return res.data['head']['sha'].toString();
   }
 
+  Future<Map<String, dynamic>> getRepo(String owner, String repo) async {
+    final res = await _dio.get('/repos/$owner/$repo');
+    return Map<String, dynamic>.from(res.data);
+  }
+
+  /// A user or an organisation.
+  Future<Map<String, dynamic>> getUser(String login) async {
+    final res = await _dio.get('/users/${Uri.encodeComponent(login)}');
+    return Map<String, dynamic>.from(res.data);
+  }
+
+  Future<List<Map<String, dynamic>>> getUserPublicRepos(String login) async {
+    final res = await _dio.get(
+        '/users/${Uri.encodeComponent(login)}/repos',
+        queryParameters: {'sort': 'pushed', 'per_page': 30});
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  Future<List<Map<String, dynamic>>> getOrgRepos(String org) async {
+    final res = await _dio.get('/orgs/${Uri.encodeComponent(org)}/repos',
+        queryParameters: {'sort': 'pushed', 'per_page': 30});
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  Future<Map<String, dynamic>> getRun(
+      String owner, String repo, String runId) async {
+    final res = await _dio.get('/repos/$owner/$repo/actions/runs/$runId');
+    return Map<String, dynamic>.from(res.data);
+  }
+
+  /// The full commit, with changed files and their patches.
+  Future<Map<String, dynamic>> getCommit(
+      String owner, String repo, String sha) async {
+    final res = await _dio.get('/repos/$owner/$repo/commits/$sha');
+    return Map<String, dynamic>.from(res.data);
+  }
+
+  /// A release by tag, or the latest one when [tag] is 'latest'.
+  Future<Map<String, dynamic>> getRelease(
+      String owner, String repo, String tag) async {
+    final path = tag == 'latest'
+        ? '/repos/$owner/$repo/releases/latest'
+        : '/repos/$owner/$repo/releases/tags/${_encodePath(tag)}';
+    final res = await _dio.get(path);
+    return Map<String, dynamic>.from(res.data);
+  }
+
+  Future<Map<String, dynamic>> getGist(String id) async {
+    final res = await _dio.get('/gists/${Uri.encodeComponent(id)}');
+    return Map<String, dynamic>.from(res.data);
+  }
+
   Future<void> followUser(String login) async {
     await _dio.put('/user/following/$login');
   }

@@ -1,4 +1,4 @@
-import 'detail_screen.dart' show openUrl;
+import '../services/link_router.dart';
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
@@ -44,7 +44,7 @@ class _SearchScreenState extends State<SearchScreen> {
         glyph: GsGlyph.person,
         title: login,
         subtitle: 'Tap to open, hold to follow',
-        onTap: () => openUrl(item['html_url'].toString()),
+        onTap: () => openLink(item['html_url'].toString()),
       ).withLongPress(() => runAction(
           context, () => widget.github.followUser(login),
           success: 'Following $login'));
@@ -54,7 +54,7 @@ class _SearchScreenState extends State<SearchScreen> {
         glyph: GsGlyph.code,
         title: item['name'].toString(),
         subtitle: '${item['repository']?['full_name']} · ${item['path']}',
-        onTap: () => openUrl(item['html_url'].toString()),
+        onTap: () => openLink(item['html_url'].toString()),
       );
     }
     final parts = item['repository_url'].toString().split('/');

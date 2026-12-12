@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show DartPluginRegistrant;
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
@@ -9,18 +10,40 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:workmanager/workmanager.dart';
 import 'auth_service.dart';
 import 'github_service.dart';
+import '../utils/github_link.dart';
 
 const _enabledKey = 'gitswift_alerts';
 const _seenKey = 'gitswift_alerts_seen';
 const _task = 'gitswift_check_notifications';
 const _storage = FlutterSecureStorage();
 
+/// What a notification carries: its thread id and the page it opens.
+String alertPayload(Map<String, dynamic> n) =>
+    jsonEncode({'id': n['id'].toString(), 'url': notificationWebUrl(n)});
+
+/// Reads [alertPayload]. A plain thread id, from older notifications, has no url.
+({String? thread, String? url}) readAlertPayload(String? payload) {
+  if (payload == null || payload.isEmpty) return (thread: null, url: null);
+  try {
+    final data = jsonDecode(payload);
+    if (data is Map) {
+      return (
+        thread: data['id']?.toString(),
+        url: data['url']?.toString(),
+      );
+    }
+  } catch (_) {
+    // Not JSON: an older payload holding only the thread id.
+  }
+  return (thread: payload, url: null);
+}
+
 /// "Mark as done" and "Mute" buttons; runs even when the app is closed.
 @pragma('vm:entry-point')
 void alertAction(NotificationResponse response) async {
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
-  final thread = response.payload;
+  final thread = readAlertPayload(response.payload).thread;
   if (thread == null) return;
   try {
     final auth = AuthService();
@@ -131,7 +154,7 @@ void alertsDispatcher() {
                   AndroidNotificationAction('mute', 'Mute'),
                 ]),
           ),
-          payload: n['id'].toString(),
+          payload: alertPayload(n),
         );
         await plugin.show(
           repo.hashCode & 0x7fffffff,
@@ -141,6 +164,7 @@ void alertsDispatcher() {
             android: AndroidNotificationDetails('github', 'GitHub alerts',
                 groupKey: repo, setAsGroupSummary: true),
           ),
+          payload: jsonEncode({'url': 'https://github.com/notifications'}),
         );
       }
       await _storage.write(key: _seenKey, value: items.map(mark).join(','));
@@ -168,6 +192,38 @@ Future<FlutterLocalNotificationsPlugin> _plugin() async {
 }
 
 class AlertsService {
+  /// Opens the page behind a tapped notification. Call once at start-up:
+  /// it covers taps while the app runs and the tap that launched it.
+  /// [onOpen] gets the web address and the thread id.
+  static Future<void> listenForTaps(
+      void Function(String url, String? thread) onOpen) async {
+    void handle(NotificationResponse? r) {
+      if (r == null) return;
+      // Buttons ("Mark as done", "Mute") are handled by [alertAction].
+      if (r.actionId != null && r.actionId!.isNotEmpty) return;
+      final p = readAlertPayload(r.payload);
+      final url = p.url;
+      if (url != null && url.isNotEmpty) onOpen(url, p.thread);
+    }
+
+    try {
+      final plugin = FlutterLocalNotificationsPlugin();
+      await plugin.initialize(
+        const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        ),
+        onDidReceiveNotificationResponse: handle,
+        onDidReceiveBackgroundNotificationResponse: alertAction,
+      );
+      final launch = await plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp == true) {
+        handle(launch!.notificationResponse);
+      }
+    } catch (e, stack) {
+      ErrorLog.add(e, stack);
+    }
+  }
+
   static Future<bool> isEnabled() async =>
       await _storage.read(key: _enabledKey) == 'true';
 

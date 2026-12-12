@@ -1,4 +1,4 @@
-import '../screens/detail_screen.dart' show openUrl;
+import '../services/link_router.dart';
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
@@ -41,7 +41,7 @@ class _ProfileActivityState extends State<ProfileActivity> {
                     glyph: GsGlyph.repo,
                     title: r['nameWithOwner'].toString(),
                     subtitle: '${r['stargazerCount']} stars',
-                    onTap: () => openUrl(r['url'].toString()),
+                    onTap: () => openLink(r['url'].toString()),
                   ),
               ]),
               const SizedBox(height: Gs.l),

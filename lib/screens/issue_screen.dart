@@ -1,3 +1,4 @@
+import '../services/link_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../services/github_service.dart';
@@ -230,7 +231,7 @@ class _IssueScreenState extends State<IssueScreen> {
                       MarkdownBody(
                         data: cleanGitHubMarkdown(
                             (entry['body'] ?? '_No description_').toString()),
-                        onTapLink: (_, href, __) => openUrl(href ?? ''),
+                        onTapLink: (_, href, __) => openLink(href ?? ''),
                       ),
                     ],
                   ),

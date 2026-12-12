@@ -57,3 +57,29 @@ Generated in **Phase 0** on branch `features-v2` (based on `main` `59b2eae`, whi
 | Workflow run logs | `lib/screens/run_logs_screen.dart`, opened from `ActionsScreen` | `getRunJobs`, `getJobLogs`, `rerunFailedJobs` in `GitHubService` |
 | In-app updater | `lib/services/update_service.dart`, `lib/widgets/update_row.dart` (Profile > Check for updates), quiet daily check in `MainShell` | Uses `DownloadManager` (manual redirect checks, SHA-256 verify) and the `dev.gitswift.app/installer` channel (Kotlin written by `scripts/patch_android.py`) |
 | Release publishing | `.github/workflows/build_android.yml` | Pushing a `v*` tag builds a signed APK and creates the GitHub Release the updater reads. Needs the signing secrets |
+
+
+## Link routing (`lib/services/link_router.dart`)
+Every GitHub address goes through one parser (`parseGithubUrl` in `lib/utils/github_link.dart`) and one router (`LinkRouter`). Callers: Android app links and `gs_shortcut` intents and shared text (`main.dart`), notification taps (`AlertsService.listenForTaps`, payload built by `alertPayload`), notification rows (`openNotification`), and every link inside the app (`openLink`: markdown, README, search results, link lists, pinned repos).
+
+| Address | Screen |
+| :--- | :--- |
+| `/{owner}/{repo}` | `RepoDetailScreen` (loaded through `LinkLoader`) |
+| `/issues`, `/pulls` | `RepoDetailScreen`, Issues tab |
+| `/issues/N` | `IssueScreen` |
+| `/pull/N` | `PrDetailScreen` |
+| `/commits[/ref]` | `RepoDetailScreen`, Commits tab |
+| `/commit/sha` | `CommitScreen` |
+| `/releases` | `RepoDetailScreen`, Releases tab |
+| `/releases/tag/x`, `/releases/latest` | `ReleaseScreen` |
+| `/tree/ref/path` | `RepoDetailScreen` at that branch and folder |
+| `/blob/ref/path` | `CodeViewerScreen` |
+| `/actions` | `RepoDetailScreen`, Actions tab |
+| `/actions/runs/id` | `RunLogsScreen` |
+| `/{user}`, `/orgs/{org}` | `UserScreen` |
+| `gist.github.com/.../id` | `GistScreen` |
+| `/search?q=`, `/topics/x` | `RepoSearchScreen` |
+| `/notifications` | Notifications tab |
+| anything else on GitHub | "Not in GitSwift yet" sheet with Open in browser |
+
+Links wait in `main.dart` until the app is signed in and the navigator exists. GitHub Enterprise hosts are taken from the saved API address.
