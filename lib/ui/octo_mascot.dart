@@ -18,9 +18,14 @@ class GsOctoMascot extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       label: 'GitSwift Octo mascot',
-      child: CustomPaint(
-        size: Size.square(size),
-        painter: _OctoPainter(mood: mood),
+      child: Center(
+        child: SizedBox.square(
+          dimension: size,
+          child: CustomPaint(
+            size: Size.square(size),
+            painter: _OctoPainter(mood: mood),
+          ),
+        ),
       ),
     );
   }
