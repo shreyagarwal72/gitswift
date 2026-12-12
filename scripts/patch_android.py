@@ -20,6 +20,12 @@ if os.path.exists(manifest):
             '</intent-filter>'
         )
         s = s.replace("</activity>", intent + "\n        </activity>", 1)
+    if "POST_NOTIFICATIONS" not in s:
+        s = s.replace(
+            "<application",
+            '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application',
+            1,
+        )
     s = s.replace('android:label="gitswift"', 'android:label="GitSwift"')
     if "allowBackup" not in s:
         # Restored backups cannot decrypt secure storage.
@@ -57,6 +63,10 @@ if os.path.exists(gradle):
     old = 'signingConfig = signingConfigs.getByName("debug")'
     assert old in g, "signing line not found"
     g = g.replace(old, 'signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")')
+    # flutter_local_notifications needs core library desugaring.
+    assert "compileOptions {" in g, "compileOptions not found"
+    g = g.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
+    g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
     open(gradle, "w").write(g)
 
 root_gradle = "android/build.gradle.kts"

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 /// Soft and rounded design tokens.
 class Gs {
@@ -7,7 +8,9 @@ class Gs {
   static Gs of(BuildContext c) =>
       Gs._(Theme.of(c).brightness == Brightness.dark);
 
-  Color get bg => dark ? const Color(0xFF121212) : const Color(0xFFFAF8F6);
+  Color get bg => dark
+      ? (AppTheme.amoled.value ? Colors.black : const Color(0xFF121212))
+      : const Color(0xFFFAF8F6);
   Color get surface => dark ? const Color(0xFF1E1E1E) : const Color(0xFFFFFFFF);
   Color get sunken => dark ? const Color(0xFF2A2A2A) : const Color(0xFFF1EEEB);
   Color get text => dark ? const Color(0xFFF7F5F3) : const Color(0xFF151413);
@@ -15,8 +18,20 @@ class Gs {
   Color get line => dark ? const Color(0xFF2D2D2D) : const Color(0xFFE8EAED);
   Color get muted => dark ? const Color(0xFFA8A29E) : const Color(0xFF6B6661);
   /// Orange for small text: darker in light mode to reach 4.5:1 contrast.
-  Color get accentText => dark ? accent : const Color(0xFFC2410C);
-  static const accent = Color(0xFFFF6B00);
+  Color get accentText => dark ? accent : _accentTexts[AppTheme.accent.value];
+  static const accents = [
+    Color(0xFFFF6B00),
+    Color(0xFF58A6FF),
+    Color(0xFF3FB950),
+    Color(0xFFBC8CFF),
+  ];
+  static const _accentTexts = [
+    Color(0xFFC2410C),
+    Color(0xFF0969DA),
+    Color(0xFF1A7F37),
+    Color(0xFF8250DF),
+  ];
+  static Color get accent => accents[AppTheme.accent.value];
   static const obsidian = Color(0xFF121212);
   static const obsidianSurface = Color(0xFF1E1E1E);
   static const onAccent = Color(0xFF1A0B00);

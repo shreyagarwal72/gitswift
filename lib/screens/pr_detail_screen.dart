@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
+import '../ui/icons.dart';
+import 'issue_screen.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
@@ -60,11 +62,79 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
     }
   }
 
+  Future<String?> _askText(String title) async {
+    var text = '';
+    final send = await showGsDialog<bool>(
+      context,
+      title: title,
+      content: GsInput(
+          hint: 'Write a comment', maxLines: 5, onChanged: (v) => text = v),
+      actions: (ctx) => [
+        GsButton('Send', onTap: () => Navigator.pop(ctx, true)),
+        GsButton('Cancel', primary: false, onTap: () => Navigator.pop(ctx)),
+      ],
+    );
+    return send == true && text.trim().isNotEmpty ? text.trim() : null;
+  }
+
+  Future<void> _requestChanges() async {
+    final body = await _askText('Request changes');
+    if (body == null || !mounted) return;
+    await runAction(
+      context,
+      () => widget.github.submitPrReview(
+        owner: widget.owner,
+        repo: widget.repo,
+        prNumber: widget.number,
+        event: 'REQUEST_CHANGES',
+        body: body,
+      ),
+      success: 'Changes requested',
+    );
+  }
+
+  Future<void> _lineComment(String path, int line, String side) async {
+    final body = await _askText('Comment on line $line');
+    if (body == null || !mounted) return;
+    await runAction(
+      context,
+      () async => widget.github.addPrLineComment(
+        owner: widget.owner,
+        repo: widget.repo,
+        prNumber: widget.number,
+        body: body,
+        commitId: await widget.github
+            .getPrHeadSha(widget.owner, widget.repo, widget.number),
+        path: path,
+        line: line,
+        side: side,
+      ),
+      success: 'Comment added',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
     return GsScaffold(
       title: 'PR #${widget.number}',
+      actions: [
+        GsIconButton(
+          GsGlyph.addComment,
+          label: 'Conversation',
+          onTap: () => Navigator.push(
+            context,
+            gsRoute(IssueScreen(
+              github: widget.github,
+              owner: widget.owner,
+              repo: widget.repo,
+              number: widget.number,
+            )),
+          ),
+        ),
+        GsIconButton(GsGlyph.edit,
+            label: 'Request changes', onTap: _requestChanges),
+      ],
       body: Column(
         children: [
           Padding(
@@ -106,7 +176,7 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
                   itemCount: files.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
-                    return _DiffFile(file: files[index]);
+                    return _DiffFile(file: files[index], onComment: _lineComment);
                   },
                 );
               },
@@ -153,7 +223,8 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
 /// One changed file as a slab that folds its diff away when tapped.
 class _DiffFile extends StatefulWidget {
   final Map<String, dynamic> file;
-  const _DiffFile({required this.file});
+  final void Function(String path, int line, String side) onComment;
+  const _DiffFile({required this.file, required this.onComment});
 
   @override
   State<_DiffFile> createState() => _DiffFileState();
@@ -165,6 +236,49 @@ class _DiffFileState extends State<_DiffFile>
 
   @override
   bool get wantKeepAlive => true;
+
+  /// Diff lines; holding one comments on its line number in the file.
+  List<Widget> _lines(Gs g, String patch) {
+    final hunk = RegExp(r'^@@ -(\d+)(?:,\d+)? \+(\d+)');
+    var oldLine = 0, newLine = 0;
+    final out = <Widget>[];
+    for (final line in patch.split('\n')) {
+      final m = hunk.firstMatch(line);
+      int? target;
+      var side = 'RIGHT';
+      if (m != null) {
+        oldLine = int.parse(m[1]!);
+        newLine = int.parse(m[2]!);
+      } else if (line.startsWith('-')) {
+        target = oldLine++;
+        side = 'LEFT';
+      } else if (line.startsWith('+')) {
+        target = newLine++;
+      } else if (!line.startsWith('\\')) {
+        oldLine++;
+        target = newLine++;
+      }
+      final at = target, on = side;
+      out.add(GestureDetector(
+        onLongPress: at == null
+            ? null
+            : () => widget.onComment(
+                widget.file['filename'].toString(), at, on),
+        child: Text(
+          line,
+          style: g.code.copyWith(
+            fontSize: 11.5,
+            color: line.startsWith('+')
+                ? const Color(0xFF22C55E)
+                : line.startsWith('-')
+                    ? Gs.danger
+                    : g.muted,
+          ),
+        ),
+      ));
+    }
+    return out;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -206,19 +320,7 @@ class _DiffFileState extends State<_DiffFile>
               padding: const EdgeInsets.fromLTRB(Gs.m, 0, Gs.m, Gs.m),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: patch.split('\n').map((line) {
-                  return Text(
-                    line,
-                    style: g.code.copyWith(
-                      fontSize: 11.5,
-                      color: line.startsWith('+')
-                          ? const Color(0xFF22C55E)
-                          : line.startsWith('-')
-                              ? Gs.danger
-                              : g.muted,
-                    ),
-                  );
-                }).toList(),
+                children: _lines(g, patch),
               ),
             ),
         ],

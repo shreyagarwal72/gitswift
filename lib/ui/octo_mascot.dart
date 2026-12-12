@@ -48,7 +48,7 @@ class _OctoPainter extends CustomPainter {
   _OctoPainter({required this.outlined, required this.glow});
 
   static const _ink = Color(0xFF2B2B2B);
-  static const _orange = Gs.accent;
+  static Color get _orange => Gs.accent;
 
   // Tentacles for the left side, as [start, control1, control2, end] in a
   // 100x100 box. The right side is mirrored around x = 50.

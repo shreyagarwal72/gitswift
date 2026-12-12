@@ -1,5 +1,7 @@
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
+import 'screens/pr_detail_screen.dart';
+import 'screens/issue_screen.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'models/github_models.dart';
 import 'screens/explore_screen.dart';
@@ -58,6 +60,19 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
     _pendingLink = null;
     final segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
     if (uri.host != 'github.com' || segs.length < 2) return;
+    final number = segs.length > 3 ? int.tryParse(segs[3]) : null;
+    if (number != null && (segs[2] == 'issues' || segs[2] == 'pull')) {
+      nav.push(gsRoute(segs[2] == 'issues'
+          ? IssueScreen(
+              github: github, owner: segs[0], repo: segs[1], number: number)
+          : PrDetailScreen(
+              github: github,
+              owner: segs[0],
+              repo: segs[1],
+              number: number,
+              title: 'Pull request #$number')));
+      return;
+    }
     nav.push(
       gsRoute(RepoDetailScreen(
           repo: RepoItem(
@@ -73,12 +88,15 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
     );
   }
 
-  void _setToken(String? token) {
+  Future<void> _setToken(String? token) async {
+    final apiBase = await _auth.getApiBase();
+    if (!mounted) return;
     setState(() {
       _token = token;
       _github = token == null
           ? null
-          : GitHubService(token: token, onUnauthorized: _expired);
+          : GitHubService(
+              token: token, apiBase: apiBase, onUnauthorized: _expired);
       _checkingAuth = false;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingLink());
@@ -129,9 +147,11 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: AppTheme.themeMode,
-      builder: (_, mode, __) {
+    return AnimatedBuilder(
+      animation: Listenable.merge(
+          [AppTheme.themeMode, AppTheme.amoled, AppTheme.accent]),
+      builder: (_, __) {
+        final mode = AppTheme.themeMode.value;
         return MaterialApp(
           navigatorKey: _navKey,
           title: 'GitSwift',

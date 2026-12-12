@@ -4,6 +4,9 @@ import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
 import '../ui/components.dart';
+import '../widgets/profile_activity.dart';
+import 'link_list_screen.dart';
+import '../widgets/settings_extras.dart';
 import '../ui/header.dart';
 import '../ui/controls.dart';
 import '../ui/tokens.dart';
@@ -97,9 +100,23 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: Gs.m),
+                ProfileActivity(github: github),
                 GsGroup(
                   label: 'Your work',
                   children: [
+                    GsRow(
+                      glyph: GsGlyph.work,
+                      iconColor: Gs.accent,
+                      title: 'Projects',
+                      onTap: () => Navigator.push(
+                        context,
+                        gsRoute(LinkListScreen(
+                          title: 'Projects',
+                          glyph: GsGlyph.work,
+                          items: github.getProjects(),
+                        )),
+                      ),
+                    ),
                 GsRow(
                   glyph: GsGlyph.apps,
                   iconColor: Gs.accent,
@@ -150,6 +167,17 @@ class ProfileScreen extends StatelessWidget {
                           onChanged: AppTheme.setDark,
                         ),
                       ),
+                      ValueListenableBuilder<bool>(
+                        valueListenable: AppTheme.amoled,
+                        builder: (_, on, __) => GsToggleRow(
+                          glyph: GsGlyph.moon,
+                          title: 'AMOLED black (dark mode)',
+                          value: on,
+                          onChanged: AppTheme.setAmoled,
+                        ),
+                      ),
+                      const AlertsToggle(),
+                      const AccentPicker(),
                       for (final a in accounts.data ?? <AuthAccount>[])
                         if (a.username != user['login'])
                           GsRow(

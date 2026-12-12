@@ -8,6 +8,7 @@ import '../ui/icons.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'repo_detail_screen.dart';
+import 'search_screen.dart';
 import '../ui/shell.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -141,6 +142,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return GsHeader(
       title: 'Explore Repos',
       titleSize: 32,
+      trailing: Builder(
+        builder: (context) => GsIconButton(
+          GsGlyph.search,
+          label: 'Search people, code and issues',
+          onTap: () =>
+              Navigator.push(context, gsRoute(SearchScreen(github: _gh))),
+        ),
+      ),
       bottom: Column(
         children: [
           GsSearchField(

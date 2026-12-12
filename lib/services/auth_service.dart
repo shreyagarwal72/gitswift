@@ -6,13 +6,21 @@ class AuthAccount {
   final String username;
   final String token;
 
-  const AuthAccount({required this.username, required this.token});
+  /// REST base URL this token belongs to. A token is only ever sent here.
+  final String apiBase;
 
-  Map<String, dynamic> toJson() => {'username': username, 'token': token};
+  const AuthAccount(
+      {required this.username,
+      required this.token,
+      this.apiBase = 'https://api.github.com'});
+
+  Map<String, dynamic> toJson() =>
+      {'username': username, 'token': token, 'api': apiBase};
 
   factory AuthAccount.fromJson(Map<String, dynamic> json) => AuthAccount(
         username: (json['username'] ?? '').toString(),
         token: (json['token'] ?? '').toString(),
+        apiBase: (json['api'] ?? 'https://api.github.com').toString(),
       );
 }
 
@@ -66,6 +74,9 @@ class AuthService {
     }
   }
 
+  Future<String> getApiBase() async =>
+      await _storage.read(key: 'gitswift_api') ?? 'https://api.github.com';
+
   Future<String?> getUsername() => _storage.read(key: _usernameKey);
 
   Future<List<AuthAccount>> getAccounts() async {
@@ -80,13 +91,17 @@ class AuthService {
   Future<void> saveSession({
     required String token,
     required String username,
+    String apiBase = 'https://api.github.com',
   }) async {
+    await _storage.write(key: 'gitswift_api', value: apiBase);
     await _storage.write(key: _tokenKey, value: token);
     await _storage.write(key: _usernameKey, value: username);
 
     final accounts = await getAccounts();
-    accounts.removeWhere((a) => a.username == username);
-    accounts.insert(0, AuthAccount(username: username, token: token));
+    accounts.removeWhere(
+        (a) => a.username == username && a.apiBase == apiBase);
+    accounts.insert(0,
+        AuthAccount(username: username, token: token, apiBase: apiBase));
     await _storage.write(
       key: _accountsKey,
       value: jsonEncode(accounts.map((a) => a.toJson()).toList()),
@@ -94,6 +109,7 @@ class AuthService {
   }
 
   Future<void> switchAccount(AuthAccount account) async {
+    await _storage.write(key: 'gitswift_api', value: account.apiBase);
     await _storage.write(key: _tokenKey, value: account.token);
     await _storage.write(key: _usernameKey, value: account.username);
   }
@@ -188,5 +204,6 @@ class AuthService {
   Future<void> signOut() async {
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _usernameKey);
+    await _storage.delete(key: 'gitswift_api');
   }
 }

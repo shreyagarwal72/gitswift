@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui/tokens.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class AppColors {
@@ -37,9 +38,26 @@ class AppTheme {
 
   static const _storage = FlutterSecureStorage();
   static const _key = 'gitswift_theme';
+  static final ValueNotifier<bool> amoled = ValueNotifier(false);
+
+  static final ValueNotifier<int> accent = ValueNotifier(0);
+
+  static Future<void> setAccent(int index) async {
+    accent.value = index;
+    await _storage.write(key: 'gitswift_accent', value: '$index');
+  }
+
+  static Future<void> setAmoled(bool on) async {
+    amoled.value = on;
+    await _storage.write(key: 'gitswift_amoled', value: '$on');
+  }
 
   static Future<void> load() async {
     try {
+      final saved =
+          int.tryParse(await _storage.read(key: 'gitswift_accent') ?? '') ?? 0;
+      accent.value = saved.clamp(0, 3);
+      amoled.value = await _storage.read(key: 'gitswift_amoled') == 'true';
       if (await _storage.read(key: _key) == 'dark') {
         themeMode.value = ThemeMode.dark;
       }
@@ -58,8 +76,8 @@ class AppTheme {
       useMaterial3: true,
       scaffoldBackgroundColor: AppColors.white,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.orange,
-        primary: AppColors.orange,
+        seedColor: Gs.accent,
+        primary: Gs.accent,
         secondary: AppColors.obsidian,
         surface: AppColors.white,
       ),
@@ -71,11 +89,12 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: AppColors.obsidian,
+      scaffoldBackgroundColor:
+          amoled.value ? Colors.black : AppColors.obsidian,
       colorScheme: ColorScheme.fromSeed(
         brightness: Brightness.dark,
-        seedColor: AppColors.orange,
-        primary: AppColors.orange,
+        seedColor: Gs.accent,
+        primary: Gs.accent,
         surface: AppColors.obsidianSurface,
       ),
       fontFamily: 'Roboto',

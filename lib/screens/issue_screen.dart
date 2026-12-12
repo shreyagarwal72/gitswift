@@ -70,12 +70,87 @@ class _IssueScreenState extends State<IssueScreen> {
     if (ok && mounted) setState(_load);
   }
 
+  Future<void> _update(Future<void> Function() action) async {
+    final ok = await runAction(context, action, success: 'Updated');
+    if (ok && mounted) setState(_load);
+  }
+
+  /// Asks for a comma separated list. Returns null if cancelled.
+  Future<List<String>?> _askList(String title, List<String> current) async {
+    var text = current.join(', ');
+    final controller = TextEditingController(text: text);
+    final save = await showGsDialog<bool>(
+      context,
+      title: title,
+      content: GsInput(controller: controller, hint: 'Comma separated'),
+      actions: (ctx) => [
+        GsButton('Save', onTap: () => Navigator.pop(ctx, true)),
+        GsButton('Cancel', primary: false, onTap: () => Navigator.pop(ctx)),
+      ],
+    );
+    if (save != true) return null;
+    return [
+      for (final part in controller.text.split(','))
+        if (part.trim().isNotEmpty) part.trim()
+    ];
+  }
+
+  Future<void> _manage() async {
+    final gh = widget.github;
+    final o = widget.owner, r = widget.repo, n = widget.number;
+    final Map<String, dynamic> issue;
+    try {
+      issue = (await _thread).first;
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final open = issue['state'] == 'open';
+    final choice = await showGsSheet<String>(
+      context,
+      Builder(
+        builder: (sheet) => GsGroup(children: [
+          for (final (id, label, glyph) in [
+            ('state', open ? 'Close' : 'Reopen', GsGlyph.check),
+            ('labels', 'Edit labels', GsGlyph.edit),
+            ('assignees', 'Edit assignees', GsGlyph.userAdd),
+            ('+1', 'React 👍', GsGlyph.addComment),
+            ('heart', 'React ❤️', GsGlyph.addComment),
+          ])
+            GsRow(
+                glyph: glyph,
+                title: label,
+                onTap: () => Navigator.pop(sheet, id)),
+        ]),
+      ),
+      title: 'Manage #$n',
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'state') {
+      await _update(
+          () => gh.updateIssue(o, r, n, state: open ? 'closed' : 'open'));
+    } else if (choice == 'labels' || choice == 'assignees') {
+      final isLabels = choice == 'labels';
+      final next = await _askList(isLabels ? 'Labels' : 'Assignees', [
+        for (final e in (issue[choice] as List? ?? []))
+          e[isLabels ? 'name' : 'login'].toString()
+      ]);
+      if (next == null || !mounted) return;
+      await _update(() => gh.updateIssue(o, r, n,
+          labels: isLabels ? next : null,
+          assignees: isLabels ? null : next));
+    } else {
+      await _update(() => gh.addReaction(o, r, n, choice));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
     return GsScaffold(
       title: '#${widget.number}',
       actions: [
+        GsIconButton(GsGlyph.more, label: 'Manage', onTap: _manage),
         GsIconButton(
           GsGlyph.addComment,
           label: 'Add comment',

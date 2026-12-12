@@ -1,15 +1,70 @@
 diff --git a/lib/main.dart b/lib/main.dart
-index dc5eaa6..c04540e 100644
+index dc5eaa6..3c59ec4 100644
 --- a/lib/main.dart
 +++ b/lib/main.dart
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,8 @@
  import 'package:app_links/app_links.dart';
  import 'package:flutter/material.dart';
++import 'screens/pr_detail_screen.dart';
++import 'screens/issue_screen.dart';
 +import 'package:flutter/rendering.dart' show ScrollDirection;
  import 'models/github_models.dart';
  import 'screens/explore_screen.dart';
  import 'screens/home_screen.dart';
-@@ -183,6 +184,7 @@ class MainShell extends StatefulWidget {
+@@ -57,6 +60,19 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
+     _pendingLink = null;
+     final segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+     if (uri.host != 'github.com' || segs.length < 2) return;
++    final number = segs.length > 3 ? int.tryParse(segs[3]) : null;
++    if (number != null && (segs[2] == 'issues' || segs[2] == 'pull')) {
++      nav.push(gsRoute(segs[2] == 'issues'
++          ? IssueScreen(
++              github: github, owner: segs[0], repo: segs[1], number: number)
++          : PrDetailScreen(
++              github: github,
++              owner: segs[0],
++              repo: segs[1],
++              number: number,
++              title: 'Pull request #$number')));
++      return;
++    }
+     nav.push(
+       gsRoute(RepoDetailScreen(
+           repo: RepoItem(
+@@ -72,12 +88,15 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
+     );
+   }
+ 
+-  void _setToken(String? token) {
++  Future<void> _setToken(String? token) async {
++    final apiBase = await _auth.getApiBase();
++    if (!mounted) return;
+     setState(() {
+       _token = token;
+       _github = token == null
+           ? null
+-          : GitHubService(token: token, onUnauthorized: _expired);
++          : GitHubService(
++              token: token, apiBase: apiBase, onUnauthorized: _expired);
+       _checkingAuth = false;
+     });
+     WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingLink());
+@@ -128,9 +147,11 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
+ 
+   @override
+   Widget build(BuildContext context) {
+-    return ValueListenableBuilder<ThemeMode>(
+-      valueListenable: AppTheme.themeMode,
+-      builder: (_, mode, __) {
++    return AnimatedBuilder(
++      animation: Listenable.merge(
++          [AppTheme.themeMode, AppTheme.amoled, AppTheme.accent]),
++      builder: (_, __) {
++        final mode = AppTheme.themeMode.value;
+         return MaterialApp(
+           navigatorKey: _navKey,
+           title: 'GitSwift',
+@@ -183,6 +204,7 @@ class MainShell extends StatefulWidget {
  class _MainShellState extends State<MainShell> {
    int _currentIndex = 0;
    int _reloads = 0;
@@ -17,7 +72,7 @@ index dc5eaa6..c04540e 100644
  
    @override
    Widget build(BuildContext context) {
-@@ -202,7 +204,18 @@ class _MainShellState extends State<MainShell> {
+@@ -202,7 +224,18 @@ class _MainShellState extends State<MainShell> {
        backgroundColor: Gs.of(context).bg,
        body: Stack(
          children: [
@@ -37,7 +92,7 @@ index dc5eaa6..c04540e 100644
              duration: const Duration(milliseconds: 220),
              switchInCurve: Curves.easeOutCubic,
              transitionBuilder: (child, anim) => FadeTransition(
-@@ -217,11 +230,17 @@ class _MainShellState extends State<MainShell> {
+@@ -217,11 +250,17 @@ class _MainShellState extends State<MainShell> {
                child: screens[_currentIndex],
              ),
            ),
@@ -56,7 +111,7 @@ index dc5eaa6..c04540e 100644
            ),
          ],
        ),
-@@ -231,7 +250,10 @@ class _MainShellState extends State<MainShell> {
+@@ -231,7 +270,10 @@ class _MainShellState extends State<MainShell> {
    Widget _buildFloatingBottomBar() {
      return GsDock(
        selected: _currentIndex,
@@ -69,10 +124,10 @@ index dc5eaa6..c04540e 100644
      );
    }
 diff --git a/lib/screens/explore_screen.dart b/lib/screens/explore_screen.dart
-index 5af27c0..14c5ddf 100644
+index 5af27c0..3fd7f82 100644
 --- a/lib/screens/explore_screen.dart
 +++ b/lib/screens/explore_screen.dart
-@@ -3,6 +3,7 @@ import '../models/github_models.dart';
+@@ -3,10 +3,12 @@ import '../models/github_models.dart';
  import '../services/github_service.dart';
  import '../ui/components.dart';
  import '../ui/controls.dart';
@@ -80,7 +135,12 @@ index 5af27c0..14c5ddf 100644
  import '../ui/icons.dart';
  import '../ui/tokens.dart';
  import '../widgets/common.dart';
-@@ -51,12 +52,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
+ import 'repo_detail_screen.dart';
++import 'search_screen.dart';
+ import '../ui/shell.dart';
+ 
+ class ExploreScreen extends StatefulWidget {
+@@ -51,12 +53,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
      final g = Gs.of(context);
      return Scaffold(
        backgroundColor: g.bg,
@@ -96,7 +156,7 @@ index 5af27c0..14c5ddf 100644
              Expanded(
                child: FutureBuilder<List<Map<String, dynamic>>>(
                  future: _reposFuture,
-@@ -103,26 +103,46 @@ class _ExploreScreenState extends State<ExploreScreen> {
+@@ -103,26 +104,54 @@ class _ExploreScreenState extends State<ExploreScreen> {
                          stars: (raw['stargazers_count'] ?? 0) as int,
                          forks: (raw['forks_count'] ?? 0) as int,
                        );
@@ -145,6 +205,14 @@ index 5af27c0..14c5ddf 100644
 +    return GsHeader(
 +      title: 'Explore Repos',
 +      titleSize: 32,
++      trailing: Builder(
++        builder: (context) => GsIconButton(
++          GsGlyph.search,
++          label: 'Search people, code and issues',
++          onTap: () =>
++              Navigator.push(context, gsRoute(SearchScreen(github: _gh))),
++        ),
++      ),
 +      bottom: Column(
          children: [
 -          Text('Explore Repos', style: g.title),
@@ -205,12 +273,236 @@ index ae7f3fa..31e4ae0 100644
      );
    }
  
+diff --git a/lib/screens/issue_screen.dart b/lib/screens/issue_screen.dart
+index a463647..1715038 100644
+--- a/lib/screens/issue_screen.dart
++++ b/lib/screens/issue_screen.dart
+@@ -70,12 +70,87 @@ class _IssueScreenState extends State<IssueScreen> {
+     if (ok && mounted) setState(_load);
+   }
+ 
++  Future<void> _update(Future<void> Function() action) async {
++    final ok = await runAction(context, action, success: 'Updated');
++    if (ok && mounted) setState(_load);
++  }
++
++  /// Asks for a comma separated list. Returns null if cancelled.
++  Future<List<String>?> _askList(String title, List<String> current) async {
++    var text = current.join(', ');
++    final controller = TextEditingController(text: text);
++    final save = await showGsDialog<bool>(
++      context,
++      title: title,
++      content: GsInput(controller: controller, hint: 'Comma separated'),
++      actions: (ctx) => [
++        GsButton('Save', onTap: () => Navigator.pop(ctx, true)),
++        GsButton('Cancel', primary: false, onTap: () => Navigator.pop(ctx)),
++      ],
++    );
++    if (save != true) return null;
++    return [
++      for (final part in controller.text.split(','))
++        if (part.trim().isNotEmpty) part.trim()
++    ];
++  }
++
++  Future<void> _manage() async {
++    final gh = widget.github;
++    final o = widget.owner, r = widget.repo, n = widget.number;
++    final Map<String, dynamic> issue;
++    try {
++      issue = (await _thread).first;
++    } catch (_) {
++      return;
++    }
++    if (!mounted) return;
++    final open = issue['state'] == 'open';
++    final choice = await showGsSheet<String>(
++      context,
++      Builder(
++        builder: (sheet) => GsGroup(children: [
++          for (final (id, label, glyph) in [
++            ('state', open ? 'Close' : 'Reopen', GsGlyph.check),
++            ('labels', 'Edit labels', GsGlyph.edit),
++            ('assignees', 'Edit assignees', GsGlyph.userAdd),
++            ('+1', 'React 👍', GsGlyph.addComment),
++            ('heart', 'React ❤️', GsGlyph.addComment),
++          ])
++            GsRow(
++                glyph: glyph,
++                title: label,
++                onTap: () => Navigator.pop(sheet, id)),
++        ]),
++      ),
++      title: 'Manage #$n',
++    );
++    if (choice == null || !mounted) return;
++    if (choice == 'state') {
++      await _update(
++          () => gh.updateIssue(o, r, n, state: open ? 'closed' : 'open'));
++    } else if (choice == 'labels' || choice == 'assignees') {
++      final isLabels = choice == 'labels';
++      final next = await _askList(isLabels ? 'Labels' : 'Assignees', [
++        for (final e in (issue[choice] as List? ?? []))
++          e[isLabels ? 'name' : 'login'].toString()
++      ]);
++      if (next == null || !mounted) return;
++      await _update(() => gh.updateIssue(o, r, n,
++          labels: isLabels ? next : null,
++          assignees: isLabels ? null : next));
++    } else {
++      await _update(() => gh.addReaction(o, r, n, choice));
++    }
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     final g = Gs.of(context);
+     return GsScaffold(
+       title: '#${widget.number}',
+       actions: [
++        GsIconButton(GsGlyph.more, label: 'Manage', onTap: _manage),
+         GsIconButton(
+           GsGlyph.addComment,
+           label: 'Add comment',
+diff --git a/lib/screens/link_list_screen.dart b/lib/screens/link_list_screen.dart
+new file mode 100644
+index 0000000..972beea
+--- /dev/null
++++ b/lib/screens/link_list_screen.dart
+@@ -0,0 +1,53 @@
++import 'package:flutter/material.dart';
++import '../ui/components.dart';
++import '../ui/icons.dart';
++import '../ui/shell.dart';
++import '../ui/tokens.dart';
++import '../widgets/common.dart';
++
++typedef LinkItem = ({String title, String subtitle, String url});
++
++/// A titled list whose rows open on github.com.
++class LinkListScreen extends StatelessWidget {
++  final String title;
++  final GsGlyph glyph;
++  final Future<List<LinkItem>> items;
++  const LinkListScreen(
++      {super.key,
++      required this.title,
++      required this.glyph,
++      required this.items});
++
++  @override
++  Widget build(BuildContext context) => GsScaffold(
++        title: title,
++        body: FutureBuilder<List<LinkItem>>(
++          future: items,
++          builder: (context, snapshot) {
++            if (snapshot.connectionState == ConnectionState.waiting) {
++              return const Center(child: GsSpinner(size: 32));
++            }
++            final list = snapshot.data ?? [];
++            return ListView(
++              padding: const EdgeInsets.all(Gs.l),
++              children: [
++                if (snapshot.hasError)
++                  GsState(friendlyError(snapshot.error))
++                else if (list.isEmpty)
++                  const GsState('Nothing here yet')
++                else
++                  GsGroup(children: [
++                    for (final i in list)
++                      GsRow(
++                        glyph: glyph,
++                        title: i.title,
++                        subtitle: i.subtitle,
++                        onTap: () => openUrl(i.url),
++                      ),
++                  ]),
++              ],
++            );
++          },
++        ),
++      );
++}
+diff --git a/lib/screens/login_screen.dart b/lib/screens/login_screen.dart
+index 9e89a14..43ba97b 100644
+--- a/lib/screens/login_screen.dart
++++ b/lib/screens/login_screen.dart
+@@ -22,6 +22,7 @@ class LoginScreen extends StatefulWidget {
+ class _LoginScreenState extends State<LoginScreen> {
+   final _tokenController = TextEditingController();
+   final _auth = AuthService();
++  final _serverController = TextEditingController();
+   bool _loading = false;
+   String? _error;
+   DeviceCode? _device;
+@@ -31,6 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
+   void dispose() {
+     _attempt++; // stops polling
+     _tokenController.dispose();
++    _serverController.dispose();
+     super.dispose();
+   }
+ 
+@@ -45,16 +47,35 @@ class _LoginScreenState extends State<LoginScreen> {
+       _error = null;
+     });
+ 
+-    await _finish(token);
++    // Blank means github.com. Only HTTPS hosts are accepted.
++    var apiBase = GitHubService.defaultApi;
++    final server = _serverController.text.trim();
++    if (server.isNotEmpty) {
++      final uri =
++          Uri.tryParse(server.contains('://') ? server : 'https://$server');
++      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
++        setState(() {
++          _loading = false;
++          _error = 'Enter a valid https server address.';
++        });
++        return;
++      }
++      apiBase = '${uri.origin}/api/v3';
++    }
++
++    await _finish(token, apiBase);
+     if (mounted) setState(() => _loading = false);
+   }
+ 
+-  Future<void> _finish(String token) async {
++  Future<void> _finish(String token,
++      [String apiBase = GitHubService.defaultApi]) async {
+     try {
+       final user =
+-          await GitHubService(token: token).getAuthenticatedUser(refresh: true);
++          await GitHubService(token: token, apiBase: apiBase)
++              .getAuthenticatedUser(refresh: true);
+       final username = (user['login'] ?? '').toString();
+-      await _auth.saveSession(token: token, username: username);
++      await _auth.saveSession(
++          token: token, username: username, apiBase: apiBase);
+       if (mounted) widget.onAuthenticated(token, user);
+     } catch (e) {
+       if (mounted) setState(() => _error = friendlyError(e));
+@@ -230,6 +251,10 @@ class _LoginScreenState extends State<LoginScreen> {
+                     _buildBrowserSignIn(),
+                     const SizedBox(height: Gs.l + 4),
+                   ],
++                  GsInput(
++                      controller: _serverController,
++                      hint: 'Enterprise server (blank for github.com)'),
++                  const SizedBox(height: Gs.m),
+                   Row(
+                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                     children: [
 diff --git a/lib/screens/notifications_screen.dart b/lib/screens/notifications_screen.dart
-index 895e2be..498a2b8 100644
+index 895e2be..fd0c832 100644
 --- a/lib/screens/notifications_screen.dart
 +++ b/lib/screens/notifications_screen.dart
-@@ -1,6 +1,8 @@
+@@ -1,6 +1,10 @@
++import 'dart:convert';
  import 'package:flutter/material.dart';
++import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 +
  import '../services/github_service.dart';
  import '../ui/components.dart';
@@ -218,21 +510,105 @@ index 895e2be..498a2b8 100644
  import '../ui/header.dart';
  import '../ui/icons.dart';
  import '../ui/octo_mascot.dart';
-@@ -47,9 +49,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
+@@ -21,17 +25,37 @@ class NotificationsScreen extends StatefulWidget {
+ class _NotificationsScreenState extends State<NotificationsScreen> {
+   // 0 = All, 1 = Participating, 2 = Mentions.
+   int _tab = 0;
++  bool _showRead = false;
++  bool _compact = false;
++  bool _savedOnly = false;
++  final _storage = const FlutterSecureStorage();
++  // Kept on this device: GitHub's API has no saved notifications.
++  Map<String, dynamic> _saved = {};
+   late Future<List<Map<String, dynamic>>> _future;
+ 
+   @override
+   void initState() {
+     super.initState();
+     _load();
++    _storage.read(key: 'gitswift_saved').then((raw) {
++      if (raw != null && mounted) {
++        setState(() => _saved = Map<String, dynamic>.from(jsonDecode(raw)));
++      }
++    });
++  }
++
++  Future<void> _toggleSaved(Map<String, dynamic> item) async {
++    final id = item['id'].toString();
++    setState(() {
++      if (_saved.remove(id) == null) _saved[id] = item;
++    });
++    await _storage.write(key: 'gitswift_saved', value: jsonEncode(_saved));
+   }
+ 
+   void _load({bool refresh = false}) {
+     _future = widget.github.getNotifications(
+       participating: _tab == 1,
++      all: _showRead,
+       refresh: refresh,
+     );
+   }
+@@ -46,10 +70,29 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
+         children: [
            GsHeader(
              title: 'Notifications',
-             titleSize: 32,
+-            titleSize: 32,
 -            bottom: GsHeaderChips(
 -              labels: const ['All', 'Participating', 'Mentions'],
 -              selected: _tab,
++            titleSize: _compact ? 20 : 32,
++            trailing: Builder(
++              builder: (_) => Row(mainAxisSize: MainAxisSize.min, children: [
++                GsIconButton(
++                  GsGlyph.star,
++                  label: _savedOnly ? 'Show all' : 'Show saved',
++                  color: _savedOnly ? Gs.accent : Colors.white,
++                  onTap: () => setState(() => _savedOnly = !_savedOnly),
++                ),
++                GsIconButton(
++                GsGlyph.eye,
++                label: _showRead ? 'Hide read' : 'Show read',
++                color: _showRead ? Gs.accent : Colors.white,
++                onTap: () => setState(() {
++                  _showRead = !_showRead;
++                  _load(refresh: true);
++                }),
++              ),
++              ]),
++            ),
 +            bottom: GsSegmented(
 +              options: const ['All', 'Participating', 'Mentions'],
 +              selectedIndex: _tab,
                onChanged: (i) {
                  if (i == _tab) return;
                  setState(() {
-@@ -94,70 +96,28 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
+@@ -61,7 +104,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
+             ),
+           ),
+           Expanded(
+-            child: GsRefresh(
++            child: NotificationListener<ScrollUpdateNotification>(
++              onNotification: (n) {
++                final compact = n.metrics.pixels > 40;
++                if (n.metrics.axis == Axis.vertical && compact != _compact) {
++                  setState(() => _compact = compact);
++                }
++                return false;
++              },
++              child: GsRefresh(
+               onRefresh: () async {
+                 setState(() => _load(refresh: true));
+               },
+@@ -92,82 +143,157 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
+                     );
+                   }
                    var items = snapshot.data ?? [];
++                  if (_savedOnly) {
++                    items = [
++                      for (final v in _saved.values)
++                        Map<String, dynamic>.from(v)
++                    ];
++                  }
                    if (_tab == 2) {
                      items = items
 -                        .where((n) =>
@@ -320,7 +696,11 @@ index 895e2be..498a2b8 100644
                    );
                  },
                ),
-@@ -168,6 +128,79 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
+             ),
+           ),
++          ),
+         ],
+       ),
      );
    }
  
@@ -353,11 +733,47 @@ index 895e2be..498a2b8 100644
 +    if (mounted) setState(() => _load(refresh: true));
 +  }
 +
++  Future<void> _threadMenu(Map<String, dynamic> item) async {
++    final id = item['id'].toString();
++    final choice = await showGsSheet<String>(
++      context,
++      Builder(
++        builder: (sheet) => GsGroup(children: [
++          GsRow(
++              glyph: GsGlyph.star,
++              title: _saved.containsKey(id) ? 'Remove from saved' : 'Save',
++              onTap: () => Navigator.pop(sheet, 'save')),
++          GsRow(
++              glyph: GsGlyph.check,
++              title: 'Mark as done',
++              onTap: () => Navigator.pop(sheet, 'done')),
++          GsRow(
++              glyph: GsGlyph.close,
++              title: 'Unsubscribe',
++              onTap: () => Navigator.pop(sheet, 'mute')),
++        ]),
++      ),
++      title: 'Notification',
++    );
++    if (choice == null || !mounted) return;
++    if (choice == 'save') return _toggleSaved(item);
++    final ok = await runAction(
++      context,
++      () => choice == 'done'
++          ? widget.github.markThreadDone(id)
++          : widget.github.muteThread(id),
++      success: choice == 'done' ? 'Done' : 'Unsubscribed',
++    );
++    if (ok && mounted) setState(() => _load(refresh: true));
++  }
++
 +  Widget _tile(Gs g, Map<String, dynamic> item) {
 +    final subject = item['subject'] ?? {};
 +    final unread = item['unread'] == true;
 +    final id = item['id'].toString();
-+    return Dismissible(
++    return GestureDetector(
++      onLongPress: () => _threadMenu(item),
++      child: Dismissible(
 +      key: ValueKey(id),
 +      direction: unread ? DismissDirection.endToStart : DismissDirection.none,
 +      background: Container(
@@ -394,13 +810,14 @@ index 895e2be..498a2b8 100644
 +          }
 +        },
 +      ),
++    ),
 +    );
 +  }
 +
    /// Scrollable so pull-to-refresh still works on an empty list.
    Widget _emptyState(Gs g) {
      final message = _tab == 2
-@@ -185,10 +218,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
+@@ -185,10 +311,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                  mainAxisAlignment: MainAxisAlignment.center,
                  children: [
                    const GsOctoMascot(
@@ -417,10 +834,99 @@ index 895e2be..498a2b8 100644
                    Text(message, style: g.caption.copyWith(fontSize: 16)),
                  ],
 diff --git a/lib/screens/pr_detail_screen.dart b/lib/screens/pr_detail_screen.dart
-index 0ae499a..7655e59 100644
+index 0ae499a..ec96d8b 100644
 --- a/lib/screens/pr_detail_screen.dart
 +++ b/lib/screens/pr_detail_screen.dart
-@@ -106,62 +106,7 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
+@@ -1,6 +1,8 @@
+ import 'package:flutter/material.dart';
+ import '../services/github_service.dart';
+ import '../ui/components.dart';
++import '../ui/icons.dart';
++import 'issue_screen.dart';
+ import '../ui/shell.dart';
+ import '../ui/tokens.dart';
+ import '../widgets/common.dart';
+@@ -60,11 +62,79 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
+     }
+   }
+ 
++  Future<String?> _askText(String title) async {
++    var text = '';
++    final send = await showGsDialog<bool>(
++      context,
++      title: title,
++      content: GsInput(
++          hint: 'Write a comment', maxLines: 5, onChanged: (v) => text = v),
++      actions: (ctx) => [
++        GsButton('Send', onTap: () => Navigator.pop(ctx, true)),
++        GsButton('Cancel', primary: false, onTap: () => Navigator.pop(ctx)),
++      ],
++    );
++    return send == true && text.trim().isNotEmpty ? text.trim() : null;
++  }
++
++  Future<void> _requestChanges() async {
++    final body = await _askText('Request changes');
++    if (body == null || !mounted) return;
++    await runAction(
++      context,
++      () => widget.github.submitPrReview(
++        owner: widget.owner,
++        repo: widget.repo,
++        prNumber: widget.number,
++        event: 'REQUEST_CHANGES',
++        body: body,
++      ),
++      success: 'Changes requested',
++    );
++  }
++
++  Future<void> _lineComment(String path, int line, String side) async {
++    final body = await _askText('Comment on line $line');
++    if (body == null || !mounted) return;
++    await runAction(
++      context,
++      () async => widget.github.addPrLineComment(
++        owner: widget.owner,
++        repo: widget.repo,
++        prNumber: widget.number,
++        body: body,
++        commitId: await widget.github
++            .getPrHeadSha(widget.owner, widget.repo, widget.number),
++        path: path,
++        line: line,
++        side: side,
++      ),
++      success: 'Comment added',
++    );
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     final g = Gs.of(context);
+     return GsScaffold(
+       title: 'PR #${widget.number}',
++      actions: [
++        GsIconButton(
++          GsGlyph.addComment,
++          label: 'Conversation',
++          onTap: () => Navigator.push(
++            context,
++            gsRoute(IssueScreen(
++              github: widget.github,
++              owner: widget.owner,
++              repo: widget.repo,
++              number: widget.number,
++            )),
++          ),
++        ),
++        GsIconButton(GsGlyph.edit,
++            label: 'Request changes', onTap: _requestChanges),
++      ],
+       body: Column(
+         children: [
+           Padding(
+@@ -106,62 +176,7 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
                    itemCount: files.length,
                    separatorBuilder: (_, __) => const SizedBox(height: 12),
                    itemBuilder: (context, index) {
@@ -480,11 +986,11 @@ index 0ae499a..7655e59 100644
 -                        ],
 -                      ),
 -                    );
-+                    return _DiffFile(file: files[index]);
++                    return _DiffFile(file: files[index], onComment: _lineComment);
                    },
                  );
                },
-@@ -204,3 +149,80 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
+@@ -204,3 +219,112 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
      );
    }
  }
@@ -492,7 +998,8 @@ index 0ae499a..7655e59 100644
 +/// One changed file as a slab that folds its diff away when tapped.
 +class _DiffFile extends StatefulWidget {
 +  final Map<String, dynamic> file;
-+  const _DiffFile({required this.file});
++  final void Function(String path, int line, String side) onComment;
++  const _DiffFile({required this.file, required this.onComment});
 +
 +  @override
 +  State<_DiffFile> createState() => _DiffFileState();
@@ -504,6 +1011,49 @@ index 0ae499a..7655e59 100644
 +
 +  @override
 +  bool get wantKeepAlive => true;
++
++  /// Diff lines; holding one comments on its line number in the file.
++  List<Widget> _lines(Gs g, String patch) {
++    final hunk = RegExp(r'^@@ -(\d+)(?:,\d+)? \+(\d+)');
++    var oldLine = 0, newLine = 0;
++    final out = <Widget>[];
++    for (final line in patch.split('\n')) {
++      final m = hunk.firstMatch(line);
++      int? target;
++      var side = 'RIGHT';
++      if (m != null) {
++        oldLine = int.parse(m[1]!);
++        newLine = int.parse(m[2]!);
++      } else if (line.startsWith('-')) {
++        target = oldLine++;
++        side = 'LEFT';
++      } else if (line.startsWith('+')) {
++        target = newLine++;
++      } else if (!line.startsWith('\\')) {
++        oldLine++;
++        target = newLine++;
++      }
++      final at = target, on = side;
++      out.add(GestureDetector(
++        onLongPress: at == null
++            ? null
++            : () => widget.onComment(
++                widget.file['filename'].toString(), at, on),
++        child: Text(
++          line,
++          style: g.code.copyWith(
++            fontSize: 11.5,
++            color: line.startsWith('+')
++                ? const Color(0xFF22C55E)
++                : line.startsWith('-')
++                    ? Gs.danger
++                    : g.muted,
++          ),
++        ),
++      ));
++    }
++    return out;
++  }
 +
 +  @override
 +  Widget build(BuildContext context) {
@@ -545,19 +1095,7 @@ index 0ae499a..7655e59 100644
 +              padding: const EdgeInsets.fromLTRB(Gs.m, 0, Gs.m, Gs.m),
 +              child: Column(
 +                crossAxisAlignment: CrossAxisAlignment.start,
-+                children: patch.split('\n').map((line) {
-+                  return Text(
-+                    line,
-+                    style: g.code.copyWith(
-+                      fontSize: 11.5,
-+                      color: line.startsWith('+')
-+                          ? const Color(0xFF22C55E)
-+                          : line.startsWith('-')
-+                              ? Gs.danger
-+                              : g.muted,
-+                    ),
-+                  );
-+                }).toList(),
++                children: _lines(g, patch),
 +              ),
 +            ),
 +        ],
@@ -566,18 +1104,21 @@ index 0ae499a..7655e59 100644
 +  }
 +}
 diff --git a/lib/screens/profile_screen.dart b/lib/screens/profile_screen.dart
-index 58982ab..a4c57ba 100644
+index 58982ab..d82cb31 100644
 --- a/lib/screens/profile_screen.dart
 +++ b/lib/screens/profile_screen.dart
-@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
+@@ -4,6 +4,10 @@ import '../services/auth_service.dart';
  import '../services/github_service.dart';
  import '../theme/app_theme.dart';
  import '../ui/components.dart';
++import '../widgets/profile_activity.dart';
++import 'link_list_screen.dart';
++import '../widgets/settings_extras.dart';
 +import '../ui/header.dart';
  import '../ui/controls.dart';
  import '../ui/tokens.dart';
  import '../widgets/common.dart';
-@@ -31,9 +32,11 @@ class ProfileScreen extends StatelessWidget {
+@@ -31,9 +35,11 @@ class ProfileScreen extends StatelessWidget {
      final g = Gs.of(context);
      return Scaffold(
        backgroundColor: g.bg,
@@ -592,19 +1133,33 @@ index 58982ab..a4c57ba 100644
            future: github.getAuthenticatedUser(),
            builder: (context, snapshot) {
              final user = snapshot.data ?? {};
-@@ -94,8 +97,10 @@ class ProfileScreen extends StatelessWidget {
+@@ -94,8 +100,24 @@ class ProfileScreen extends StatelessWidget {
                    ),
                  ),
                  const SizedBox(height: Gs.m),
++                ProfileActivity(github: github),
 +                GsGroup(
 +                  label: 'Your work',
 +                  children: [
++                    GsRow(
++                      glyph: GsGlyph.work,
++                      iconColor: Gs.accent,
++                      title: 'Projects',
++                      onTap: () => Navigator.push(
++                        context,
++                        gsRoute(LinkListScreen(
++                          title: 'Projects',
++                          glyph: GsGlyph.work,
++                          items: github.getProjects(),
++                        )),
++                      ),
++                    ),
                  GsRow(
 -                  card: true,
                    glyph: GsGlyph.apps,
                    iconColor: Gs.accent,
                    title: 'Apps',
-@@ -106,9 +111,7 @@ class ProfileScreen extends StatelessWidget {
+@@ -106,9 +128,7 @@ class ProfileScreen extends StatelessWidget {
                      );
                    },
                  ),
@@ -614,7 +1169,7 @@ index 58982ab..a4c57ba 100644
                    glyph: GsGlyph.work,
                    iconColor: Gs.accent,
                    title: 'My Work',
-@@ -119,9 +122,7 @@ class ProfileScreen extends StatelessWidget {
+@@ -119,9 +139,7 @@ class ProfileScreen extends StatelessWidget {
                      );
                    },
                  ),
@@ -624,7 +1179,7 @@ index 58982ab..a4c57ba 100644
                    glyph: GsGlyph.code,
                    iconColor: Gs.accent,
                    title: 'My Gists',
-@@ -132,59 +133,51 @@ class ProfileScreen extends StatelessWidget {
+@@ -132,59 +150,62 @@ class ProfileScreen extends StatelessWidget {
                      );
                    },
                  ),
@@ -661,6 +1216,17 @@ index 58982ab..a4c57ba 100644
 -                  builder: (context, accounts) => Column(
 -                    children: [
 +                      ),
++                      ValueListenableBuilder<bool>(
++                        valueListenable: AppTheme.amoled,
++                        builder: (_, on, __) => GsToggleRow(
++                          glyph: GsGlyph.moon,
++                          title: 'AMOLED black (dark mode)',
++                          value: on,
++                          onChanged: AppTheme.setAmoled,
++                        ),
++                      ),
++                      const AlertsToggle(),
++                      const AccentPicker(),
                        for (final a in accounts.data ?? <AuthAccount>[])
 -                        if (a.username != user['login']) ...[
 +                        if (a.username != user['login'])
@@ -706,18 +1272,19 @@ index 58982ab..a4c57ba 100644
    }
  
 diff --git a/lib/screens/repo_detail_screen.dart b/lib/screens/repo_detail_screen.dart
-index dff5377..e756361 100644
+index dff5377..e405f7b 100644
 --- a/lib/screens/repo_detail_screen.dart
 +++ b/lib/screens/repo_detail_screen.dart
-@@ -3,6 +3,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+@@ -3,6 +3,8 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
  import '../models/github_models.dart';
  import '../services/github_service.dart';
  import '../ui/components.dart';
++import 'link_list_screen.dart';
 +import '../ui/header.dart';
  import '../ui/icons.dart';
  import '../ui/shell.dart';
  import '../ui/tokens.dart';
-@@ -95,19 +96,21 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
+@@ -95,19 +97,21 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
        ConstrainedBox(
          constraints: BoxConstraints(
              maxHeight: MediaQuery.of(context).size.height * 0.6),
@@ -750,7 +1317,7 @@ index dff5377..e756361 100644
      );
      if (picked == null || !mounted) return;
      setState(() {
-@@ -176,8 +179,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
+@@ -176,8 +180,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
    void _showMenu() {
      showGsSheet(
        context,
@@ -760,15 +1327,65 @@ index dff5377..e756361 100644
          children: [
            GsRow(
              glyph: GsGlyph.noteAdd,
-@@ -205,6 +207,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
+@@ -203,8 +206,57 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
+               _newPr();
+             },
            ),
++          GsRow(
++            glyph: GsGlyph.eye,
++            title: 'Watch',
++            onTap: () {
++              Navigator.pop(context);
++              runAction(this.context, () => _gh.watchRepo(_owner, _name),
++                  success: 'Watching');
++            },
++          ),
++          GsRow(
++            glyph: GsGlyph.branch,
++            title: 'Fork',
++            onTap: () {
++              Navigator.pop(context);
++              runAction(this.context, () => _gh.forkRepo(_owner, _name),
++                  success: 'Fork started');
++            },
++          ),
++          GsRow(
++            glyph: GsGlyph.check,
++            title: 'Milestones',
++            onTap: () {
++              Navigator.pop(context);
++              Navigator.push(
++                this.context,
++                gsRoute(LinkListScreen(
++                  title: 'Milestones',
++                  glyph: GsGlyph.check,
++                  items: _gh.getMilestones(_owner, _name),
++                )),
++              );
++            },
++          ),
++          GsRow(
++            glyph: GsGlyph.addComment,
++            title: 'Discussions',
++            onTap: () {
++              Navigator.pop(context);
++              Navigator.push(
++                this.context,
++                gsRoute(LinkListScreen(
++                  title: 'Discussions',
++                  glyph: GsGlyph.addComment,
++                  items: _gh.getDiscussions(_owner, _name),
++                )),
++              );
++            },
++          ),
          ],
        ),
 +      title: _name,
      );
    }
  
-@@ -215,30 +218,33 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
+@@ -215,30 +267,33 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
      return Scaffold(
        backgroundColor: g.bg,
        body: SafeArea(
@@ -817,6 +1434,552 @@ index dff5377..e756361 100644
                  ],
                ),
              ),
+diff --git a/lib/screens/search_screen.dart b/lib/screens/search_screen.dart
+new file mode 100644
+index 0000000..259104a
+--- /dev/null
++++ b/lib/screens/search_screen.dart
+@@ -0,0 +1,127 @@
++import 'package:flutter/material.dart';
++import '../services/github_service.dart';
++import '../ui/components.dart';
++import '../ui/controls.dart';
++import '../ui/icons.dart';
++import '../ui/shell.dart';
++import '../ui/tokens.dart';
++import '../widgets/common.dart';
++import 'issue_screen.dart';
++
++/// Search people, code, issues and pull requests.
++class SearchScreen extends StatefulWidget {
++  final GitHubService github;
++  const SearchScreen({super.key, required this.github});
++
++  @override
++  State<SearchScreen> createState() => _SearchScreenState();
++}
++
++class _SearchScreenState extends State<SearchScreen> {
++  int _tab = 0;
++  String _query = '';
++  Future<List<Map<String, dynamic>>>? _results;
++
++  void _run() {
++    if (_query.trim().isEmpty) return;
++    final q = _query.trim();
++    final gh = widget.github;
++    setState(() {
++      _results = switch (_tab) {
++        0 => gh.searchUsers(q),
++        1 => gh.searchCode(q),
++        _ => gh.searchIssues(q),
++      }
++        ..ignore();
++    });
++  }
++
++  Widget _row(Map<String, dynamic> item) {
++    if (_tab == 0) {
++      final login = item['login'].toString();
++      return GsRow(
++        glyph: GsGlyph.person,
++        title: login,
++        subtitle: 'Tap to open, hold to follow',
++        onTap: () => openUrl(item['html_url'].toString()),
++      ).withLongPress(() => runAction(
++          context, () => widget.github.followUser(login),
++          success: 'Following $login'));
++    }
++    if (_tab == 1) {
++      return GsRow(
++        glyph: GsGlyph.code,
++        title: item['name'].toString(),
++        subtitle: '${item['repository']?['full_name']} · ${item['path']}',
++        onTap: () => openUrl(item['html_url'].toString()),
++      );
++    }
++    final parts = item['repository_url'].toString().split('/');
++    return GsRow(
++      glyph: item['pull_request'] != null ? GsGlyph.pr : GsGlyph.issue,
++      title: item['title'].toString(),
++      subtitle: '${parts[parts.length - 2]}/${parts.last} #${item['number']}',
++      onTap: () => Navigator.push(
++        context,
++        gsRoute(IssueScreen(
++          github: widget.github,
++          owner: parts[parts.length - 2],
++          repo: parts.last,
++          number: item['number'] as int,
++        )),
++      ),
++    );
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    return GsScaffold(
++      title: 'Search',
++      body: ListView(
++        padding: const EdgeInsets.fromLTRB(Gs.l, 0, Gs.l, Gs.l),
++        children: [
++          GsSearchField(
++            hint: 'Search GitHub...',
++            onSubmitted: (v) {
++              _query = v;
++              _run();
++            },
++          ),
++          const SizedBox(height: Gs.m),
++          GsSegmented(
++            options: const ['People', 'Code', 'Issues'],
++            selectedIndex: _tab,
++            onChanged: (i) {
++              setState(() {
++                _tab = i;
++                _results = null;
++              });
++              _run();
++            },
++          ),
++          const SizedBox(height: Gs.m),
++          if (_results != null)
++            FutureBuilder<List<Map<String, dynamic>>>(
++              future: _results,
++              builder: (context, snapshot) {
++                if (snapshot.connectionState == ConnectionState.waiting) {
++                  return const GsSkeleton(height: 120);
++                }
++                if (snapshot.hasError) {
++                  return GsState(friendlyError(snapshot.error), onRetry: _run);
++                }
++                final items = snapshot.data ?? [];
++                if (items.isEmpty) return const GsState('No results');
++                return GsGroup(children: [for (final i in items) _row(i)]);
++              },
++            ),
++        ],
++      ),
++    );
++  }
++}
++
++extension on Widget {
++  Widget withLongPress(VoidCallback action) =>
++      GestureDetector(onLongPress: action, child: this);
++}
+diff --git a/lib/services/alerts_service.dart b/lib/services/alerts_service.dart
+new file mode 100644
+index 0000000..904c55a
+--- /dev/null
++++ b/lib/services/alerts_service.dart
+@@ -0,0 +1,81 @@
++import 'package:flutter_local_notifications/flutter_local_notifications.dart';
++import 'package:flutter_secure_storage/flutter_secure_storage.dart';
++import 'package:workmanager/workmanager.dart';
++import 'auth_service.dart';
++import 'github_service.dart';
++
++const _enabledKey = 'gitswift_alerts';
++const _seenKey = 'gitswift_alerts_seen';
++const _task = 'gitswift_check_notifications';
++const _storage = FlutterSecureStorage();
++
++/// Runs in a background isolate. Android decides the exact timing, never more
++/// often than every 15 minutes.
++@pragma('vm:entry-point')
++void alertsDispatcher() {
++  Workmanager().executeTask((task, input) async {
++    try {
++      final auth = AuthService();
++      final token = await auth.getToken();
++      if (token == null) return true;
++      final items =
++          await GitHubService(token: token, apiBase: await auth.getApiBase())
++              .getNotifications(refresh: true);
++      String mark(Map<String, dynamic> n) => '${n['id']}@${n['updated_at']}';
++      final seen =
++          (await _storage.read(key: _seenKey) ?? '').split(',').toSet();
++      final fresh = items.where((n) => !seen.contains(mark(n))).toList();
++      final plugin = await _plugin();
++      for (final n in fresh.take(5)) {
++        await plugin.show(
++          n['id'].toString().hashCode & 0x7fffffff,
++          (n['repository']?['full_name'] ?? 'GitHub').toString(),
++          (n['subject']?['title'] ?? 'New notification').toString(),
++          const NotificationDetails(
++            android: AndroidNotificationDetails('github', 'GitHub alerts'),
++          ),
++        );
++      }
++      await _storage.write(key: _seenKey, value: items.map(mark).join(','));
++      return true;
++    } catch (_) {
++      return false;
++    }
++  });
++}
++
++Future<FlutterLocalNotificationsPlugin> _plugin() async {
++  final plugin = FlutterLocalNotificationsPlugin();
++  await plugin.initialize(const InitializationSettings(
++    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
++  ));
++  return plugin;
++}
++
++class AlertsService {
++  static Future<bool> isEnabled() async =>
++      await _storage.read(key: _enabledKey) == 'true';
++
++  /// Returns the resulting state: false if permission was refused.
++  static Future<bool> setEnabled(bool on) async {
++    await Workmanager().initialize(alertsDispatcher);
++    if (on) {
++      final plugin = await _plugin();
++      final granted = await plugin
++          .resolvePlatformSpecificImplementation<
++              AndroidFlutterLocalNotificationsPlugin>()
++          ?.requestNotificationsPermission();
++      if (granted == false) return false;
++      await Workmanager().registerPeriodicTask(
++        _task,
++        _task,
++        frequency: const Duration(minutes: 15),
++        constraints: Constraints(networkType: NetworkType.connected),
++      );
++    } else {
++      await Workmanager().cancelByUniqueName(_task);
++    }
++    await _storage.write(key: _enabledKey, value: '$on');
++    return on;
++  }
++}
+diff --git a/lib/services/auth_service.dart b/lib/services/auth_service.dart
+index 6816cdb..873198a 100644
+--- a/lib/services/auth_service.dart
++++ b/lib/services/auth_service.dart
+@@ -6,13 +6,21 @@ class AuthAccount {
+   final String username;
+   final String token;
+ 
+-  const AuthAccount({required this.username, required this.token});
++  /// REST base URL this token belongs to. A token is only ever sent here.
++  final String apiBase;
+ 
+-  Map<String, dynamic> toJson() => {'username': username, 'token': token};
++  const AuthAccount(
++      {required this.username,
++      required this.token,
++      this.apiBase = 'https://api.github.com'});
++
++  Map<String, dynamic> toJson() =>
++      {'username': username, 'token': token, 'api': apiBase};
+ 
+   factory AuthAccount.fromJson(Map<String, dynamic> json) => AuthAccount(
+         username: (json['username'] ?? '').toString(),
+         token: (json['token'] ?? '').toString(),
++        apiBase: (json['api'] ?? 'https://api.github.com').toString(),
+       );
+ }
+ 
+@@ -66,6 +74,9 @@ class AuthService {
+     }
+   }
+ 
++  Future<String> getApiBase() async =>
++      await _storage.read(key: 'gitswift_api') ?? 'https://api.github.com';
++
+   Future<String?> getUsername() => _storage.read(key: _usernameKey);
+ 
+   Future<List<AuthAccount>> getAccounts() async {
+@@ -80,13 +91,17 @@ class AuthService {
+   Future<void> saveSession({
+     required String token,
+     required String username,
++    String apiBase = 'https://api.github.com',
+   }) async {
++    await _storage.write(key: 'gitswift_api', value: apiBase);
+     await _storage.write(key: _tokenKey, value: token);
+     await _storage.write(key: _usernameKey, value: username);
+ 
+     final accounts = await getAccounts();
+-    accounts.removeWhere((a) => a.username == username);
+-    accounts.insert(0, AuthAccount(username: username, token: token));
++    accounts.removeWhere(
++        (a) => a.username == username && a.apiBase == apiBase);
++    accounts.insert(0,
++        AuthAccount(username: username, token: token, apiBase: apiBase));
+     await _storage.write(
+       key: _accountsKey,
+       value: jsonEncode(accounts.map((a) => a.toJson()).toList()),
+@@ -94,6 +109,7 @@ class AuthService {
+   }
+ 
+   Future<void> switchAccount(AuthAccount account) async {
++    await _storage.write(key: 'gitswift_api', value: account.apiBase);
+     await _storage.write(key: _tokenKey, value: account.token);
+     await _storage.write(key: _usernameKey, value: account.username);
+   }
+@@ -188,5 +204,6 @@ class AuthService {
+   Future<void> signOut() async {
+     await _storage.delete(key: _tokenKey);
+     await _storage.delete(key: _usernameKey);
++    await _storage.delete(key: 'gitswift_api');
+   }
+ }
+diff --git a/lib/services/github_service.dart b/lib/services/github_service.dart
+index abe9dab..19527f6 100644
+--- a/lib/services/github_service.dart
++++ b/lib/services/github_service.dart
+@@ -1,25 +1,29 @@
+ import 'dart:convert';
+ import 'package:dio/dio.dart';
+ import 'cache_service.dart';
++import '../screens/link_list_screen.dart' show LinkItem;
+ 
+ class GitHubService {
++  static const defaultApi = 'https://api.github.com';
++
+   final Dio _dio;
+   final CacheService _cache;
+ 
+   GitHubService({
+     String? token,
++    String apiBase = defaultApi,
+     CacheService? cache,
+     void Function()? onUnauthorized,
+   })
+       : _cache = cache ?? CacheService(),
+         _dio = Dio(
+           BaseOptions(
+-            baseUrl: 'https://api.github.com',
++            baseUrl: apiBase,
+             connectTimeout: const Duration(seconds: 10),
+             receiveTimeout: const Duration(seconds: 15),
+             headers: {
+               'Accept': 'application/vnd.github+json',
+-              'X-GitHub-Api-Version': '2026-03-10',
++              if (apiBase == defaultApi) 'X-GitHub-Api-Version': '2026-03-10',
+               if (token != null && token.isNotEmpty)
+                 'Authorization': 'Bearer $token',
+             },
+@@ -88,16 +92,17 @@ class GitHubService {
+ 
+   Future<List<Map<String, dynamic>>> getNotifications({
+     bool participating = false,
++    bool all = false,
+     bool refresh = false,
+   }) async {
+-    final key = 'notifications_$participating';
++    final key = 'notifications_${participating}_$all';
+     if (!refresh) {
+       final cached = _cache.get<List<Map<String, dynamic>>>(key);
+       if (cached != null) return cached;
+     }
+     final res = await _dio.get(
+       '/notifications',
+-      queryParameters: {'participating': participating, 'per_page': 30},
++      queryParameters: {'all': all, 'participating': participating, 'per_page': 30},
+     );
+     final data = List<Map<String, dynamic>>.from(res.data);
+     _cache.set(key, data, ttl: const Duration(minutes: 1));
+@@ -356,6 +361,7 @@ class GitHubService {
+     required String commitId,
+     required String path,
+     required int line,
++    String side = 'RIGHT',
+   }) async {
+     await _dio.post(
+       '/repos/$owner/$repo/pulls/$prNumber/comments',
+@@ -364,6 +370,7 @@ class GitHubService {
+         'commit_id': commitId,
+         'path': path,
+         'line': line,
++        'side': side,
+       },
+     );
+   }
+@@ -488,6 +495,116 @@ class GitHubService {
+         data: {'body': body});
+   }
+ 
++  Future<void> updateIssue(String owner, String repo, int number,
++      {String? state, List<String>? labels, List<String>? assignees}) async {
++    await _dio.patch('/repos/$owner/$repo/issues/$number', data: {
++      if (state != null) 'state': state,
++      if (labels != null) 'labels': labels,
++      if (assignees != null) 'assignees': assignees,
++    });
++  }
++
++  Future<String> getPrHeadSha(String owner, String repo, int number) async {
++    final res = await _dio.get('/repos/$owner/$repo/pulls/$number');
++    return res.data['head']['sha'].toString();
++  }
++
++  Future<void> followUser(String login) async {
++    await _dio.put('/user/following/$login');
++  }
++
++  Future<void> watchRepo(String owner, String repo) async {
++    await _dio.put('/repos/$owner/$repo/subscription',
++        data: {'subscribed': true});
++  }
++
++  Future<void> forkRepo(String owner, String repo) async {
++    await _dio.post('/repos/$owner/$repo/forks');
++  }
++
++  Future<void> markThreadDone(String threadId) async {
++    await _dio.delete('/notifications/threads/$threadId');
++  }
++
++  Future<void> muteThread(String threadId) async {
++    await _dio.put('/notifications/threads/$threadId/subscription',
++        data: {'ignored': true});
++  }
++
++  Future<Map<String, dynamic>> _graphql(String query,
++      [Map<String, dynamic> variables = const {}]) async {
++    final res = await _dio
++        .post(
++        // Enterprise serves GraphQL beside, not under, /api/v3.
++        _dio.options.baseUrl == defaultApi
++            ? '/graphql'
++            : _dio.options.baseUrl.replaceFirst('/api/v3', '/api/graphql'),
++        data: {'query': query, 'variables': variables});
++    final errors = res.data['errors'] as List?;
++    if (errors != null && errors.isNotEmpty) {
++      throw Exception(errors.first['message']);
++    }
++    return Map<String, dynamic>.from(res.data['data']);
++  }
++
++  Future<Map<String, dynamic>> getPinnedAndContributions() async {
++    final data = await _graphql(r"""
++      query { viewer {
++        pinnedItems(first: 6, types: REPOSITORY) {
++          nodes { ... on Repository { nameWithOwner stargazerCount url } }
++        }
++        contributionsCollection { contributionCalendar {
++          totalContributions
++          weeks { contributionDays { contributionCount } }
++        } }
++      } }""");
++    return Map<String, dynamic>.from(data['viewer']);
++  }
++
++  Future<List<LinkItem>> getMilestones(String owner, String repo) async {
++    final res = await _dio.get('/repos/$owner/$repo/milestones');
++    return [
++      for (final m in res.data as List)
++        (
++          title: m['title'].toString(),
++          subtitle: '${m['open_issues']} open, ${m['closed_issues']} closed',
++          url: m['html_url'].toString(),
++        )
++    ];
++  }
++
++  Future<List<LinkItem>> getDiscussions(String owner, String repo) async {
++    final data = await _graphql(r"""
++      query($owner: String!, $repo: String!) {
++        repository(owner: $owner, name: $repo) {
++          discussions(first: 30) { nodes { title url category { name } } }
++        }
++      }""", {'owner': owner, 'repo': repo});
++    return [
++      for (final d in data['repository']['discussions']['nodes'] as List)
++        (
++          title: d['title'].toString(),
++          subtitle: d['category']['name'].toString(),
++          url: d['url'].toString(),
++        )
++    ];
++  }
++
++  Future<List<LinkItem>> getProjects() async {
++    final data = await _graphql(r"""
++      query { viewer { projectsV2(first: 30) {
++        nodes { title url shortDescription }
++      } } }""");
++    return [
++      for (final p in data['viewer']['projectsV2']['nodes'] as List)
++        (
++          title: p['title'].toString(),
++          subtitle: (p['shortDescription'] ?? '').toString(),
++          url: p['url'].toString(),
++        )
++    ];
++  }
++
+   Future<bool> isStarred(String owner, String repo) async {
+     try {
+       await _dio.get('/user/starred/$owner/$repo');
+diff --git a/lib/theme/app_theme.dart b/lib/theme/app_theme.dart
+index 3f0929e..01d1fa9 100644
+--- a/lib/theme/app_theme.dart
++++ b/lib/theme/app_theme.dart
+@@ -1,4 +1,5 @@
+ import 'package:flutter/material.dart';
++import '../ui/tokens.dart';
+ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+ 
+ class AppColors {
+@@ -37,9 +38,26 @@ class AppTheme {
+ 
+   static const _storage = FlutterSecureStorage();
+   static const _key = 'gitswift_theme';
++  static final ValueNotifier<bool> amoled = ValueNotifier(false);
++
++  static final ValueNotifier<int> accent = ValueNotifier(0);
++
++  static Future<void> setAccent(int index) async {
++    accent.value = index;
++    await _storage.write(key: 'gitswift_accent', value: '$index');
++  }
++
++  static Future<void> setAmoled(bool on) async {
++    amoled.value = on;
++    await _storage.write(key: 'gitswift_amoled', value: '$on');
++  }
+ 
+   static Future<void> load() async {
+     try {
++      final saved =
++          int.tryParse(await _storage.read(key: 'gitswift_accent') ?? '') ?? 0;
++      accent.value = saved.clamp(0, 3);
++      amoled.value = await _storage.read(key: 'gitswift_amoled') == 'true';
+       if (await _storage.read(key: _key) == 'dark') {
+         themeMode.value = ThemeMode.dark;
+       }
+@@ -58,8 +76,8 @@ class AppTheme {
+       useMaterial3: true,
+       scaffoldBackgroundColor: AppColors.white,
+       colorScheme: ColorScheme.fromSeed(
+-        seedColor: AppColors.orange,
+-        primary: AppColors.orange,
++        seedColor: Gs.accent,
++        primary: Gs.accent,
+         secondary: AppColors.obsidian,
+         surface: AppColors.white,
+       ),
+@@ -71,11 +89,12 @@ class AppTheme {
+     return ThemeData(
+       useMaterial3: true,
+       brightness: Brightness.dark,
+-      scaffoldBackgroundColor: AppColors.obsidian,
++      scaffoldBackgroundColor:
++          amoled.value ? Colors.black : AppColors.obsidian,
+       colorScheme: ColorScheme.fromSeed(
+         brightness: Brightness.dark,
+-        seedColor: AppColors.orange,
+-        primary: AppColors.orange,
++        seedColor: Gs.accent,
++        primary: Gs.accent,
+         surface: AppColors.obsidianSurface,
+       ),
+       fontFamily: 'Roboto',
 diff --git a/lib/ui/components.dart b/lib/ui/components.dart
 index 59bf9a3..e28166b 100644
 --- a/lib/ui/components.dart
@@ -1153,6 +2316,19 @@ index d57ef3f..bc5a118 100644
    }
  }
 +
+diff --git a/lib/ui/octo_mascot.dart b/lib/ui/octo_mascot.dart
+index 4b489dd..6c3d4d9 100644
+--- a/lib/ui/octo_mascot.dart
++++ b/lib/ui/octo_mascot.dart
+@@ -48,7 +48,7 @@ class _OctoPainter extends CustomPainter {
+   _OctoPainter({required this.outlined, required this.glow});
+ 
+   static const _ink = Color(0xFF2B2B2B);
+-  static const _orange = Gs.accent;
++  static Color get _orange => Gs.accent;
+ 
+   // Tentacles for the left side, as [start, control1, control2, end] in a
+   // 100x100 box. The right side is mirrored around x = 50.
 diff --git a/lib/ui/shell.dart b/lib/ui/shell.dart
 index 38dd14e..ab92623 100644
 --- a/lib/ui/shell.dart
@@ -1244,3 +2420,241 @@ index 38dd14e..ab92623 100644
          ),
        );
  }
+diff --git a/lib/ui/tokens.dart b/lib/ui/tokens.dart
+index c409bf6..ada309e 100644
+--- a/lib/ui/tokens.dart
++++ b/lib/ui/tokens.dart
+@@ -1,4 +1,5 @@
+ import 'package:flutter/material.dart';
++import '../theme/app_theme.dart';
+ 
+ /// Soft and rounded design tokens.
+ class Gs {
+@@ -7,7 +8,9 @@ class Gs {
+   static Gs of(BuildContext c) =>
+       Gs._(Theme.of(c).brightness == Brightness.dark);
+ 
+-  Color get bg => dark ? const Color(0xFF121212) : const Color(0xFFFAF8F6);
++  Color get bg => dark
++      ? (AppTheme.amoled.value ? Colors.black : const Color(0xFF121212))
++      : const Color(0xFFFAF8F6);
+   Color get surface => dark ? const Color(0xFF1E1E1E) : const Color(0xFFFFFFFF);
+   Color get sunken => dark ? const Color(0xFF2A2A2A) : const Color(0xFFF1EEEB);
+   Color get text => dark ? const Color(0xFFF7F5F3) : const Color(0xFF151413);
+@@ -15,8 +18,20 @@ class Gs {
+   Color get line => dark ? const Color(0xFF2D2D2D) : const Color(0xFFE8EAED);
+   Color get muted => dark ? const Color(0xFFA8A29E) : const Color(0xFF6B6661);
+   /// Orange for small text: darker in light mode to reach 4.5:1 contrast.
+-  Color get accentText => dark ? accent : const Color(0xFFC2410C);
+-  static const accent = Color(0xFFFF6B00);
++  Color get accentText => dark ? accent : _accentTexts[AppTheme.accent.value];
++  static const accents = [
++    Color(0xFFFF6B00),
++    Color(0xFF58A6FF),
++    Color(0xFF3FB950),
++    Color(0xFFBC8CFF),
++  ];
++  static const _accentTexts = [
++    Color(0xFFC2410C),
++    Color(0xFF0969DA),
++    Color(0xFF1A7F37),
++    Color(0xFF8250DF),
++  ];
++  static Color get accent => accents[AppTheme.accent.value];
+   static const obsidian = Color(0xFF121212);
+   static const obsidianSurface = Color(0xFF1E1E1E);
+   static const onAccent = Color(0xFF1A0B00);
+diff --git a/lib/widgets/profile_activity.dart b/lib/widgets/profile_activity.dart
+new file mode 100644
+index 0000000..9bcb75c
+--- /dev/null
++++ b/lib/widgets/profile_activity.dart
+@@ -0,0 +1,90 @@
++import 'package:flutter/material.dart';
++import '../services/github_service.dart';
++import '../ui/components.dart';
++import '../ui/icons.dart';
++import '../ui/tokens.dart';
++import 'common.dart';
++
++/// Pinned repositories and the contribution heatmap.
++class ProfileActivity extends StatefulWidget {
++  final GitHubService github;
++  const ProfileActivity({super.key, required this.github});
++
++  @override
++  State<ProfileActivity> createState() => _ProfileActivityState();
++}
++
++class _ProfileActivityState extends State<ProfileActivity> {
++  late final Future<Map<String, dynamic>> _data =
++      widget.github.getPinnedAndContributions()..ignore();
++
++  @override
++  Widget build(BuildContext context) {
++    final g = Gs.of(context);
++    return FutureBuilder<Map<String, dynamic>>(
++      future: _data,
++      builder: (context, snapshot) {
++        final data = snapshot.data;
++        // Extra, so stay out of the way while loading or if unavailable.
++        if (data == null) return const SizedBox.shrink();
++        final pinned = data['pinnedItems']['nodes'] as List;
++        final calendar =
++            data['contributionsCollection']['contributionCalendar'];
++        final weeks = calendar['weeks'] as List;
++        return Column(
++          crossAxisAlignment: CrossAxisAlignment.stretch,
++          children: [
++            if (pinned.isNotEmpty) ...[
++              GsGroup(label: 'Pinned', children: [
++                for (final r in pinned)
++                  GsRow(
++                    glyph: GsGlyph.repo,
++                    title: r['nameWithOwner'].toString(),
++                    subtitle: '${r['stargazerCount']} stars',
++                    onTap: () => openUrl(r['url'].toString()),
++                  ),
++              ]),
++              const SizedBox(height: Gs.l),
++            ],
++            Text('${calendar['totalContributions']} contributions this year',
++                style: g.heading),
++            const SizedBox(height: Gs.s),
++            GsCard(
++              child: SingleChildScrollView(
++                scrollDirection: Axis.horizontal,
++                reverse: true,
++                child: Row(
++                  crossAxisAlignment: CrossAxisAlignment.start,
++                  children: [
++                    for (final week in weeks)
++                      Column(
++                        children: [
++                          for (final day in week['contributionDays'] as List)
++                            Container(
++                              width: 10,
++                              height: 10,
++                              margin: const EdgeInsets.all(1.5),
++                              decoration: BoxDecoration(
++                                color: _shade(g, day['contributionCount']),
++                                borderRadius: BorderRadius.circular(3),
++                              ),
++                            ),
++                        ],
++                      ),
++                  ],
++                ),
++              ),
++            ),
++            const SizedBox(height: Gs.l),
++          ],
++        );
++      },
++    );
++  }
++
++  Color _shade(Gs g, int count) {
++    if (count == 0) return g.sunken;
++    final strength = count < 3 ? 0.35 : (count < 7 ? 0.65 : 1.0);
++    return Gs.accent.withOpacity(strength);
++  }
++}
+diff --git a/lib/widgets/settings_extras.dart b/lib/widgets/settings_extras.dart
+new file mode 100644
+index 0000000..ee82298
+--- /dev/null
++++ b/lib/widgets/settings_extras.dart
+@@ -0,0 +1,51 @@
++import 'package:flutter/material.dart';
++import '../services/alerts_service.dart';
++import '../theme/app_theme.dart';
++import '../ui/controls.dart';
++import '../ui/icons.dart';
++import '../ui/tokens.dart';
++import 'common.dart';
++
++class AlertsToggle extends StatefulWidget {
++  const AlertsToggle({super.key});
++
++  @override
++  State<AlertsToggle> createState() => _AlertsToggleState();
++}
++
++class _AlertsToggleState extends State<AlertsToggle> {
++  bool _on = false;
++
++  @override
++  void initState() {
++    super.initState();
++    AlertsService.isEnabled().then((v) {
++      if (mounted) setState(() => _on = v);
++    });
++  }
++
++  @override
++  Widget build(BuildContext context) => GsToggleRow(
++        glyph: GsGlyph.bell,
++        title: 'Background alerts',
++        value: _on,
++        onChanged: (v) => runAction(context, () async {
++          final state = await AlertsService.setEnabled(v);
++          if (mounted) setState(() => _on = state);
++        }),
++      );
++}
++
++class AccentPicker extends StatelessWidget {
++  const AccentPicker({super.key});
++
++  @override
++  Widget build(BuildContext context) => Padding(
++        padding: const EdgeInsets.all(Gs.m),
++        child: GsSegmented(
++          options: const ['Orange', 'Blue', 'Green', 'Purple'],
++          selectedIndex: AppTheme.accent.value,
++          onChanged: AppTheme.setAccent,
++        ),
++      );
++}
+diff --git a/pubspec.yaml b/pubspec.yaml
+index 3021ab5..03b3c63 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -15,6 +15,8 @@ dependencies:
+   file_picker: ^10.3.0
+   url_launcher: ^6.3.0
+   app_links: ^6.0.0
++  flutter_local_notifications: ^19.0.0
++  workmanager: ^0.9.0
+   markdown: ^7.2.2
+   flutter_widget_from_html: ^0.15.2
+ 
+diff --git a/scripts/patch_android.py b/scripts/patch_android.py
+index 39ed241..c407c0b 100644
+--- a/scripts/patch_android.py
++++ b/scripts/patch_android.py
+@@ -20,6 +20,12 @@ if os.path.exists(manifest):
+             '</intent-filter>'
+         )
+         s = s.replace("</activity>", intent + "\n        </activity>", 1)
++    if "POST_NOTIFICATIONS" not in s:
++        s = s.replace(
++            "<application",
++            '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application',
++            1,
++        )
+     s = s.replace('android:label="gitswift"', 'android:label="GitSwift"')
+     if "allowBackup" not in s:
+         # Restored backups cannot decrypt secure storage.
+@@ -57,6 +63,10 @@ if os.path.exists(gradle):
+     old = 'signingConfig = signingConfigs.getByName("debug")'
+     assert old in g, "signing line not found"
+     g = g.replace(old, 'signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")')
++    # flutter_local_notifications needs core library desugaring.
++    assert "compileOptions {" in g, "compileOptions not found"
++    g = g.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
++    g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+     open(gradle, "w").write(g)
+ 
+ root_gradle = "android/build.gradle.kts"

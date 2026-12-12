@@ -1,25 +1,29 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'cache_service.dart';
+import '../screens/link_list_screen.dart' show LinkItem;
 
 class GitHubService {
+  static const defaultApi = 'https://api.github.com';
+
   final Dio _dio;
   final CacheService _cache;
 
   GitHubService({
     String? token,
+    String apiBase = defaultApi,
     CacheService? cache,
     void Function()? onUnauthorized,
   })
       : _cache = cache ?? CacheService(),
         _dio = Dio(
           BaseOptions(
-            baseUrl: 'https://api.github.com',
+            baseUrl: apiBase,
             connectTimeout: const Duration(seconds: 10),
             receiveTimeout: const Duration(seconds: 15),
             headers: {
               'Accept': 'application/vnd.github+json',
-              'X-GitHub-Api-Version': '2026-03-10',
+              if (apiBase == defaultApi) 'X-GitHub-Api-Version': '2026-03-10',
               if (token != null && token.isNotEmpty)
                 'Authorization': 'Bearer $token',
             },
@@ -88,16 +92,17 @@ class GitHubService {
 
   Future<List<Map<String, dynamic>>> getNotifications({
     bool participating = false,
+    bool all = false,
     bool refresh = false,
   }) async {
-    final key = 'notifications_$participating';
+    final key = 'notifications_${participating}_$all';
     if (!refresh) {
       final cached = _cache.get<List<Map<String, dynamic>>>(key);
       if (cached != null) return cached;
     }
     final res = await _dio.get(
       '/notifications',
-      queryParameters: {'participating': participating, 'per_page': 30},
+      queryParameters: {'all': all, 'participating': participating, 'per_page': 30},
     );
     final data = List<Map<String, dynamic>>.from(res.data);
     _cache.set(key, data, ttl: const Duration(minutes: 1));
@@ -356,6 +361,7 @@ class GitHubService {
     required String commitId,
     required String path,
     required int line,
+    String side = 'RIGHT',
   }) async {
     await _dio.post(
       '/repos/$owner/$repo/pulls/$prNumber/comments',
@@ -364,6 +370,7 @@ class GitHubService {
         'commit_id': commitId,
         'path': path,
         'line': line,
+        'side': side,
       },
     );
   }
@@ -486,6 +493,116 @@ class GitHubService {
       String owner, String repo, int number, String body) async {
     await _dio.post('/repos/$owner/$repo/issues/$number/comments',
         data: {'body': body});
+  }
+
+  Future<void> updateIssue(String owner, String repo, int number,
+      {String? state, List<String>? labels, List<String>? assignees}) async {
+    await _dio.patch('/repos/$owner/$repo/issues/$number', data: {
+      if (state != null) 'state': state,
+      if (labels != null) 'labels': labels,
+      if (assignees != null) 'assignees': assignees,
+    });
+  }
+
+  Future<String> getPrHeadSha(String owner, String repo, int number) async {
+    final res = await _dio.get('/repos/$owner/$repo/pulls/$number');
+    return res.data['head']['sha'].toString();
+  }
+
+  Future<void> followUser(String login) async {
+    await _dio.put('/user/following/$login');
+  }
+
+  Future<void> watchRepo(String owner, String repo) async {
+    await _dio.put('/repos/$owner/$repo/subscription',
+        data: {'subscribed': true});
+  }
+
+  Future<void> forkRepo(String owner, String repo) async {
+    await _dio.post('/repos/$owner/$repo/forks');
+  }
+
+  Future<void> markThreadDone(String threadId) async {
+    await _dio.delete('/notifications/threads/$threadId');
+  }
+
+  Future<void> muteThread(String threadId) async {
+    await _dio.put('/notifications/threads/$threadId/subscription',
+        data: {'ignored': true});
+  }
+
+  Future<Map<String, dynamic>> _graphql(String query,
+      [Map<String, dynamic> variables = const {}]) async {
+    final res = await _dio
+        .post(
+        // Enterprise serves GraphQL beside, not under, /api/v3.
+        _dio.options.baseUrl == defaultApi
+            ? '/graphql'
+            : _dio.options.baseUrl.replaceFirst('/api/v3', '/api/graphql'),
+        data: {'query': query, 'variables': variables});
+    final errors = res.data['errors'] as List?;
+    if (errors != null && errors.isNotEmpty) {
+      throw Exception(errors.first['message']);
+    }
+    return Map<String, dynamic>.from(res.data['data']);
+  }
+
+  Future<Map<String, dynamic>> getPinnedAndContributions() async {
+    final data = await _graphql(r"""
+      query { viewer {
+        pinnedItems(first: 6, types: REPOSITORY) {
+          nodes { ... on Repository { nameWithOwner stargazerCount url } }
+        }
+        contributionsCollection { contributionCalendar {
+          totalContributions
+          weeks { contributionDays { contributionCount } }
+        } }
+      } }""");
+    return Map<String, dynamic>.from(data['viewer']);
+  }
+
+  Future<List<LinkItem>> getMilestones(String owner, String repo) async {
+    final res = await _dio.get('/repos/$owner/$repo/milestones');
+    return [
+      for (final m in res.data as List)
+        (
+          title: m['title'].toString(),
+          subtitle: '${m['open_issues']} open, ${m['closed_issues']} closed',
+          url: m['html_url'].toString(),
+        )
+    ];
+  }
+
+  Future<List<LinkItem>> getDiscussions(String owner, String repo) async {
+    final data = await _graphql(r"""
+      query($owner: String!, $repo: String!) {
+        repository(owner: $owner, name: $repo) {
+          discussions(first: 30) { nodes { title url category { name } } }
+        }
+      }""", {'owner': owner, 'repo': repo});
+    return [
+      for (final d in data['repository']['discussions']['nodes'] as List)
+        (
+          title: d['title'].toString(),
+          subtitle: d['category']['name'].toString(),
+          url: d['url'].toString(),
+        )
+    ];
+  }
+
+  Future<List<LinkItem>> getProjects() async {
+    final data = await _graphql(r"""
+      query { viewer { projectsV2(first: 30) {
+        nodes { title url shortDescription }
+      } } }""");
+    return [
+      for (final p in data['viewer']['projectsV2']['nodes'] as List)
+        (
+          title: p['title'].toString(),
+          subtitle: (p['shortDescription'] ?? '').toString(),
+          url: p['url'].toString(),
+        )
+    ];
   }
 
   Future<bool> isStarred(String owner, String repo) async {

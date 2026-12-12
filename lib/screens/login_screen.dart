@@ -22,6 +22,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _tokenController = TextEditingController();
   final _auth = AuthService();
+  final _serverController = TextEditingController();
   bool _loading = false;
   String? _error;
   DeviceCode? _device;
@@ -31,6 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void dispose() {
     _attempt++; // stops polling
     _tokenController.dispose();
+    _serverController.dispose();
     super.dispose();
   }
 
@@ -45,16 +47,35 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
 
-    await _finish(token);
+    // Blank means github.com. Only HTTPS hosts are accepted.
+    var apiBase = GitHubService.defaultApi;
+    final server = _serverController.text.trim();
+    if (server.isNotEmpty) {
+      final uri =
+          Uri.tryParse(server.contains('://') ? server : 'https://$server');
+      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+        setState(() {
+          _loading = false;
+          _error = 'Enter a valid https server address.';
+        });
+        return;
+      }
+      apiBase = '${uri.origin}/api/v3';
+    }
+
+    await _finish(token, apiBase);
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _finish(String token) async {
+  Future<void> _finish(String token,
+      [String apiBase = GitHubService.defaultApi]) async {
     try {
       final user =
-          await GitHubService(token: token).getAuthenticatedUser(refresh: true);
+          await GitHubService(token: token, apiBase: apiBase)
+              .getAuthenticatedUser(refresh: true);
       final username = (user['login'] ?? '').toString();
-      await _auth.saveSession(token: token, username: username);
+      await _auth.saveSession(
+          token: token, username: username, apiBase: apiBase);
       if (mounted) widget.onAuthenticated(token, user);
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
@@ -230,6 +251,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     _buildBrowserSignIn(),
                     const SizedBox(height: Gs.l + 4),
                   ],
+                  GsInput(
+                      controller: _serverController,
+                      hint: 'Enterprise server (blank for github.com)'),
+                  const SizedBox(height: Gs.m),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

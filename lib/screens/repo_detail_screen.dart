@@ -3,6 +3,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
+import 'link_list_screen.dart';
 import '../ui/header.dart';
 import '../ui/icons.dart';
 import '../ui/shell.dart';
@@ -203,6 +204,54 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             onTap: () {
               Navigator.pop(context);
               _newPr();
+            },
+          ),
+          GsRow(
+            glyph: GsGlyph.eye,
+            title: 'Watch',
+            onTap: () {
+              Navigator.pop(context);
+              runAction(this.context, () => _gh.watchRepo(_owner, _name),
+                  success: 'Watching');
+            },
+          ),
+          GsRow(
+            glyph: GsGlyph.branch,
+            title: 'Fork',
+            onTap: () {
+              Navigator.pop(context);
+              runAction(this.context, () => _gh.forkRepo(_owner, _name),
+                  success: 'Fork started');
+            },
+          ),
+          GsRow(
+            glyph: GsGlyph.check,
+            title: 'Milestones',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                this.context,
+                gsRoute(LinkListScreen(
+                  title: 'Milestones',
+                  glyph: GsGlyph.check,
+                  items: _gh.getMilestones(_owner, _name),
+                )),
+              );
+            },
+          ),
+          GsRow(
+            glyph: GsGlyph.addComment,
+            title: 'Discussions',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                this.context,
+                gsRoute(LinkListScreen(
+                  title: 'Discussions',
+                  glyph: GsGlyph.addComment,
+                  items: _gh.getDiscussions(_owner, _name),
+                )),
+              );
             },
           ),
         ],

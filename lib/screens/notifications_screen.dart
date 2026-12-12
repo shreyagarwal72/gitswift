@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../services/github_service.dart';
 import '../ui/components.dart';
@@ -23,17 +25,37 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   // 0 = All, 1 = Participating, 2 = Mentions.
   int _tab = 0;
+  bool _showRead = false;
+  bool _compact = false;
+  bool _savedOnly = false;
+  final _storage = const FlutterSecureStorage();
+  // Kept on this device: GitHub's API has no saved notifications.
+  Map<String, dynamic> _saved = {};
   late Future<List<Map<String, dynamic>>> _future;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _storage.read(key: 'gitswift_saved').then((raw) {
+      if (raw != null && mounted) {
+        setState(() => _saved = Map<String, dynamic>.from(jsonDecode(raw)));
+      }
+    });
+  }
+
+  Future<void> _toggleSaved(Map<String, dynamic> item) async {
+    final id = item['id'].toString();
+    setState(() {
+      if (_saved.remove(id) == null) _saved[id] = item;
+    });
+    await _storage.write(key: 'gitswift_saved', value: jsonEncode(_saved));
   }
 
   void _load({bool refresh = false}) {
     _future = widget.github.getNotifications(
       participating: _tab == 1,
+      all: _showRead,
       refresh: refresh,
     );
   }
@@ -48,7 +70,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         children: [
           GsHeader(
             title: 'Notifications',
-            titleSize: 32,
+            titleSize: _compact ? 20 : 32,
+            trailing: Builder(
+              builder: (_) => Row(mainAxisSize: MainAxisSize.min, children: [
+                GsIconButton(
+                  GsGlyph.star,
+                  label: _savedOnly ? 'Show all' : 'Show saved',
+                  color: _savedOnly ? Gs.accent : Colors.white,
+                  onTap: () => setState(() => _savedOnly = !_savedOnly),
+                ),
+                GsIconButton(
+                GsGlyph.eye,
+                label: _showRead ? 'Hide read' : 'Show read',
+                color: _showRead ? Gs.accent : Colors.white,
+                onTap: () => setState(() {
+                  _showRead = !_showRead;
+                  _load(refresh: true);
+                }),
+              ),
+              ]),
+            ),
             bottom: GsSegmented(
               options: const ['All', 'Participating', 'Mentions'],
               selectedIndex: _tab,
@@ -63,7 +104,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           ),
           Expanded(
-            child: GsRefresh(
+            child: NotificationListener<ScrollUpdateNotification>(
+              onNotification: (n) {
+                final compact = n.metrics.pixels > 40;
+                if (n.metrics.axis == Axis.vertical && compact != _compact) {
+                  setState(() => _compact = compact);
+                }
+                return false;
+              },
+              child: GsRefresh(
               onRefresh: () async {
                 setState(() => _load(refresh: true));
               },
@@ -94,6 +143,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     );
                   }
                   var items = snapshot.data ?? [];
+                  if (_savedOnly) {
+                    items = [
+                      for (final v in _saved.values)
+                        Map<String, dynamic>.from(v)
+                    ];
+                  }
                   if (_tab == 2) {
                     items = items
                         .where(
@@ -122,6 +177,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 },
               ),
             ),
+          ),
           ),
         ],
       ),
@@ -157,11 +213,47 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (mounted) setState(() => _load(refresh: true));
   }
 
+  Future<void> _threadMenu(Map<String, dynamic> item) async {
+    final id = item['id'].toString();
+    final choice = await showGsSheet<String>(
+      context,
+      Builder(
+        builder: (sheet) => GsGroup(children: [
+          GsRow(
+              glyph: GsGlyph.star,
+              title: _saved.containsKey(id) ? 'Remove from saved' : 'Save',
+              onTap: () => Navigator.pop(sheet, 'save')),
+          GsRow(
+              glyph: GsGlyph.check,
+              title: 'Mark as done',
+              onTap: () => Navigator.pop(sheet, 'done')),
+          GsRow(
+              glyph: GsGlyph.close,
+              title: 'Unsubscribe',
+              onTap: () => Navigator.pop(sheet, 'mute')),
+        ]),
+      ),
+      title: 'Notification',
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'save') return _toggleSaved(item);
+    final ok = await runAction(
+      context,
+      () => choice == 'done'
+          ? widget.github.markThreadDone(id)
+          : widget.github.muteThread(id),
+      success: choice == 'done' ? 'Done' : 'Unsubscribed',
+    );
+    if (ok && mounted) setState(() => _load(refresh: true));
+  }
+
   Widget _tile(Gs g, Map<String, dynamic> item) {
     final subject = item['subject'] ?? {};
     final unread = item['unread'] == true;
     final id = item['id'].toString();
-    return Dismissible(
+    return GestureDetector(
+      onLongPress: () => _threadMenu(item),
+      child: Dismissible(
       key: ValueKey(id),
       direction: unread ? DismissDirection.endToStart : DismissDirection.none,
       background: Container(
@@ -198,6 +290,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           }
         },
       ),
+    ),
     );
   }
 
