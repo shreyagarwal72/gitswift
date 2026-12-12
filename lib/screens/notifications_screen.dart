@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../services/github_service.dart';
 import '../ui/components.dart';
+import '../ui/controls.dart';
 import '../ui/header.dart';
 import '../ui/icons.dart';
 import '../ui/octo_mascot.dart';
@@ -47,9 +49,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           GsHeader(
             title: 'Notifications',
             titleSize: 32,
-            bottom: GsHeaderChips(
-              labels: const ['All', 'Participating', 'Mentions'],
-              selected: _tab,
+            bottom: GsSegmented(
+              options: const ['All', 'Participating', 'Mentions'],
+              selectedIndex: _tab,
               onChanged: (i) {
                 if (i == _tab) return;
                 setState(() {
@@ -94,76 +96,107 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   var items = snapshot.data ?? [];
                   if (_tab == 2) {
                     items = items
-                        .where((n) =>
-                            n['reason'] == 'mention' ||
-                            n['reason'] == 'team_mention')
+                        .where(
+                          (n) =>
+                              n['reason'] == 'mention' ||
+                              n['reason'] == 'team_mention',
+                        )
                         .toList();
                   }
                   if (items.isEmpty) return _emptyState(g);
-                  return ListView.separated(
+                  final byRepo = <String, List<Map<String, dynamic>>>{};
+                  for (final n in items) {
+                    final name = (n['repository']?['full_name'] ?? 'Other')
+                        .toString();
+                    byRepo.putIfAbsent(name, () => []).add(n);
+                  }
+                  return ListView(
                     padding: pad,
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: Gs.s),
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      final subject = item['subject'] ?? {};
-                      final repo = item['repository'] ?? {};
-                      final unread = item['unread'] == true;
-                      final id = item['id']?.toString() ?? '$index';
-                      return Dismissible(
-                        key: ValueKey(id),
-                        direction: unread
-                            ? DismissDirection.endToStart
-                            : DismissDirection.none,
-                        background: Container(
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: Gs.l),
-                          decoration: BoxDecoration(
-                            color: Gs.accent,
-                            borderRadius: BorderRadius.circular(Gs.radius),
-                          ),
-                          child: const GsIcon(GsGlyph.checkAll,
-                              color: Gs.onAccent),
-                        ),
-                        confirmDismiss: (_) async {
-                          final ok = await runAction(
-                            context,
-                            () => widget.github.markNotificationRead(id),
-                          );
-                          if (ok && mounted) {
-                            setState(() => _load(refresh: true));
-                          }
-                          // The reload removes the row.
-                          return false;
-                        },
-                        child: GsRow(
-                          card: true,
-                          glyph: GsGlyph.bell,
-                          iconColor: unread ? Gs.accent : g.muted,
-                          title:
-                              (subject['title'] ?? 'Notification').toString(),
-                          subtitle: (repo['full_name'] ?? '').toString(),
-                          onTap: () async {
-                            await openNotification(
-                                context, widget.github, item);
-                            if (!unread || !context.mounted) return;
-                            final ok = await runAction(
-                              context,
-                              () => widget.github.markNotificationRead(id),
-                            );
-                            if (ok && mounted) {
-                              setState(() => _load(refresh: true));
-                            }
-                          },
-                        ),
-                      );
-                    },
+                    children: [
+                      for (final entry in byRepo.entries) ...[
+                        _repoStack(g, entry.key, entry.value),
+                        const SizedBox(height: Gs.l),
+                      ],
+                    ],
                   );
                 },
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _repoStack(Gs g, String repo, List<Map<String, dynamic>> items) {
+    final unread = [
+      for (final n in items)
+        if (n['unread'] == true) n['id'].toString(),
+    ];
+    return GsGroup(
+      label: unread.isEmpty ? repo : '$repo · ${unread.length} unread',
+      action: unread.isEmpty
+          ? null
+          : GsIconButton(
+              GsGlyph.checkAll,
+              label: 'Mark all read in $repo',
+              color: Gs.accent,
+              onTap: () => _markAllRead(unread),
+            ),
+      children: [for (final item in items) _tile(g, item)],
+    );
+  }
+
+  Future<void> _markAllRead(List<String> ids) async {
+    await runAction(context, () async {
+      for (final id in ids) {
+        await widget.github.markNotificationRead(id);
+      }
+    });
+    // Reload even after a failure: some may already be marked.
+    if (mounted) setState(() => _load(refresh: true));
+  }
+
+  Widget _tile(Gs g, Map<String, dynamic> item) {
+    final subject = item['subject'] ?? {};
+    final unread = item['unread'] == true;
+    final id = item['id'].toString();
+    return Dismissible(
+      key: ValueKey(id),
+      direction: unread ? DismissDirection.endToStart : DismissDirection.none,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: Gs.l),
+        decoration: BoxDecoration(color: Gs.accent),
+        child: const GsIcon(GsGlyph.checkAll, color: Gs.onAccent),
+      ),
+      confirmDismiss: (_) async {
+        final ok = await runAction(
+          context,
+          () => widget.github.markNotificationRead(id),
+        );
+        if (ok && mounted) {
+          setState(() => _load(refresh: true));
+        }
+        // The reload removes the row.
+        return false;
+      },
+      child: GsRow(
+        glyph: GsGlyph.bell,
+        iconColor: unread ? Gs.accent : g.muted,
+        title: (subject['title'] ?? 'Notification').toString(),
+        subtitle: (item['reason'] ?? '').toString().replaceAll('_', ' '),
+        onTap: () async {
+          await openNotification(context, widget.github, item);
+          if (!unread || !context.mounted) return;
+          final ok = await runAction(
+            context,
+            () => widget.github.markNotificationRead(id),
+          );
+          if (ok && mounted) {
+            setState(() => _load(refresh: true));
+          }
+        },
       ),
     );
   }
@@ -185,10 +218,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const GsOctoMascot(
-                      size: 190, style: OctoStyle.onLight, glow: true),
+                    size: 190,
+                    style: OctoStyle.onLight,
+                    glow: true,
+                  ),
                   const SizedBox(height: Gs.l),
-                  Text('All caught up!',
-                      style: g.title.copyWith(fontSize: 24)),
+                  Text('All caught up!', style: g.title.copyWith(fontSize: 24)),
                   const SizedBox(height: Gs.s),
                   Text(message, style: g.caption.copyWith(fontSize: 16)),
                 ],

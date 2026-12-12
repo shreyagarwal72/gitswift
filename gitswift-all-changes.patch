@@ -1,0 +1,1246 @@
+diff --git a/lib/main.dart b/lib/main.dart
+index dc5eaa6..c04540e 100644
+--- a/lib/main.dart
++++ b/lib/main.dart
+@@ -1,5 +1,6 @@
+ import 'package:app_links/app_links.dart';
+ import 'package:flutter/material.dart';
++import 'package:flutter/rendering.dart' show ScrollDirection;
+ import 'models/github_models.dart';
+ import 'screens/explore_screen.dart';
+ import 'screens/home_screen.dart';
+@@ -183,6 +184,7 @@ class MainShell extends StatefulWidget {
+ class _MainShellState extends State<MainShell> {
+   int _currentIndex = 0;
+   int _reloads = 0;
++  bool _dockVisible = true;
+ 
+   @override
+   Widget build(BuildContext context) {
+@@ -202,7 +204,18 @@ class _MainShellState extends State<MainShell> {
+       backgroundColor: Gs.of(context).bg,
+       body: Stack(
+         children: [
+-          AnimatedSwitcher(
++          // Hide the dock while reading down a list; bring it back on the
++          // way up. Horizontal scrollers are ignored.
++          NotificationListener<UserScrollNotification>(
++            onNotification: (n) {
++              if (n.metrics.axis != Axis.vertical) return false;
++              final d = n.direction;
++              if (d == ScrollDirection.idle) return false;
++              final show = d == ScrollDirection.forward;
++              if (show != _dockVisible) setState(() => _dockVisible = show);
++              return false;
++            },
++            child: AnimatedSwitcher(
+             duration: const Duration(milliseconds: 220),
+             switchInCurve: Curves.easeOutCubic,
+             transitionBuilder: (child, anim) => FadeTransition(
+@@ -217,11 +230,17 @@ class _MainShellState extends State<MainShell> {
+               child: screens[_currentIndex],
+             ),
+           ),
++          ),
+           Positioned(
+             left: 20,
+             right: 20,
+             bottom: MediaQuery.of(context).padding.bottom + 14,
+-            child: _buildFloatingBottomBar(),
++            child: AnimatedSlide(
++              duration: const Duration(milliseconds: 240),
++              curve: Curves.easeOutCubic,
++              offset: _dockVisible ? Offset.zero : const Offset(0, 2),
++              child: _buildFloatingBottomBar(),
++            ),
+           ),
+         ],
+       ),
+@@ -231,7 +250,10 @@ class _MainShellState extends State<MainShell> {
+   Widget _buildFloatingBottomBar() {
+     return GsDock(
+       selected: _currentIndex,
+-      onChanged: (i) => setState(() => _currentIndex = i),
++      onChanged: (i) => setState(() {
++        _currentIndex = i;
++        _dockVisible = true;
++      }),
+       onAdd: _showQuickCreate,
+     );
+   }
+diff --git a/lib/screens/explore_screen.dart b/lib/screens/explore_screen.dart
+index 5af27c0..14c5ddf 100644
+--- a/lib/screens/explore_screen.dart
++++ b/lib/screens/explore_screen.dart
+@@ -3,6 +3,7 @@ import '../models/github_models.dart';
+ import '../services/github_service.dart';
+ import '../ui/components.dart';
+ import '../ui/controls.dart';
++import '../ui/header.dart';
+ import '../ui/icons.dart';
+ import '../ui/tokens.dart';
+ import '../widgets/common.dart';
+@@ -51,12 +52,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
+     final g = Gs.of(context);
+     return Scaffold(
+       backgroundColor: g.bg,
+-      body: SafeArea(
+-        bottom: false,
+-        child: Column(
++      body: Column(
+           crossAxisAlignment: CrossAxisAlignment.start,
+           children: [
+-            _buildHeader(g),
++            _buildHeader(),
++            const SizedBox(height: Gs.m),
+             Expanded(
+               child: FutureBuilder<List<Map<String, dynamic>>>(
+                 future: _reposFuture,
+@@ -103,26 +103,46 @@ class _ExploreScreenState extends State<ExploreScreen> {
+                         stars: (raw['stargazers_count'] ?? 0) as int,
+                         forks: (raw['forks_count'] ?? 0) as int,
+                       );
+-                      return _buildRepoCard(g, repo);
++                      return Dismissible(
++                        key: ValueKey(repo.fullName),
++                        direction: DismissDirection.startToEnd,
++                        background: Container(
++                          alignment: Alignment.centerLeft,
++                          padding: const EdgeInsets.only(left: Gs.l),
++                          decoration: BoxDecoration(
++                            color: Gs.accent,
++                            borderRadius: BorderRadius.circular(Gs.radius),
++                          ),
++                          child: const GsIcon(GsGlyph.star,
++                              color: Gs.onAccent),
++                        ),
++                        // Star, then snap the card back into the list.
++                        confirmDismiss: (_) async {
++                          await runAction(
++                            context,
++                            () => _gh.starRepo(repo.owner, repo.name),
++                            success: 'Starred ${repo.fullName}',
++                          );
++                          return false;
++                        },
++                        child: _buildRepoCard(g, repo),
++                      );
+                     },
+                   );
+                 },
+               ),
+             ),
+           ],
+-        ),
+       ),
+     );
+   }
+ 
+-  Widget _buildHeader(Gs g) {
+-    return Padding(
+-      padding: const EdgeInsets.fromLTRB(Gs.l, Gs.l, Gs.l, Gs.m),
+-      child: Column(
+-        crossAxisAlignment: CrossAxisAlignment.start,
++  Widget _buildHeader() {
++    return GsHeader(
++      title: 'Explore Repos',
++      titleSize: 32,
++      bottom: Column(
+         children: [
+-          Text('Explore Repos', style: g.title),
+-          const SizedBox(height: Gs.m),
+           GsSearchField(
+             controller: _searchController,
+             hint: 'Search GitHub repositories...',
+diff --git a/lib/screens/home_screen.dart b/lib/screens/home_screen.dart
+index ae7f3fa..31e4ae0 100644
+--- a/lib/screens/home_screen.dart
++++ b/lib/screens/home_screen.dart
+@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
+ import '../models/github_models.dart';
+ import '../services/github_service.dart';
+ import '../ui/components.dart';
++import '../ui/header.dart';
+ import '../ui/controls.dart';
+ import '../ui/tokens.dart';
+ import '../widgets/common.dart';
+@@ -54,20 +55,21 @@ class _HomeScreenState extends State<HomeScreen> {
+     final g = Gs.of(context);
+     return Scaffold(
+       backgroundColor: g.bg,
+-      body: SafeArea(
+-        bottom: false,
+-        child: GsRefresh(
++      body: Column(
++        children: [
++          FutureBuilder<Map<String, dynamic>>(
++            future: _userFuture,
++            builder: (context, snap) => GsHeader(
++              title: 'Hello, ${snap.data?['login'] ?? 'Dev'}',
++              titleSize: 32,
++            ),
++          ),
++          Expanded(
++            child: GsRefresh(
+           onRefresh: _refresh,
+           child: ListView(
+             padding: const EdgeInsets.fromLTRB(Gs.l, Gs.l, Gs.l, 120),
+             children: [
+-              FutureBuilder<Map<String, dynamic>>(
+-                future: _userFuture,
+-                builder: (context, snap) => Text(
+-                    'Hello, ${snap.data?['login'] ?? 'Dev'}',
+-                    style: g.title),
+-              ),
+-              const SizedBox(height: Gs.l),
+               Text('Your repositories', style: g.heading),
+               const SizedBox(height: Gs.m),
+               _buildRepos(),
+@@ -85,6 +87,8 @@ class _HomeScreenState extends State<HomeScreen> {
+           ),
+         ),
+       ),
++        ],
++      ),
+     );
+   }
+ 
+diff --git a/lib/screens/notifications_screen.dart b/lib/screens/notifications_screen.dart
+index 895e2be..498a2b8 100644
+--- a/lib/screens/notifications_screen.dart
++++ b/lib/screens/notifications_screen.dart
+@@ -1,6 +1,8 @@
+ import 'package:flutter/material.dart';
++
+ import '../services/github_service.dart';
+ import '../ui/components.dart';
++import '../ui/controls.dart';
+ import '../ui/header.dart';
+ import '../ui/icons.dart';
+ import '../ui/octo_mascot.dart';
+@@ -47,9 +49,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
+           GsHeader(
+             title: 'Notifications',
+             titleSize: 32,
+-            bottom: GsHeaderChips(
+-              labels: const ['All', 'Participating', 'Mentions'],
+-              selected: _tab,
++            bottom: GsSegmented(
++              options: const ['All', 'Participating', 'Mentions'],
++              selectedIndex: _tab,
+               onChanged: (i) {
+                 if (i == _tab) return;
+                 setState(() {
+@@ -94,70 +96,28 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
+                   var items = snapshot.data ?? [];
+                   if (_tab == 2) {
+                     items = items
+-                        .where((n) =>
+-                            n['reason'] == 'mention' ||
+-                            n['reason'] == 'team_mention')
++                        .where(
++                          (n) =>
++                              n['reason'] == 'mention' ||
++                              n['reason'] == 'team_mention',
++                        )
+                         .toList();
+                   }
+                   if (items.isEmpty) return _emptyState(g);
+-                  return ListView.separated(
++                  final byRepo = <String, List<Map<String, dynamic>>>{};
++                  for (final n in items) {
++                    final name = (n['repository']?['full_name'] ?? 'Other')
++                        .toString();
++                    byRepo.putIfAbsent(name, () => []).add(n);
++                  }
++                  return ListView(
+                     padding: pad,
+-                    itemCount: items.length,
+-                    separatorBuilder: (_, __) => const SizedBox(height: Gs.s),
+-                    itemBuilder: (context, index) {
+-                      final item = items[index];
+-                      final subject = item['subject'] ?? {};
+-                      final repo = item['repository'] ?? {};
+-                      final unread = item['unread'] == true;
+-                      final id = item['id']?.toString() ?? '$index';
+-                      return Dismissible(
+-                        key: ValueKey(id),
+-                        direction: unread
+-                            ? DismissDirection.endToStart
+-                            : DismissDirection.none,
+-                        background: Container(
+-                          alignment: Alignment.centerRight,
+-                          padding: const EdgeInsets.only(right: Gs.l),
+-                          decoration: BoxDecoration(
+-                            color: Gs.accent,
+-                            borderRadius: BorderRadius.circular(Gs.radius),
+-                          ),
+-                          child: const GsIcon(GsGlyph.checkAll,
+-                              color: Gs.onAccent),
+-                        ),
+-                        confirmDismiss: (_) async {
+-                          final ok = await runAction(
+-                            context,
+-                            () => widget.github.markNotificationRead(id),
+-                          );
+-                          if (ok && mounted) {
+-                            setState(() => _load(refresh: true));
+-                          }
+-                          // The reload removes the row.
+-                          return false;
+-                        },
+-                        child: GsRow(
+-                          card: true,
+-                          glyph: GsGlyph.bell,
+-                          iconColor: unread ? Gs.accent : g.muted,
+-                          title:
+-                              (subject['title'] ?? 'Notification').toString(),
+-                          subtitle: (repo['full_name'] ?? '').toString(),
+-                          onTap: () async {
+-                            await openNotification(
+-                                context, widget.github, item);
+-                            if (!unread || !context.mounted) return;
+-                            final ok = await runAction(
+-                              context,
+-                              () => widget.github.markNotificationRead(id),
+-                            );
+-                            if (ok && mounted) {
+-                              setState(() => _load(refresh: true));
+-                            }
+-                          },
+-                        ),
+-                      );
+-                    },
++                    children: [
++                      for (final entry in byRepo.entries) ...[
++                        _repoStack(g, entry.key, entry.value),
++                        const SizedBox(height: Gs.l),
++                      ],
++                    ],
+                   );
+                 },
+               ),
+@@ -168,6 +128,79 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
+     );
+   }
+ 
++  Widget _repoStack(Gs g, String repo, List<Map<String, dynamic>> items) {
++    final unread = [
++      for (final n in items)
++        if (n['unread'] == true) n['id'].toString(),
++    ];
++    return GsGroup(
++      label: unread.isEmpty ? repo : '$repo · ${unread.length} unread',
++      action: unread.isEmpty
++          ? null
++          : GsIconButton(
++              GsGlyph.checkAll,
++              label: 'Mark all read in $repo',
++              color: Gs.accent,
++              onTap: () => _markAllRead(unread),
++            ),
++      children: [for (final item in items) _tile(g, item)],
++    );
++  }
++
++  Future<void> _markAllRead(List<String> ids) async {
++    await runAction(context, () async {
++      for (final id in ids) {
++        await widget.github.markNotificationRead(id);
++      }
++    });
++    // Reload even after a failure: some may already be marked.
++    if (mounted) setState(() => _load(refresh: true));
++  }
++
++  Widget _tile(Gs g, Map<String, dynamic> item) {
++    final subject = item['subject'] ?? {};
++    final unread = item['unread'] == true;
++    final id = item['id'].toString();
++    return Dismissible(
++      key: ValueKey(id),
++      direction: unread ? DismissDirection.endToStart : DismissDirection.none,
++      background: Container(
++        alignment: Alignment.centerRight,
++        padding: const EdgeInsets.only(right: Gs.l),
++        decoration: BoxDecoration(color: Gs.accent),
++        child: const GsIcon(GsGlyph.checkAll, color: Gs.onAccent),
++      ),
++      confirmDismiss: (_) async {
++        final ok = await runAction(
++          context,
++          () => widget.github.markNotificationRead(id),
++        );
++        if (ok && mounted) {
++          setState(() => _load(refresh: true));
++        }
++        // The reload removes the row.
++        return false;
++      },
++      child: GsRow(
++        glyph: GsGlyph.bell,
++        iconColor: unread ? Gs.accent : g.muted,
++        title: (subject['title'] ?? 'Notification').toString(),
++        subtitle: (item['reason'] ?? '').toString().replaceAll('_', ' '),
++        onTap: () async {
++          await openNotification(context, widget.github, item);
++          if (!unread || !context.mounted) return;
++          final ok = await runAction(
++            context,
++            () => widget.github.markNotificationRead(id),
++          );
++          if (ok && mounted) {
++            setState(() => _load(refresh: true));
++          }
++        },
++      ),
++    );
++  }
++
+   /// Scrollable so pull-to-refresh still works on an empty list.
+   Widget _emptyState(Gs g) {
+     final message = _tab == 2
+@@ -185,10 +218,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
+                 mainAxisAlignment: MainAxisAlignment.center,
+                 children: [
+                   const GsOctoMascot(
+-                      size: 190, style: OctoStyle.onLight, glow: true),
++                    size: 190,
++                    style: OctoStyle.onLight,
++                    glow: true,
++                  ),
+                   const SizedBox(height: Gs.l),
+-                  Text('All caught up!',
+-                      style: g.title.copyWith(fontSize: 24)),
++                  Text('All caught up!', style: g.title.copyWith(fontSize: 24)),
+                   const SizedBox(height: Gs.s),
+                   Text(message, style: g.caption.copyWith(fontSize: 16)),
+                 ],
+diff --git a/lib/screens/pr_detail_screen.dart b/lib/screens/pr_detail_screen.dart
+index 0ae499a..7655e59 100644
+--- a/lib/screens/pr_detail_screen.dart
++++ b/lib/screens/pr_detail_screen.dart
+@@ -106,62 +106,7 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
+                   itemCount: files.length,
+                   separatorBuilder: (_, __) => const SizedBox(height: 12),
+                   itemBuilder: (context, index) {
+-                    final f = files[index];
+-                    final patch = (f['patch'] ?? '').toString();
+-                    return Container(
+-                      decoration: BoxDecoration(
+-                        color: g.surface,
+-                        borderRadius: BorderRadius.circular(Gs.radius),
+-                      ),
+-                      child: Column(
+-                        crossAxisAlignment: CrossAxisAlignment.start,
+-                        children: [
+-                          Padding(
+-                            padding: const EdgeInsets.all(Gs.m),
+-                            child: Row(
+-                              children: [
+-                                Expanded(
+-                                  child: Text(
+-                                    (f['filename'] ?? '').toString(),
+-                                    style: g.code
+-                                        .copyWith(fontWeight: FontWeight.w600),
+-                                  ),
+-                                ),
+-                                Text(
+-                                  '+${f['additions'] ?? 0} -${f['deletions'] ?? 0}',
+-                                  style:
+-                                      g.code.copyWith(color: g.accentText),
+-                                ),
+-                              ],
+-                            ),
+-                          ),
+-                          if (patch.isNotEmpty)
+-                            SingleChildScrollView(
+-                              scrollDirection: Axis.horizontal,
+-                              padding: const EdgeInsets.fromLTRB(
+-                                  Gs.m, 0, Gs.m, Gs.m),
+-                              child: Column(
+-                                crossAxisAlignment: CrossAxisAlignment.start,
+-                                children: patch.split('\n').map((line) {
+-                                  final isAdd = line.startsWith('+');
+-                                  final isDel = line.startsWith('-');
+-                                  return Text(
+-                                    line,
+-                                    style: g.code.copyWith(
+-                                      fontSize: 11.5,
+-                                      color: isAdd
+-                                          ? const Color(0xFF22C55E)
+-                                          : isDel
+-                                              ? Gs.danger
+-                                              : g.muted,
+-                                    ),
+-                                  );
+-                                }).toList(),
+-                              ),
+-                            ),
+-                        ],
+-                      ),
+-                    );
++                    return _DiffFile(file: files[index]);
+                   },
+                 );
+               },
+@@ -204,3 +149,80 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
+     );
+   }
+ }
++
++/// One changed file as a slab that folds its diff away when tapped.
++class _DiffFile extends StatefulWidget {
++  final Map<String, dynamic> file;
++  const _DiffFile({required this.file});
++
++  @override
++  State<_DiffFile> createState() => _DiffFileState();
++}
++
++class _DiffFileState extends State<_DiffFile>
++    with AutomaticKeepAliveClientMixin {
++  bool _open = true;
++
++  @override
++  bool get wantKeepAlive => true;
++
++  @override
++  Widget build(BuildContext context) {
++    super.build(context);
++    final g = Gs.of(context);
++    final f = widget.file;
++    final patch = (f['patch'] ?? '').toString();
++    return Container(
++      decoration: BoxDecoration(
++        color: g.surface,
++        borderRadius: BorderRadius.circular(Gs.radius),
++      ),
++      child: Column(
++        crossAxisAlignment: CrossAxisAlignment.start,
++        children: [
++          Pressable(
++            label: '${_open ? 'Collapse' : 'Expand'} ${f['filename']}',
++            onTap: () => setState(() => _open = !_open),
++            child: Padding(
++              padding: const EdgeInsets.all(Gs.m),
++              child: Row(
++                children: [
++                  Expanded(
++                    child: Text((f['filename'] ?? '').toString(),
++                        style: g.code.copyWith(fontWeight: FontWeight.w600)),
++                  ),
++                  Text('+${f['additions'] ?? 0}',
++                      style: g.code.copyWith(color: const Color(0xFF16A34A))),
++                  const SizedBox(width: Gs.s),
++                  Text('-${f['deletions'] ?? 0}',
++                      style: g.code.copyWith(color: Gs.danger)),
++                ],
++              ),
++            ),
++          ),
++          if (_open && patch.isNotEmpty)
++            SingleChildScrollView(
++              scrollDirection: Axis.horizontal,
++              padding: const EdgeInsets.fromLTRB(Gs.m, 0, Gs.m, Gs.m),
++              child: Column(
++                crossAxisAlignment: CrossAxisAlignment.start,
++                children: patch.split('\n').map((line) {
++                  return Text(
++                    line,
++                    style: g.code.copyWith(
++                      fontSize: 11.5,
++                      color: line.startsWith('+')
++                          ? const Color(0xFF22C55E)
++                          : line.startsWith('-')
++                              ? Gs.danger
++                              : g.muted,
++                    ),
++                  );
++                }).toList(),
++              ),
++            ),
++        ],
++      ),
++    );
++  }
++}
+diff --git a/lib/screens/profile_screen.dart b/lib/screens/profile_screen.dart
+index 58982ab..a4c57ba 100644
+--- a/lib/screens/profile_screen.dart
++++ b/lib/screens/profile_screen.dart
+@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
+ import '../services/github_service.dart';
+ import '../theme/app_theme.dart';
+ import '../ui/components.dart';
++import '../ui/header.dart';
+ import '../ui/controls.dart';
+ import '../ui/tokens.dart';
+ import '../widgets/common.dart';
+@@ -31,9 +32,11 @@ class ProfileScreen extends StatelessWidget {
+     final g = Gs.of(context);
+     return Scaffold(
+       backgroundColor: g.bg,
+-      body: SafeArea(
+-        bottom: false,
+-        child: FutureBuilder<Map<String, dynamic>>(
++      body: Column(
++        children: [
++          const GsHeader(title: 'Profile', titleSize: 32),
++          Expanded(
++            child: FutureBuilder<Map<String, dynamic>>(
+           future: github.getAuthenticatedUser(),
+           builder: (context, snapshot) {
+             final user = snapshot.data ?? {};
+@@ -94,8 +97,10 @@ class ProfileScreen extends StatelessWidget {
+                   ),
+                 ),
+                 const SizedBox(height: Gs.m),
++                GsGroup(
++                  label: 'Your work',
++                  children: [
+                 GsRow(
+-                  card: true,
+                   glyph: GsGlyph.apps,
+                   iconColor: Gs.accent,
+                   title: 'Apps',
+@@ -106,9 +111,7 @@ class ProfileScreen extends StatelessWidget {
+                     );
+                   },
+                 ),
+-                const SizedBox(height: Gs.s),
+                 GsRow(
+-                  card: true,
+                   glyph: GsGlyph.work,
+                   iconColor: Gs.accent,
+                   title: 'My Work',
+@@ -119,9 +122,7 @@ class ProfileScreen extends StatelessWidget {
+                     );
+                   },
+                 ),
+-                const SizedBox(height: Gs.s),
+                 GsRow(
+-                  card: true,
+                   glyph: GsGlyph.code,
+                   iconColor: Gs.accent,
+                   title: 'My Gists',
+@@ -132,59 +133,51 @@ class ProfileScreen extends StatelessWidget {
+                     );
+                   },
+                 ),
+-                const SizedBox(height: Gs.s),
+-                ValueListenableBuilder<ThemeMode>(
+-                  valueListenable: AppTheme.themeMode,
+-                  builder: (_, mode, __) {
+-                    return GsGroupCard(
+-                      children: [
+-                        GsToggleRow(
++                  ],
++                ),
++                const SizedBox(height: Gs.l),
++                FutureBuilder<List<AuthAccount>>(
++                  future: AuthService().getAccounts(),
++                  builder: (context, accounts) => GsGroup(
++                    label: 'Settings',
++                    children: [
++                      ValueListenableBuilder<ThemeMode>(
++                        valueListenable: AppTheme.themeMode,
++                        builder: (_, mode, __) => GsToggleRow(
+                           glyph: GsGlyph.moon,
+                           title: 'Obsidian Dark Mode',
+                           value: mode == ThemeMode.dark,
+                           onChanged: AppTheme.setDark,
+                         ),
+-                      ],
+-                    );
+-                  },
+-                ),
+-                const SizedBox(height: Gs.s),
+-                FutureBuilder<List<AuthAccount>>(
+-                  future: AuthService().getAccounts(),
+-                  builder: (context, accounts) => Column(
+-                    children: [
++                      ),
+                       for (final a in accounts.data ?? <AuthAccount>[])
+-                        if (a.username != user['login']) ...[
++                        if (a.username != user['login'])
+                           GsRow(
+-                            card: true,
+                             glyph: GsGlyph.switchAccount,
+                             title: 'Switch to ${a.username}',
+                             onTap: () => onSwitchAccount(a),
+                           ),
+-                          const SizedBox(height: Gs.s),
+-                        ],
+                       GsRow(
+-                        card: true,
+                         glyph: GsGlyph.userAdd,
+                         title: 'Add account',
+                         onTap: onAddAccount,
+                       ),
++                      GsRow(
++                        glyph: GsGlyph.logout,
++                        iconColor: Gs.danger,
++                        title: 'Sign Out',
++                        onTap: onSignOut,
++                      ),
+                     ],
+                   ),
+                 ),
+-                const SizedBox(height: Gs.s),
+-                GsRow(
+-                  card: true,
+-                  glyph: GsGlyph.logout,
+-                  iconColor: Gs.danger,
+-                  title: 'Sign Out',
+-                  onTap: onSignOut,
+-                ),
+               ],
+             );
+           },
+         ),
+       ),
++        ],
++      ),
+     );
+   }
+ 
+diff --git a/lib/screens/repo_detail_screen.dart b/lib/screens/repo_detail_screen.dart
+index dff5377..e756361 100644
+--- a/lib/screens/repo_detail_screen.dart
++++ b/lib/screens/repo_detail_screen.dart
+@@ -3,6 +3,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+ import '../models/github_models.dart';
+ import '../services/github_service.dart';
+ import '../ui/components.dart';
++import '../ui/header.dart';
+ import '../ui/icons.dart';
+ import '../ui/shell.dart';
+ import '../ui/tokens.dart';
+@@ -95,19 +96,21 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
+       ConstrainedBox(
+         constraints: BoxConstraints(
+             maxHeight: MediaQuery.of(context).size.height * 0.6),
+-        child: ListView(
+-          shrinkWrap: true,
+-          children: [
+-            for (final b in branches)
+-              GsRow(
+-                glyph: GsGlyph.branch,
+-                iconColor: b['name'] == _branch ? Gs.accent : null,
+-                title: b['name'].toString(),
+-                onTap: () => Navigator.pop(context, b['name'].toString()),
+-              ),
+-          ],
++        child: SingleChildScrollView(
++          child: GsGroup(
++            children: [
++              for (final b in branches)
++                GsRow(
++                  glyph: GsGlyph.branch,
++                  iconColor: b['name'] == _branch ? Gs.accent : null,
++                  title: b['name'].toString(),
++                  onTap: () => Navigator.pop(context, b['name'].toString()),
++                ),
++            ],
++          ),
+         ),
+       ),
++      title: 'Switch branch',
+     );
+     if (picked == null || !mounted) return;
+     setState(() {
+@@ -176,8 +179,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
+   void _showMenu() {
+     showGsSheet(
+       context,
+-      Column(
+-        mainAxisSize: MainAxisSize.min,
++      GsGroup(
+         children: [
+           GsRow(
+             glyph: GsGlyph.noteAdd,
+@@ -205,6 +207,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
+           ),
+         ],
+       ),
++      title: _name,
+     );
+   }
+ 
+@@ -215,30 +218,33 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
+     return Scaffold(
+       backgroundColor: g.bg,
+       body: SafeArea(
++        top: false,
+         child: Column(
+           children: [
+-            Padding(
+-              padding: const EdgeInsets.fromLTRB(Gs.s, Gs.s, Gs.s, 0),
+-              child: Row(
++            GsHeader(
++              title: widget.repo.name,
++              subtitle: widget.repo.owner,
++              leading: GsIconButton(GsGlyph.back,
++                  label: 'Back',
++                  color: Colors.white,
++                  onTap: () => Navigator.maybePop(context)),
++              bottom: Row(
++                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                 children: [
+-                  GsIconButton(GsGlyph.back,
+-                      label: 'Back', onTap: () => Navigator.maybePop(context)),
+-                  Expanded(
+-                    child: Text(widget.repo.fullName,
+-                        maxLines: 1,
+-                        overflow: TextOverflow.ellipsis,
+-                        style: g.heading),
+-                  ),
+                   GsIconButton(GsGlyph.upload,
+-                      label: 'Upload file', onTap: _openUpload),
++                      label: 'Upload file',
++                      color: Colors.white,
++                      onTap: _openUpload),
+                   GsIconButton(GsGlyph.star,
+                       label: _starred ? 'Unstar' : 'Star',
+-                      color: _starred ? Gs.accent : null,
++                      color: _starred ? Gs.accent : Colors.white,
+                       onTap: _toggleStar),
+                   GsIconButton(GsGlyph.branch,
+-                      label: 'Branch', onTap: _pickBranch),
++                      label: 'Branch',
++                      color: Colors.white,
++                      onTap: _pickBranch),
+                   GsIconButton(GsGlyph.more,
+-                      label: 'More', onTap: _showMenu),
++                      label: 'More', color: Colors.white, onTap: _showMenu),
+                 ],
+               ),
+             ),
+diff --git a/lib/ui/components.dart b/lib/ui/components.dart
+index 59bf9a3..e28166b 100644
+--- a/lib/ui/components.dart
++++ b/lib/ui/components.dart
+@@ -313,7 +313,9 @@ class GsState extends StatelessWidget {
+       );
+ }
+ 
+-Future<T?> showGsSheet<T>(BuildContext context, Widget child) =>
++/// [title] switches to the obsidian sheet with a drag handle and heading.
++Future<T?> showGsSheet<T>(BuildContext context, Widget child,
++        {String? title}) =>
+     showGeneralDialog<T>(
+       context: context,
+       barrierDismissible: true,
+@@ -327,14 +329,42 @@ Future<T?> showGsSheet<T>(BuildContext context, Widget child) =>
+       pageBuilder: (context, _, __) => Align(
+         alignment: Alignment.bottomCenter,
+         child: Material(
+-          color: Gs.of(context).surface,
++          color: title == null ? Gs.of(context).surface : Gs.obsidian,
+           borderRadius:
+-              const BorderRadius.vertical(top: Radius.circular(Gs.radius)),
++              const BorderRadius.vertical(top: Radius.circular(28)),
+           child: SafeArea(
+             top: false,
+             child: Padding(
+               padding: const EdgeInsets.all(Gs.l),
+-              child: SizedBox(width: double.infinity, child: child),
++              child: SizedBox(
++                width: double.infinity,
++                child: title == null
++                    ? child
++                    : Column(
++                        mainAxisSize: MainAxisSize.min,
++                        crossAxisAlignment: CrossAxisAlignment.stretch,
++                        children: [
++                          Center(
++                            child: Container(
++                              width: 48,
++                              height: 5,
++                              decoration: BoxDecoration(
++                                color: const Color(0xFF777777),
++                                borderRadius: BorderRadius.circular(Gs.pill),
++                              ),
++                            ),
++                          ),
++                          const SizedBox(height: Gs.m),
++                          Text(title,
++                              style: const TextStyle(
++                                  color: Colors.white,
++                                  fontSize: 20,
++                                  fontWeight: FontWeight.w800)),
++                          const SizedBox(height: Gs.m),
++                          child,
++                        ],
++                      ),
++              ),
+             ),
+           ),
+         ),
+@@ -525,72 +555,140 @@ class GsDock extends StatelessWidget {
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final g = Gs.of(context);
+     const items = [
+       (GsGlyph.home, 'Home'),
+       (GsGlyph.search, 'Explore'),
+       (GsGlyph.bell, 'Inbox'),
+       (GsGlyph.person, 'Profile'),
+     ];
++    // The active tab stretches into an orange pill with its label.
+     Widget item(int i) {
+       final on = i == selected;
+       return Pressable(
+         label: items[i].$2,
+         onTap: () => onChanged(i),
+-        child: SizedBox(
+-          width: 52,
+-          height: 52,
+-          child: Column(
+-            mainAxisAlignment: MainAxisAlignment.center,
+-            children: [
+-              GsIcon(items[i].$1,
+-                  size: 26, color: on ? Gs.accent : g.muted),
+-              const SizedBox(height: 3),
+-              AnimatedContainer(
+-                duration: const Duration(milliseconds: 180),
+-                width: 5,
+-                height: 5,
+-                decoration: BoxDecoration(
+-                  color: on ? Gs.accent : Colors.transparent,
+-                  shape: BoxShape.circle,
+-                ),
+-              ),
+-            ],
++        child: AnimatedContainer(
++          duration: const Duration(milliseconds: 260),
++          curve: Curves.easeOutCubic,
++          height: 48,
++          padding: EdgeInsets.symmetric(horizontal: on ? 14 : 11),
++          decoration: BoxDecoration(
++            color: on ? Gs.accent : Colors.transparent,
++            borderRadius: BorderRadius.circular(Gs.pill),
++          ),
++          child: AnimatedSize(
++            duration: const Duration(milliseconds: 260),
++            curve: Curves.easeOutCubic,
++            child: Row(
++              mainAxisSize: MainAxisSize.min,
++              children: [
++                GsIcon(items[i].$1,
++                    size: 24, color: on ? Gs.onAccent : Colors.white70),
++                if (on) ...[
++                  const SizedBox(width: 6),
++                  Text(items[i].$2,
++                      style: const TextStyle(
++                          color: Gs.onAccent,
++                          fontSize: 13,
++                          fontWeight: FontWeight.w700)),
++                ],
++              ],
++            ),
+           ),
+         ),
+       );
+     }
+ 
+     return Container(
+-      padding: const EdgeInsets.symmetric(horizontal: Gs.m, vertical: Gs.s),
++      padding: const EdgeInsets.all(Gs.s),
+       decoration: BoxDecoration(
+-        color: g.surface,
+-        borderRadius: BorderRadius.circular(32),
+-        border: Border.all(
+-            color: g.line),
++        color: Gs.obsidian,
++        borderRadius: BorderRadius.circular(Gs.pill),
++        border: Border.all(color: const Color(0xFF2D2D2D)),
+         boxShadow: const [
+           BoxShadow(
+-              color: Color(0x1A000000), blurRadius: 24, offset: Offset(0, 8)),
++              color: Color(0x33000000), blurRadius: 24, offset: Offset(0, 8)),
+         ],
+       ),
+-      child: Row(
+-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+-        children: [
+-          item(0),
+-          item(1),
+-          Pressable(
+-            label: 'Create',
+-            onTap: onAdd,
+-            child: CircleAvatar(
+-              radius: 28,
+-              backgroundColor: g.text,
+-              child: GsIcon(GsGlyph.add, size: 28, color: g.bg),
++      child: FittedBox(
++        fit: BoxFit.scaleDown,
++        child: Row(
++          mainAxisSize: MainAxisSize.min,
++          children: [
++            item(0),
++            const SizedBox(width: 4),
++            item(1),
++            const SizedBox(width: 4),
++            Pressable(
++              label: 'Create',
++              onTap: onAdd,
++              child: const CircleAvatar(
++                radius: 24,
++                backgroundColor: Colors.white,
++                child: GsIcon(GsGlyph.add, size: 26, color: Gs.obsidian),
++              ),
++            ),
++            const SizedBox(width: 4),
++            item(2),
++            const SizedBox(width: 4),
++            item(3),
++          ],
++        ),
++      ),
++    );
++  }
++}
++
++/// Grouped slabs: rows sit 3px apart, with large corners on the outside of the
++/// group and small ones between rows.
++class GsGroup extends StatelessWidget {
++  final String? label;
++  final Widget? action;
++  final Color? labelColor;
++  final List<Widget> children;
++  const GsGroup(
++      {super.key,
++      this.label,
++      this.action,
++      this.labelColor,
++      required this.children});
++
++  @override
++  Widget build(BuildContext context) {
++    final g = Gs.of(context);
++    const outer = Radius.circular(Gs.radius), inner = Radius.circular(6);
++    return Column(
++      mainAxisSize: MainAxisSize.min,
++      crossAxisAlignment: CrossAxisAlignment.stretch,
++      children: [
++        if (label != null)
++          Padding(
++            padding: const EdgeInsets.only(bottom: 6),
++            child: Row(
++              children: [
++                Expanded(
++                  child: Text(label!,
++                      maxLines: 1,
++                      overflow: TextOverflow.ellipsis,
++                      style: g.heading.copyWith(color: labelColor)),
++                ),
++                if (action != null) action!,
++              ],
+             ),
+           ),
+-          item(2),
+-          item(3),
++        for (var i = 0; i < children.length; i++) ...[
++          if (i > 0) const SizedBox(height: 3),
++          Material(
++            color: g.surface,
++            clipBehavior: Clip.antiAlias,
++            borderRadius: BorderRadius.vertical(
++              top: i == 0 ? outer : inner,
++              bottom: i == children.length - 1 ? outer : inner,
++            ),
++            child: children[i],
++          ),
+         ],
+-      ),
++      ],
+     );
+   }
+ }
+diff --git a/lib/ui/header.dart b/lib/ui/header.dart
+index d57ef3f..bc5a118 100644
+--- a/lib/ui/header.dart
++++ b/lib/ui/header.dart
+@@ -1,4 +1,6 @@
+ import 'package:flutter/material.dart';
++import 'package:flutter/services.dart';
++import '../theme/app_theme.dart';
+ import 'components.dart';
+ import 'tokens.dart';
+ 
+@@ -25,12 +27,12 @@ class GsHeader extends StatelessWidget {
+   @override
+   Widget build(BuildContext context) {
+     final dark = Gs.of(context).dark;
+-    return Container(
++    final header = Container(
+       width: double.infinity,
+       padding: EdgeInsets.fromLTRB(
+-        20,
++        leading == null ? 20 : 10,
+         MediaQuery.of(context).padding.top + 16,
+-        20,
++        trailing == null ? 20 : 10,
+         20,
+       ),
+       decoration: BoxDecoration(
+@@ -87,59 +89,12 @@ class GsHeader extends StatelessWidget {
+         ],
+       ),
+     );
+-  }
+-}
+-
+-/// Filter chips for use inside [GsHeader.bottom]: the selected chip is an
+-/// orange pill, the others are dark translucent pills.
+-class GsHeaderChips extends StatelessWidget {
+-  final List<String> labels;
+-  final int selected;
+-  final ValueChanged<int> onChanged;
+-
+-  const GsHeaderChips({
+-    super.key,
+-    required this.labels,
+-    required this.selected,
+-    required this.onChanged,
+-  });
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    return SingleChildScrollView(
+-      scrollDirection: Axis.horizontal,
+-      child: Row(
+-        children: [
+-          for (var i = 0; i < labels.length; i++) ...[
+-            if (i > 0) const SizedBox(width: 10),
+-            Pressable(
+-              label: labels[i],
+-              onTap: () => onChanged(i),
+-              child: Container(
+-                padding:
+-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+-                decoration: BoxDecoration(
+-                  color: i == selected
+-                      ? Gs.accent
+-                      : Colors.white.withOpacity(0.10),
+-                  borderRadius: BorderRadius.circular(100),
+-                ),
+-                child: Text(
+-                  labels[i],
+-                  style: TextStyle(
+-                    fontSize: 15,
+-                    fontWeight:
+-                        i == selected ? FontWeight.w700 : FontWeight.w500,
+-                    color: i == selected
+-                        ? Colors.white
+-                        : Colors.white.withOpacity(0.72),
+-                  ),
+-                ),
+-              ),
+-            ),
+-          ],
+-        ],
+-      ),
++    // Dark theme inside, so icons, search fields and segments stay legible
++    // on the obsidian surface; light status bar icons to match.
++    return AnnotatedRegion<SystemUiOverlayStyle>(
++      value: SystemUiOverlayStyle.light,
++      child: Theme(data: AppTheme.darkTheme, child: header),
+     );
+   }
+ }
++
+diff --git a/lib/ui/shell.dart b/lib/ui/shell.dart
+index 38dd14e..ab92623 100644
+--- a/lib/ui/shell.dart
++++ b/lib/ui/shell.dart
+@@ -2,41 +2,10 @@ import 'dart:async';
+ import 'package:flutter/material.dart';
+ import 'package:flutter/services.dart';
+ import 'components.dart';
++import 'header.dart';
+ import 'tokens.dart';
+ import 'icons.dart';
+ 
+-/// Top bar: back button, title, optional action buttons.
+-/// Use as the first child of a SafeArea Column, or via [GsScaffold].
+-class GsTopBar extends StatelessWidget {
+-  final String title;
+-  final List<Widget> actions;
+-  final bool showBack;
+-  const GsTopBar(this.title,
+-      {super.key, this.actions = const [], this.showBack = true});
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    final g = Gs.of(context);
+-    return Padding(
+-      padding: const EdgeInsets.fromLTRB(Gs.s, Gs.s, Gs.s, Gs.s),
+-      child: Row(
+-        children: [
+-          if (showBack && Navigator.of(context).canPop())
+-            GsIconButton(GsGlyph.back,
+-                label: 'Back', onTap: () => Navigator.maybePop(context))
+-          else
+-            const SizedBox(width: Gs.m),
+-          Expanded(
+-            child: Text(title,
+-                maxLines: 1, overflow: TextOverflow.ellipsis, style: g.heading),
+-          ),
+-          ...actions,
+-        ],
+-      ),
+-    );
+-  }
+-}
+-
+ /// Screen frame: background, safe area, top bar, body.
+ class GsScaffold extends StatelessWidget {
+   final String title;
+@@ -54,14 +23,35 @@ class GsScaffold extends StatelessWidget {
+   @override
+   Widget build(BuildContext context) => Scaffold(
+         backgroundColor: Gs.of(context).bg,
+-        body: SafeArea(
+-          child: Column(
+-            children: [
+-              GsTopBar(title, actions: actions),
+-              Expanded(child: body),
+-              if (bottom != null) bottom!,
+-            ],
+-          ),
++        body: Column(
++          children: [
++            GsHeader(
++              title: title,
++              leading: Navigator.of(context).canPop()
++                  ? GsIconButton(GsGlyph.back,
++                      label: 'Back',
++                      color: Colors.white,
++                      onTap: () => Navigator.maybePop(context))
++                  : null,
++              trailing: actions.isEmpty
++                  ? null
++                  : Builder(
++                      builder: (_) => Row(
++                          mainAxisSize: MainAxisSize.min, children: actions)),
++            ),
++            const SizedBox(height: Gs.m),
++            Expanded(
++              child: SafeArea(
++                top: false,
++                child: Column(
++                  children: [
++                    Expanded(child: body),
++                    if (bottom != null) bottom!,
++                  ],
++                ),
++              ),
++            ),
++          ],
+         ),
+       );
+ }

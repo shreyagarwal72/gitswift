@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
 import '../ui/components.dart';
+import '../ui/header.dart';
 import '../ui/controls.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
@@ -31,9 +32,11 @@ class ProfileScreen extends StatelessWidget {
     final g = Gs.of(context);
     return Scaffold(
       backgroundColor: g.bg,
-      body: SafeArea(
-        bottom: false,
-        child: FutureBuilder<Map<String, dynamic>>(
+      body: Column(
+        children: [
+          const GsHeader(title: 'Profile', titleSize: 32),
+          Expanded(
+            child: FutureBuilder<Map<String, dynamic>>(
           future: github.getAuthenticatedUser(),
           builder: (context, snapshot) {
             final user = snapshot.data ?? {};
@@ -94,8 +97,10 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: Gs.m),
+                GsGroup(
+                  label: 'Your work',
+                  children: [
                 GsRow(
-                  card: true,
                   glyph: GsGlyph.apps,
                   iconColor: Gs.accent,
                   title: 'Apps',
@@ -106,9 +111,7 @@ class ProfileScreen extends StatelessWidget {
                     );
                   },
                 ),
-                const SizedBox(height: Gs.s),
                 GsRow(
-                  card: true,
                   glyph: GsGlyph.work,
                   iconColor: Gs.accent,
                   title: 'My Work',
@@ -119,9 +122,7 @@ class ProfileScreen extends StatelessWidget {
                     );
                   },
                 ),
-                const SizedBox(height: Gs.s),
                 GsRow(
-                  card: true,
                   glyph: GsGlyph.code,
                   iconColor: Gs.accent,
                   title: 'My Gists',
@@ -132,58 +133,50 @@ class ProfileScreen extends StatelessWidget {
                     );
                   },
                 ),
-                const SizedBox(height: Gs.s),
-                ValueListenableBuilder<ThemeMode>(
-                  valueListenable: AppTheme.themeMode,
-                  builder: (_, mode, __) {
-                    return GsGroupCard(
-                      children: [
-                        GsToggleRow(
+                  ],
+                ),
+                const SizedBox(height: Gs.l),
+                FutureBuilder<List<AuthAccount>>(
+                  future: AuthService().getAccounts(),
+                  builder: (context, accounts) => GsGroup(
+                    label: 'Settings',
+                    children: [
+                      ValueListenableBuilder<ThemeMode>(
+                        valueListenable: AppTheme.themeMode,
+                        builder: (_, mode, __) => GsToggleRow(
                           glyph: GsGlyph.moon,
                           title: 'Obsidian Dark Mode',
                           value: mode == ThemeMode.dark,
                           onChanged: AppTheme.setDark,
                         ),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: Gs.s),
-                FutureBuilder<List<AuthAccount>>(
-                  future: AuthService().getAccounts(),
-                  builder: (context, accounts) => Column(
-                    children: [
+                      ),
                       for (final a in accounts.data ?? <AuthAccount>[])
-                        if (a.username != user['login']) ...[
+                        if (a.username != user['login'])
                           GsRow(
-                            card: true,
                             glyph: GsGlyph.switchAccount,
                             title: 'Switch to ${a.username}',
                             onTap: () => onSwitchAccount(a),
                           ),
-                          const SizedBox(height: Gs.s),
-                        ],
                       GsRow(
-                        card: true,
                         glyph: GsGlyph.userAdd,
                         title: 'Add account',
                         onTap: onAddAccount,
                       ),
+                      GsRow(
+                        glyph: GsGlyph.logout,
+                        iconColor: Gs.danger,
+                        title: 'Sign Out',
+                        onTap: onSignOut,
+                      ),
                     ],
                   ),
-                ),
-                const SizedBox(height: Gs.s),
-                GsRow(
-                  card: true,
-                  glyph: GsGlyph.logout,
-                  iconColor: Gs.danger,
-                  title: 'Sign Out',
-                  onTap: onSignOut,
                 ),
               ],
             );
           },
         ),
+      ),
+        ],
       ),
     );
   }

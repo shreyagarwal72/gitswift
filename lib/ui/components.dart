@@ -313,7 +313,9 @@ class GsState extends StatelessWidget {
       );
 }
 
-Future<T?> showGsSheet<T>(BuildContext context, Widget child) =>
+/// [title] switches to the obsidian sheet with a drag handle and heading.
+Future<T?> showGsSheet<T>(BuildContext context, Widget child,
+        {String? title}) =>
     showGeneralDialog<T>(
       context: context,
       barrierDismissible: true,
@@ -327,14 +329,42 @@ Future<T?> showGsSheet<T>(BuildContext context, Widget child) =>
       pageBuilder: (context, _, __) => Align(
         alignment: Alignment.bottomCenter,
         child: Material(
-          color: Gs.of(context).surface,
+          color: title == null ? Gs.of(context).surface : Gs.obsidian,
           borderRadius:
-              const BorderRadius.vertical(top: Radius.circular(Gs.radius)),
+              const BorderRadius.vertical(top: Radius.circular(28)),
           child: SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(Gs.l),
-              child: SizedBox(width: double.infinity, child: child),
+              child: SizedBox(
+                width: double.infinity,
+                child: title == null
+                    ? child
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 48,
+                              height: 5,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF777777),
+                                borderRadius: BorderRadius.circular(Gs.pill),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: Gs.m),
+                          Text(title,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800)),
+                          const SizedBox(height: Gs.m),
+                          child,
+                        ],
+                      ),
+              ),
             ),
           ),
         ),
@@ -525,72 +555,140 @@ class GsDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g = Gs.of(context);
     const items = [
       (GsGlyph.home, 'Home'),
       (GsGlyph.search, 'Explore'),
       (GsGlyph.bell, 'Inbox'),
       (GsGlyph.person, 'Profile'),
     ];
+    // The active tab stretches into an orange pill with its label.
     Widget item(int i) {
       final on = i == selected;
       return Pressable(
         label: items[i].$2,
         onTap: () => onChanged(i),
-        child: SizedBox(
-          width: 52,
-          height: 52,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              GsIcon(items[i].$1,
-                  size: 26, color: on ? Gs.accent : g.muted),
-              const SizedBox(height: 3),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: on ? Gs.accent : Colors.transparent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          height: 48,
+          padding: EdgeInsets.symmetric(horizontal: on ? 14 : 11),
+          decoration: BoxDecoration(
+            color: on ? Gs.accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(Gs.pill),
+          ),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GsIcon(items[i].$1,
+                    size: 24, color: on ? Gs.onAccent : Colors.white70),
+                if (on) ...[
+                  const SizedBox(width: 6),
+                  Text(items[i].$2,
+                      style: const TextStyle(
+                          color: Gs.onAccent,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700)),
+                ],
+              ],
+            ),
           ),
         ),
       );
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Gs.m, vertical: Gs.s),
+      padding: const EdgeInsets.all(Gs.s),
       decoration: BoxDecoration(
-        color: g.surface,
-        borderRadius: BorderRadius.circular(32),
-        border: Border.all(
-            color: g.line),
+        color: Gs.obsidian,
+        borderRadius: BorderRadius.circular(Gs.pill),
+        border: Border.all(color: const Color(0xFF2D2D2D)),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x1A000000), blurRadius: 24, offset: Offset(0, 8)),
+              color: Color(0x33000000), blurRadius: 24, offset: Offset(0, 8)),
         ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          item(0),
-          item(1),
-          Pressable(
-            label: 'Create',
-            onTap: onAdd,
-            child: CircleAvatar(
-              radius: 28,
-              backgroundColor: g.text,
-              child: GsIcon(GsGlyph.add, size: 28, color: g.bg),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            item(0),
+            const SizedBox(width: 4),
+            item(1),
+            const SizedBox(width: 4),
+            Pressable(
+              label: 'Create',
+              onTap: onAdd,
+              child: const CircleAvatar(
+                radius: 24,
+                backgroundColor: Colors.white,
+                child: GsIcon(GsGlyph.add, size: 26, color: Gs.obsidian),
+              ),
+            ),
+            const SizedBox(width: 4),
+            item(2),
+            const SizedBox(width: 4),
+            item(3),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Grouped slabs: rows sit 3px apart, with large corners on the outside of the
+/// group and small ones between rows.
+class GsGroup extends StatelessWidget {
+  final String? label;
+  final Widget? action;
+  final Color? labelColor;
+  final List<Widget> children;
+  const GsGroup(
+      {super.key,
+      this.label,
+      this.action,
+      this.labelColor,
+      required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    const outer = Radius.circular(Gs.radius), inner = Radius.circular(6);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (label != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(label!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: g.heading.copyWith(color: labelColor)),
+                ),
+                if (action != null) action!,
+              ],
             ),
           ),
-          item(2),
-          item(3),
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(height: 3),
+          Material(
+            color: g.surface,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: BorderRadius.vertical(
+              top: i == 0 ? outer : inner,
+              bottom: i == children.length - 1 ? outer : inner,
+            ),
+            child: children[i],
+          ),
         ],
-      ),
+      ],
     );
   }
 }

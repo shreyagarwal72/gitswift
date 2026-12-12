@@ -3,6 +3,7 @@ import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/controls.dart';
+import '../ui/header.dart';
 import '../ui/icons.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
@@ -51,12 +52,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final g = Gs.of(context);
     return Scaffold(
       backgroundColor: g.bg,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
+      body: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildHeader(g),
+            _buildHeader(),
+            const SizedBox(height: Gs.m),
             Expanded(
               child: FutureBuilder<List<Map<String, dynamic>>>(
                 future: _reposFuture,
@@ -103,26 +103,46 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         stars: (raw['stargazers_count'] ?? 0) as int,
                         forks: (raw['forks_count'] ?? 0) as int,
                       );
-                      return _buildRepoCard(g, repo);
+                      return Dismissible(
+                        key: ValueKey(repo.fullName),
+                        direction: DismissDirection.startToEnd,
+                        background: Container(
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.only(left: Gs.l),
+                          decoration: BoxDecoration(
+                            color: Gs.accent,
+                            borderRadius: BorderRadius.circular(Gs.radius),
+                          ),
+                          child: const GsIcon(GsGlyph.star,
+                              color: Gs.onAccent),
+                        ),
+                        // Star, then snap the card back into the list.
+                        confirmDismiss: (_) async {
+                          await runAction(
+                            context,
+                            () => _gh.starRepo(repo.owner, repo.name),
+                            success: 'Starred ${repo.fullName}',
+                          );
+                          return false;
+                        },
+                        child: _buildRepoCard(g, repo),
+                      );
                     },
                   );
                 },
               ),
             ),
           ],
-        ),
       ),
     );
   }
 
-  Widget _buildHeader(Gs g) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Gs.l, Gs.l, Gs.l, Gs.m),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildHeader() {
+    return GsHeader(
+      title: 'Explore Repos',
+      titleSize: 32,
+      bottom: Column(
         children: [
-          Text('Explore Repos', style: g.title),
-          const SizedBox(height: Gs.m),
           GsSearchField(
             controller: _searchController,
             hint: 'Search GitHub repositories...',

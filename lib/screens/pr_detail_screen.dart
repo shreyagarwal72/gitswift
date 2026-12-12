@@ -106,62 +106,7 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
                   itemCount: files.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
-                    final f = files[index];
-                    final patch = (f['patch'] ?? '').toString();
-                    return Container(
-                      decoration: BoxDecoration(
-                        color: g.surface,
-                        borderRadius: BorderRadius.circular(Gs.radius),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(Gs.m),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    (f['filename'] ?? '').toString(),
-                                    style: g.code
-                                        .copyWith(fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                                Text(
-                                  '+${f['additions'] ?? 0} -${f['deletions'] ?? 0}',
-                                  style:
-                                      g.code.copyWith(color: g.accentText),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (patch.isNotEmpty)
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.fromLTRB(
-                                  Gs.m, 0, Gs.m, Gs.m),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: patch.split('\n').map((line) {
-                                  final isAdd = line.startsWith('+');
-                                  final isDel = line.startsWith('-');
-                                  return Text(
-                                    line,
-                                    style: g.code.copyWith(
-                                      fontSize: 11.5,
-                                      color: isAdd
-                                          ? const Color(0xFF22C55E)
-                                          : isDel
-                                              ? Gs.danger
-                                              : g.muted,
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-                        ],
-                      ),
-                    );
+                    return _DiffFile(file: files[index]);
                   },
                 );
               },
@@ -200,6 +145,83 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// One changed file as a slab that folds its diff away when tapped.
+class _DiffFile extends StatefulWidget {
+  final Map<String, dynamic> file;
+  const _DiffFile({required this.file});
+
+  @override
+  State<_DiffFile> createState() => _DiffFileState();
+}
+
+class _DiffFileState extends State<_DiffFile>
+    with AutomaticKeepAliveClientMixin {
+  bool _open = true;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final g = Gs.of(context);
+    final f = widget.file;
+    final patch = (f['patch'] ?? '').toString();
+    return Container(
+      decoration: BoxDecoration(
+        color: g.surface,
+        borderRadius: BorderRadius.circular(Gs.radius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Pressable(
+            label: '${_open ? 'Collapse' : 'Expand'} ${f['filename']}',
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.all(Gs.m),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text((f['filename'] ?? '').toString(),
+                        style: g.code.copyWith(fontWeight: FontWeight.w600)),
+                  ),
+                  Text('+${f['additions'] ?? 0}',
+                      style: g.code.copyWith(color: const Color(0xFF16A34A))),
+                  const SizedBox(width: Gs.s),
+                  Text('-${f['deletions'] ?? 0}',
+                      style: g.code.copyWith(color: Gs.danger)),
+                ],
+              ),
+            ),
+          ),
+          if (_open && patch.isNotEmpty)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(Gs.m, 0, Gs.m, Gs.m),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: patch.split('\n').map((line) {
+                  return Text(
+                    line,
+                    style: g.code.copyWith(
+                      fontSize: 11.5,
+                      color: line.startsWith('+')
+                          ? const Color(0xFF22C55E)
+                          : line.startsWith('-')
+                              ? Gs.danger
+                              : g.muted,
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+        ],
       ),
     );
   }

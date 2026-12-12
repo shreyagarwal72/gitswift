@@ -3,6 +3,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
+import '../ui/header.dart';
 import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
@@ -95,19 +96,21 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
       ConstrainedBox(
         constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.6),
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final b in branches)
-              GsRow(
-                glyph: GsGlyph.branch,
-                iconColor: b['name'] == _branch ? Gs.accent : null,
-                title: b['name'].toString(),
-                onTap: () => Navigator.pop(context, b['name'].toString()),
-              ),
-          ],
+        child: SingleChildScrollView(
+          child: GsGroup(
+            children: [
+              for (final b in branches)
+                GsRow(
+                  glyph: GsGlyph.branch,
+                  iconColor: b['name'] == _branch ? Gs.accent : null,
+                  title: b['name'].toString(),
+                  onTap: () => Navigator.pop(context, b['name'].toString()),
+                ),
+            ],
+          ),
         ),
       ),
+      title: 'Switch branch',
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -176,8 +179,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   void _showMenu() {
     showGsSheet(
       context,
-      Column(
-        mainAxisSize: MainAxisSize.min,
+      GsGroup(
         children: [
           GsRow(
             glyph: GsGlyph.noteAdd,
@@ -205,6 +207,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
           ),
         ],
       ),
+      title: _name,
     );
   }
 
@@ -215,30 +218,33 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     return Scaffold(
       backgroundColor: g.bg,
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Gs.s, Gs.s, Gs.s, 0),
-              child: Row(
+            GsHeader(
+              title: widget.repo.name,
+              subtitle: widget.repo.owner,
+              leading: GsIconButton(GsGlyph.back,
+                  label: 'Back',
+                  color: Colors.white,
+                  onTap: () => Navigator.maybePop(context)),
+              bottom: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  GsIconButton(GsGlyph.back,
-                      label: 'Back', onTap: () => Navigator.maybePop(context)),
-                  Expanded(
-                    child: Text(widget.repo.fullName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: g.heading),
-                  ),
                   GsIconButton(GsGlyph.upload,
-                      label: 'Upload file', onTap: _openUpload),
+                      label: 'Upload file',
+                      color: Colors.white,
+                      onTap: _openUpload),
                   GsIconButton(GsGlyph.star,
                       label: _starred ? 'Unstar' : 'Star',
-                      color: _starred ? Gs.accent : null,
+                      color: _starred ? Gs.accent : Colors.white,
                       onTap: _toggleStar),
                   GsIconButton(GsGlyph.branch,
-                      label: 'Branch', onTap: _pickBranch),
+                      label: 'Branch',
+                      color: Colors.white,
+                      onTap: _pickBranch),
                   GsIconButton(GsGlyph.more,
-                      label: 'More', onTap: _showMenu),
+                      label: 'More', color: Colors.white, onTap: _showMenu),
                 ],
               ),
             ),

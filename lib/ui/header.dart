@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../theme/app_theme.dart';
 import 'components.dart';
 import 'tokens.dart';
 
@@ -25,12 +27,12 @@ class GsHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Gs.of(context).dark;
-    return Container(
+    final header = Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-        20,
+        leading == null ? 20 : 10,
         MediaQuery.of(context).padding.top + 16,
-        20,
+        trailing == null ? 20 : 10,
         20,
       ),
       decoration: BoxDecoration(
@@ -87,59 +89,12 @@ class GsHeader extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-/// Filter chips for use inside [GsHeader.bottom]: the selected chip is an
-/// orange pill, the others are dark translucent pills.
-class GsHeaderChips extends StatelessWidget {
-  final List<String> labels;
-  final int selected;
-  final ValueChanged<int> onChanged;
-
-  const GsHeaderChips({
-    super.key,
-    required this.labels,
-    required this.selected,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (var i = 0; i < labels.length; i++) ...[
-            if (i > 0) const SizedBox(width: 10),
-            Pressable(
-              label: labels[i],
-              onTap: () => onChanged(i),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-                decoration: BoxDecoration(
-                  color: i == selected
-                      ? Gs.accent
-                      : Colors.white.withOpacity(0.10),
-                  borderRadius: BorderRadius.circular(100),
-                ),
-                child: Text(
-                  labels[i],
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight:
-                        i == selected ? FontWeight.w700 : FontWeight.w500,
-                    color: i == selected
-                        ? Colors.white
-                        : Colors.white.withOpacity(0.72),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
+    // Dark theme inside, so icons, search fields and segments stay legible
+    // on the obsidian surface; light status bar icons to match.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Theme(data: AppTheme.darkTheme, child: header),
     );
   }
 }
+

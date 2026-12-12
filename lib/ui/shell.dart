@@ -2,40 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'components.dart';
+import 'header.dart';
 import 'tokens.dart';
 import 'icons.dart';
-
-/// Top bar: back button, title, optional action buttons.
-/// Use as the first child of a SafeArea Column, or via [GsScaffold].
-class GsTopBar extends StatelessWidget {
-  final String title;
-  final List<Widget> actions;
-  final bool showBack;
-  const GsTopBar(this.title,
-      {super.key, this.actions = const [], this.showBack = true});
-
-  @override
-  Widget build(BuildContext context) {
-    final g = Gs.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Gs.s, Gs.s, Gs.s, Gs.s),
-      child: Row(
-        children: [
-          if (showBack && Navigator.of(context).canPop())
-            GsIconButton(GsGlyph.back,
-                label: 'Back', onTap: () => Navigator.maybePop(context))
-          else
-            const SizedBox(width: Gs.m),
-          Expanded(
-            child: Text(title,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: g.heading),
-          ),
-          ...actions,
-        ],
-      ),
-    );
-  }
-}
 
 /// Screen frame: background, safe area, top bar, body.
 class GsScaffold extends StatelessWidget {
@@ -54,14 +23,35 @@ class GsScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Gs.of(context).bg,
-        body: SafeArea(
-          child: Column(
-            children: [
-              GsTopBar(title, actions: actions),
-              Expanded(child: body),
-              if (bottom != null) bottom!,
-            ],
-          ),
+        body: Column(
+          children: [
+            GsHeader(
+              title: title,
+              leading: Navigator.of(context).canPop()
+                  ? GsIconButton(GsGlyph.back,
+                      label: 'Back',
+                      color: Colors.white,
+                      onTap: () => Navigator.maybePop(context))
+                  : null,
+              trailing: actions.isEmpty
+                  ? null
+                  : Builder(
+                      builder: (_) => Row(
+                          mainAxisSize: MainAxisSize.min, children: actions)),
+            ),
+            const SizedBox(height: Gs.m),
+            Expanded(
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  children: [
+                    Expanded(child: body),
+                    if (bottom != null) bottom!,
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       );
 }

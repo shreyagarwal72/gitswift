@@ -1,5 +1,6 @@
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'models/github_models.dart';
 import 'screens/explore_screen.dart';
 import 'screens/home_screen.dart';
@@ -183,6 +184,7 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
   int _reloads = 0;
+  bool _dockVisible = true;
 
   @override
   Widget build(BuildContext context) {
@@ -202,7 +204,18 @@ class _MainShellState extends State<MainShell> {
       backgroundColor: Gs.of(context).bg,
       body: Stack(
         children: [
-          AnimatedSwitcher(
+          // Hide the dock while reading down a list; bring it back on the
+          // way up. Horizontal scrollers are ignored.
+          NotificationListener<UserScrollNotification>(
+            onNotification: (n) {
+              if (n.metrics.axis != Axis.vertical) return false;
+              final d = n.direction;
+              if (d == ScrollDirection.idle) return false;
+              final show = d == ScrollDirection.forward;
+              if (show != _dockVisible) setState(() => _dockVisible = show);
+              return false;
+            },
+            child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 220),
             switchInCurve: Curves.easeOutCubic,
             transitionBuilder: (child, anim) => FadeTransition(
@@ -217,11 +230,17 @@ class _MainShellState extends State<MainShell> {
               child: screens[_currentIndex],
             ),
           ),
+          ),
           Positioned(
             left: 20,
             right: 20,
             bottom: MediaQuery.of(context).padding.bottom + 14,
-            child: _buildFloatingBottomBar(),
+            child: AnimatedSlide(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              offset: _dockVisible ? Offset.zero : const Offset(0, 2),
+              child: _buildFloatingBottomBar(),
+            ),
           ),
         ],
       ),
@@ -231,7 +250,10 @@ class _MainShellState extends State<MainShell> {
   Widget _buildFloatingBottomBar() {
     return GsDock(
       selected: _currentIndex,
-      onChanged: (i) => setState(() => _currentIndex = i),
+      onChanged: (i) => setState(() {
+        _currentIndex = i;
+        _dockVisible = true;
+      }),
       onAdd: _showQuickCreate,
     );
   }

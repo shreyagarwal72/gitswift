@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
+import '../ui/header.dart';
 import '../ui/controls.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
@@ -54,20 +55,21 @@ class _HomeScreenState extends State<HomeScreen> {
     final g = Gs.of(context);
     return Scaffold(
       backgroundColor: g.bg,
-      body: SafeArea(
-        bottom: false,
-        child: GsRefresh(
+      body: Column(
+        children: [
+          FutureBuilder<Map<String, dynamic>>(
+            future: _userFuture,
+            builder: (context, snap) => GsHeader(
+              title: 'Hello, ${snap.data?['login'] ?? 'Dev'}',
+              titleSize: 32,
+            ),
+          ),
+          Expanded(
+            child: GsRefresh(
           onRefresh: _refresh,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(Gs.l, Gs.l, Gs.l, 120),
             children: [
-              FutureBuilder<Map<String, dynamic>>(
-                future: _userFuture,
-                builder: (context, snap) => Text(
-                    'Hello, ${snap.data?['login'] ?? 'Dev'}',
-                    style: g.title),
-              ),
-              const SizedBox(height: Gs.l),
               Text('Your repositories', style: g.heading),
               const SizedBox(height: Gs.m),
               _buildRepos(),
@@ -84,6 +86,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
+      ),
+        ],
       ),
     );
   }
