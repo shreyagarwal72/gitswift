@@ -3,6 +3,7 @@ import 'screens/explore_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/notifications_screen.dart';
+import 'screens/profile_screen.dart';
 import 'services/auth_service.dart';
 import 'services/github_service.dart';
 import 'theme/app_theme.dart';
@@ -92,6 +93,7 @@ class _MainShellState extends State<MainShell> {
       const HomeScreen(),
       const ExploreScreen(),
       NotificationsScreen(github: widget.github),
+      ProfileScreen(github: widget.github, onSignOut: widget.onSignOut),
     ];
 
     return Scaffold(
@@ -148,14 +150,7 @@ class _MainShellState extends State<MainShell> {
             ),
           ),
           _navItem(Icons.notifications_none_rounded, 2),
-          GestureDetector(
-            onTap: widget.onSignOut,
-            child: const Icon(
-              Icons.logout_rounded,
-              color: AppColors.textSecondary,
-              size: 22,
-            ),
-          ),
+          _navItem(Icons.person_outline_rounded, 3),
         ],
       ),
     );
