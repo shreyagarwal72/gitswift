@@ -358,5 +358,33 @@ class GitHubService {
     return List<Map<String, dynamic>>.from(res.data);
   }
 
+  Future<List<Map<String, dynamic>>> getUserOrgs() async {
+    final res = await _dio.get('/user/orgs');
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  Future<List<Map<String, dynamic>>> getBranches(
+      String owner, String repo) async {
+    final res = await _dio.get(
+      '/repos/$owner/$repo/branches',
+      queryParameters: {'per_page': 30},
+    );
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  Future<void> createPullRequest({
+    required String owner,
+    required String repo,
+    required String title,
+    required String head,
+    required String base,
+    String body = '',
+  }) async {
+    await _dio.post(
+      '/repos/$owner/$repo/pulls',
+      data: {'title': title, 'head': head, 'base': base, 'body': body},
+    );
+  }
+
   void clearSessionCache() => _cache.clear();
 }
