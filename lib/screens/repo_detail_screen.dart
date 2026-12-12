@@ -1,11 +1,38 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../models/github_models.dart';
+import '../services/github_service.dart';
 import '../theme/app_theme.dart';
+import 'actions_screen.dart';
+import 'code_viewer_screen.dart';
 
-class RepoDetailScreen extends StatelessWidget {
+class RepoDetailScreen extends StatefulWidget {
   final RepoItem repo;
+  final GitHubService? github;
 
-  const RepoDetailScreen({super.key, required this.repo});
+  const RepoDetailScreen({super.key, required this.repo, this.github});
+
+  @override
+  State<RepoDetailScreen> createState() => _RepoDetailScreenState();
+}
+
+class _RepoDetailScreenState extends State<RepoDetailScreen>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  late GitHubService _gh;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _gh = widget.github ?? GitHubService();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -15,90 +42,212 @@ class RepoDetailScreen extends StatelessWidget {
         backgroundColor: AppColors.obsidian,
         foregroundColor: AppColors.white,
         title: Text(
-          repo.fullName,
+          widget.repo.fullName,
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         actions: [
           IconButton(
-            onPressed: () {},
+            tooltip: 'Star',
+            onPressed: () async {
+              await _gh.starRepo(widget.repo.owner, widget.repo.name);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Starred repository')),
+                );
+              }
+            },
             icon: const Icon(Icons.star_border_rounded),
           ),
         ],
+        bottom: TabBar(
+          controller: _tabController,
+          indicatorColor: AppColors.orange,
+          labelColor: AppColors.white,
+          unselectedLabelColor: const Color(0xFF9CA3AF),
+          tabs: const [
+            Tab(text: 'Code'),
+            Tab(text: 'PRs & Issues'),
+            Tab(text: 'Actions'),
+          ],
+        ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+      body: TabBarView(
+        controller: _tabController,
         children: [
-          Text(
-            repo.description,
-            style: const TextStyle(
-              fontSize: 15,
-              color: AppColors.textPrimary,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              _statChip(Icons.star_rounded, '${repo.stars} Stars',
-                  AppColors.orangeSoft, AppColors.orange),
-              const SizedBox(width: 10),
-              _statChip(Icons.call_split_rounded, '${repo.forks} Forks',
-                  AppColors.cardSurface, AppColors.textPrimary),
-            ],
-          ),
-          const SizedBox(height: 24),
-          const Text(
-            'README.md',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.cardSurface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Text(
-              '# ${repo.name}\n\n${repo.description}\n\nBuilt with GitSwift.',
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 13,
-                color: AppColors.textPrimary,
-                height: 1.5,
-              ),
-            ),
+          _buildCodeTab(),
+          _buildIssuesPrsTab(),
+          ActionsScreen(
+            github: _gh,
+            owner: widget.repo.owner,
+            repo: widget.repo.name,
           ),
         ],
       ),
     );
   }
 
-  Widget _statChip(IconData icon, String label, Color bg, Color fg) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: fg),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: fg,
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-            ),
+  Widget _buildCodeTab() {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Text(
+          widget.repo.description,
+          style: const TextStyle(
+            fontSize: 15,
+            color: AppColors.textPrimary,
+            height: 1.4,
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'Files',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        FutureBuilder<List<Map<String, dynamic>>>(
+          future: _gh.getRepoContents(widget.repo.owner, widget.repo.name),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.orange),
+                ),
+              );
+            }
+            final files = snapshot.data ?? [];
+            if (files.isEmpty) {
+              return const Text('No files loaded.',
+                  style: TextStyle(color: AppColors.textSecondary));
+            }
+            return Column(
+              children: files.take(15).map((f) {
+                final isDir = f['type'] == 'dir';
+                final name = (f['name'] ?? '').toString();
+                final path = (f['path'] ?? '').toString();
+                return ListTile(
+                  dense: true,
+                  leading: Icon(
+                    isDir ? Icons.folder_rounded : Icons.insert_drive_file_outlined,
+                    color: isDir ? AppColors.orange : AppColors.textSecondary,
+                    size: 20,
+                  ),
+                  title: Text(
+                    name,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 13,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  onTap: isDir
+                      ? null
+                      : () async {
+                          final content = await _gh.getFileContent(
+                            widget.repo.owner,
+                            widget.repo.name,
+                            path,
+                          );
+                          if (!mounted) return;
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => CodeViewerScreen(
+                                fileName: name,
+                                content: content,
+                              ),
+                            ),
+                          );
+                        },
+                );
+              }).toList(),
+            );
+          },
+        ),
+        const SizedBox(height: 20),
+        const Text(
+          'README.md',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 10),
+        FutureBuilder<String>(
+          future: _gh.getRepoReadme(widget.repo.owner, widget.repo.name),
+          builder: (context, snapshot) {
+            final md = snapshot.data ?? '# ${widget.repo.name}\n\n${widget.repo.description}';
+            return Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.cardSurface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: MarkdownBody(data: md),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildIssuesPrsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _gh.getIssues(widget.repo.owner, widget.repo.name),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.orange),
+          );
+        }
+        final items = snapshot.data ?? [];
+        if (items.isEmpty) {
+          return const Center(
+            child: Text('No open issues or PRs',
+                style: TextStyle(color: AppColors.textSecondary)),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(20),
+          itemCount: items.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final item = items[index];
+            final isPr = item['pull_request'] != null;
+            return ListTile(
+              tileColor: AppColors.cardSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              leading: Icon(
+                isPr ? Icons.call_split_rounded : Icons.adjust_rounded,
+                color: isPr ? AppColors.orange : AppColors.issuePurple,
+              ),
+              title: Text(
+                (item['title'] ?? '').toString(),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              subtitle: Text(
+                '#${item['number']} • ${item['state']}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

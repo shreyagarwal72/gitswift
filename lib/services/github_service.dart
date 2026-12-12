@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'cache_service.dart';
 
@@ -21,7 +22,8 @@ class GitHubService {
           ),
         );
 
-  Future<Map<String, dynamic>> getAuthenticatedUser({bool refresh = false}) async {
+  Future<Map<String, dynamic>> getAuthenticatedUser(
+      {bool refresh = false}) async {
     const key = 'auth_user';
     if (!refresh) {
       final cached = _cache.get<Map<String, dynamic>>(key);
@@ -34,7 +36,7 @@ class GitHubService {
   }
 
   Future<List<Map<String, dynamic>>> getUserRepos({
-    int perPage = 15,
+    int perPage = 25,
     bool refresh = false,
   }) async {
     final key = 'user_repos_$perPage';
@@ -62,11 +64,152 @@ class GitHubService {
     }
     final res = await _dio.get(
       '/search/repositories',
-      queryParameters: {'q': query, 'sort': 'stars', 'per_page': 15},
+      queryParameters: {'q': query, 'sort': 'stars', 'per_page': 20},
     );
     final data = List<Map<String, dynamic>>.from(res.data['items']);
     _cache.set(key, data, ttl: const Duration(minutes: 2));
     return data;
+  }
+
+  Future<List<Map<String, dynamic>>> getNotifications({
+    bool participating = false,
+    bool refresh = false,
+  }) async {
+    final key = 'notifications_$participating';
+    if (!refresh) {
+      final cached = _cache.get<List<Map<String, dynamic>>>(key);
+      if (cached != null) return cached;
+    }
+    final res = await _dio.get(
+      '/notifications',
+      queryParameters: {'participating': participating, 'per_page': 30},
+    );
+    final data = List<Map<String, dynamic>>.from(res.data);
+    _cache.set(key, data, ttl: const Duration(minutes: 1));
+    return data;
+  }
+
+  Future<void> markNotificationRead(String threadId) async {
+    await _dio.patch('/notifications/threads/$threadId');
+    _cache.invalidate('notifications_false');
+    _cache.invalidate('notifications_true');
+  }
+
+  Future<List<Map<String, dynamic>>> getRepoContents(
+    String owner,
+    String repo, {
+    String path = '',
+    String? ref,
+  }) async {
+    final res = await _dio.get(
+      '/repos/$owner/$repo/contents/$path',
+      queryParameters: {if (ref != null) 'ref': ref},
+    );
+    if (res.data is List) {
+      return List<Map<String, dynamic>>.from(res.data);
+    }
+    return [Map<String, dynamic>.from(res.data)];
+  }
+
+  Future<String> getFileContent(
+    String owner,
+    String repo,
+    String path, {
+    String? ref,
+  }) async {
+    final res = await _dio.get(
+      '/repos/$owner/$repo/contents/$path',
+      queryParameters: {if (ref != null) 'ref': ref},
+    );
+    final encoded = (res.data['content'] ?? '').toString().replaceAll('\n', '');
+    if (encoded.isEmpty) return '';
+    return utf8.decode(base64.decode(encoded), allowMalformed: true);
+  }
+
+  Future<String> getRepoReadme(String owner, String repo) async {
+    final key = 'readme_${owner}_$repo';
+    final cached = _cache.get<String>(key);
+    if (cached != null) return cached;
+    final res = await _dio.get('/repos/$owner/$repo/readme');
+    final encoded = (res.data['content'] ?? '').toString().replaceAll('\n', '');
+    final decoded = encoded.isEmpty
+        ? ''
+        : utf8.decode(base64.decode(encoded), allowMalformed: true);
+    _cache.set(key, decoded);
+    return decoded;
+  }
+
+  Future<List<Map<String, dynamic>>> getPullRequests(
+    String owner,
+    String repo, {
+    String state = 'open',
+  }) async {
+    final res = await _dio.get(
+      '/repos/$owner/$repo/pulls',
+      queryParameters: {'state': state, 'per_page': 25},
+    );
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  Future<List<Map<String, dynamic>>> getPullRequestFiles(
+    String owner,
+    String repo,
+    int number,
+  ) async {
+    final res = await _dio.get('/repos/$owner/$repo/pulls/$number/files');
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  Future<void> mergePullRequest(String owner, String repo, int number) async {
+    await _dio.put('/repos/$owner/$repo/pulls/$number/merge');
+  }
+
+  Future<List<Map<String, dynamic>>> getIssues(
+    String owner,
+    String repo, {
+    String state = 'open',
+  }) async {
+    final res = await _dio.get(
+      '/repos/$owner/$repo/issues',
+      queryParameters: {'state': state, 'per_page': 25},
+    );
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  Future<void> createIssue(
+    String owner,
+    String repo,
+    String title,
+    String body,
+  ) async {
+    await _dio.post(
+      '/repos/$owner/$repo/issues',
+      data: {'title': title, 'body': body},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getWorkflowRuns(
+    String owner,
+    String repo,
+  ) async {
+    final res = await _dio.get(
+      '/repos/$owner/$repo/actions/runs',
+      queryParameters: {'per_page': 15},
+    );
+    return List<Map<String, dynamic>>.from(res.data['workflow_runs'] ?? []);
+  }
+
+  Future<void> rerunWorkflow(String owner, String repo, int runId) async {
+    await _dio.post('/repos/$owner/$repo/actions/runs/$runId/rerun');
+  }
+
+  Future<List<Map<String, dynamic>>> getUserGists() async {
+    final res = await _dio.get('/gists', queryParameters: {'per_page': 20});
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  Future<void> starRepo(String owner, String repo) async {
+    await _dio.put('/user/starred/$owner/$repo');
   }
 
   void clearSessionCache() => _cache.clear();

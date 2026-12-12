@@ -1,14 +1,43 @@
 import 'package:flutter/material.dart';
 import 'screens/explore_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/login_screen.dart';
+import 'screens/notifications_screen.dart';
+import 'services/auth_service.dart';
+import 'services/github_service.dart';
 import 'theme/app_theme.dart';
 
 void main() {
   runApp(const GitSwiftApp());
 }
 
-class GitSwiftApp extends StatelessWidget {
+class GitSwiftApp extends StatefulWidget {
   const GitSwiftApp({super.key});
+
+  @override
+  State<GitSwiftApp> createState() => _GitSwiftAppState();
+}
+
+class _GitSwiftAppState extends State<GitSwiftApp> {
+  final _auth = AuthService();
+  String? _token;
+  bool _checkingAuth = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    final token = await _auth.getToken();
+    if (mounted) {
+      setState(() {
+        _token = token;
+        _checkingAuth = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,13 +45,39 @@ class GitSwiftApp extends StatelessWidget {
       title: 'GitSwift',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: const MainShell(),
+      home: _checkingAuth
+          ? const Scaffold(
+              backgroundColor: AppColors.obsidian,
+              body: Center(
+                child: CircularProgressIndicator(color: AppColors.orange),
+              ),
+            )
+          : _token == null
+              ? LoginScreen(
+                  onAuthenticated: (token, _) {
+                    setState(() => _token = token);
+                  },
+                )
+              : MainShell(
+                  github: GitHubService(token: _token),
+                  onSignOut: () async {
+                    await _auth.signOut();
+                    setState(() => _token = null);
+                  },
+                ),
     );
   }
 }
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  final GitHubService github;
+  final VoidCallback onSignOut;
+
+  const MainShell({
+    super.key,
+    required this.github,
+    required this.onSignOut,
+  });
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -31,17 +86,18 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = const [
-    HomeScreen(),
-    ExploreScreen(),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final screens = [
+      const HomeScreen(),
+      const ExploreScreen(),
+      NotificationsScreen(github: widget.github),
+    ];
+
     return Scaffold(
       body: Stack(
         children: [
-          _screens[_currentIndex],
+          screens[_currentIndex],
           Positioned(
             left: 20,
             right: 20,
@@ -91,15 +147,22 @@ class _MainShellState extends State<MainShell> {
                   color: AppColors.white, size: 26),
             ),
           ),
-          _navItem(Icons.notifications_none_rounded, 0),
-          _navItem(Icons.person_outline_rounded, 0),
+          _navItem(Icons.notifications_none_rounded, 2),
+          GestureDetector(
+            onTap: widget.onSignOut,
+            child: const Icon(
+              Icons.logout_rounded,
+              color: AppColors.textSecondary,
+              size: 22,
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _navItem(IconData icon, int index) {
-    final isActive = _currentIndex == index && (index == 0 || index == 1);
+    final isActive = _currentIndex == index;
     return GestureDetector(
       onTap: () => setState(() => _currentIndex = index),
       child: Column(
