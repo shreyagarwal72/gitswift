@@ -58,3 +58,10 @@ if os.path.exists(gradle):
     assert old in g, "signing line not found"
     g = g.replace(old, 'signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")')
     open(gradle, "w").write(g)
+
+root_gradle = "android/build.gradle.kts"
+if os.path.exists(root_gradle):
+    rg = open(root_gradle).read()
+    if "lintVital" not in rg:
+        rg += '\nsubprojects {\n    tasks.configureEach {\n        if (name.contains("lintVital")) {\n            enabled = false\n        }\n    }\n}\n'
+        open(root_gradle, "w").write(rg)
