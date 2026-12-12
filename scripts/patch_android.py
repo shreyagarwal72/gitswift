@@ -46,6 +46,25 @@ if os.path.exists(manifest):
         )
     open(manifest, "w").write(s)
 
+shortcuts_dir = "android/app/src/main/res/xml"
+os.makedirs(shortcuts_dir, exist_ok=True)
+shortcuts_xml = """<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new_issue" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/app_name" android:shortcutLongLabel="New Issue">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://new_issue"/>
+    </shortcut>
+    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="Search" android:shortcutLongLabel="Search GitHub">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://search"/>
+    </shortcut>
+    <shortcut android:shortcutId="notifications" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="Notifications" android:shortcutLongLabel="Notifications">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://notifications"/>
+    </shortcut>
+    <shortcut android:shortcutId="my_work" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="My Work" android:shortcutLongLabel="My Work">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://my_work"/>
+    </shortcut>
+</shortcuts>
+"""
+open(os.path.join(shortcuts_dir, "shortcuts.xml"), "w").write(shortcuts_xml)
+
 gradle = "android/app/build.gradle.kts"
 if os.path.exists(gradle):
     g = open(gradle).read()
@@ -460,3 +479,22 @@ if os.path.exists(manifest):
         )
         s = s.replace("</application>", "    " + receivers + "\n    </application>", 1)
         open(manifest, "w").write(s)
+
+shortcuts_dir = "android/app/src/main/res/xml"
+os.makedirs(shortcuts_dir, exist_ok=True)
+shortcuts_xml = """<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new_issue" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/app_name" android:shortcutLongLabel="New Issue">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://new_issue"/>
+    </shortcut>
+    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="Search" android:shortcutLongLabel="Search GitHub">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://search"/>
+    </shortcut>
+    <shortcut android:shortcutId="notifications" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="Notifications" android:shortcutLongLabel="Notifications">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://notifications"/>
+    </shortcut>
+    <shortcut android:shortcutId="my_work" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="My Work" android:shortcutLongLabel="My Work">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://my_work"/>
+    </shortcut>
+</shortcuts>
+"""
+open(os.path.join(shortcuts_dir, "shortcuts.xml"), "w").write(shortcuts_xml)
