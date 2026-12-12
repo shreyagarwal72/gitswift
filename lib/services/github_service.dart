@@ -429,5 +429,15 @@ class GitHubService {
     );
   }
 
+  Future<Map<String, dynamic>?> getLatestRelease(
+      String owner, String repo) async {
+    try {
+      final res = await _dio.get('/repos/$owner/$repo/releases/latest');
+      return Map<String, dynamic>.from(res.data);
+    } catch (_) {
+      return null;
+    }
+  }
+
   void clearSessionCache() => _cache.clear();
 }
