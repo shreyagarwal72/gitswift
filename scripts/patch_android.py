@@ -19,6 +19,7 @@ if os.path.exists(manifest):
             '</intent-filter>'
         )
         s = s.replace("</activity>", intent + "\n        </activity>", 1)
+    s = s.replace('android:label="gitswift"', 'android:label="GitSwift"')
     open(manifest, "w").write(s)
 
 gradle = "android/app/build.gradle.kts"
