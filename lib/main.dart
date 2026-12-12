@@ -100,7 +100,7 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final screens = [
       HomeScreen(github: widget.github),
-      const ExploreScreen(),
+      ExploreScreen(github: widget.github),
       NotificationsScreen(github: widget.github),
       ProfileScreen(github: widget.github, onSignOut: widget.onSignOut),
     ];
