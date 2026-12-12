@@ -1,4 +1,6 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'screens/explore_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -119,21 +121,25 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildFloatingBottomBar() {
-    return Container(
-      height: 66,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: BoxDecoration(
-        color: AppColors.bg(context),
-        borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: AppColors.borderCol(context)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.obsidian.withOpacity(0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(32),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Container(
+          height: 66,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          decoration: BoxDecoration(
+            color: AppColors.bg(context).withOpacity(0.88),
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: AppColors.borderCol(context)),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.obsidian.withOpacity(0.08),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
-        ],
-      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -195,13 +201,18 @@ class _MainShellState extends State<MainShell> {
           _navItem(Icons.person_outline_rounded, 3),
         ],
       ),
+    ),
+    ),
     );
   }
 
   Widget _navItem(IconData icon, int index) {
     final isActive = _currentIndex == index;
     return GestureDetector(
-      onTap: () => setState(() => _currentIndex = index),
+      onTap: () {
+        HapticFeedback.lightImpact();
+        setState(() => _currentIndex = index);
+      },
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
