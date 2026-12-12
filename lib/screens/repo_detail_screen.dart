@@ -5,6 +5,7 @@ import '../services/github_service.dart';
 import '../theme/app_theme.dart';
 import 'actions_screen.dart';
 import 'code_viewer_screen.dart';
+import 'pr_detail_screen.dart';
 
 class RepoDetailScreen extends StatefulWidget {
   final RepoItem repo;
@@ -244,6 +245,22 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                   color: AppColors.textSecondary,
                 ),
               ),
+              onTap: isPr
+                  ? () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PrDetailScreen(
+                            github: _gh,
+                            owner: widget.repo.owner,
+                            repo: widget.repo.name,
+                            number: item['number'] as int,
+                            title: (item['title'] ?? '').toString(),
+                          ),
+                        ),
+                      );
+                    }
+                  : null,
             );
           },
         );
