@@ -1,3 +1,4 @@
+import 'dart:ui' show PlatformDispatcher;
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'screens/pr_detail_screen.dart';
@@ -11,7 +12,11 @@ import 'screens/notifications_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/repo_detail_screen.dart';
 import 'services/auth_service.dart';
+import 'services/alerts_service.dart';
+import 'services/incoming.dart';
+import 'screens/search_screen.dart';
 import 'services/disk_cache.dart';
+import 'services/error_log.dart';
 import 'services/offline_queue.dart';
 import 'services/update_service.dart';
 import 'widgets/lock_gate.dart';
@@ -23,6 +28,16 @@ import 'widgets/common.dart';
 import 'ui/shell.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  final previous = FlutterError.onError;
+  FlutterError.onError = (details) {
+    ErrorLog.add(details.exception, details.stack);
+    previous?.call(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    ErrorLog.add(error, stack);
+    return false;
+  };
   runApp(const GitSwiftApp());
 }
 
@@ -47,6 +62,30 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
     super.initState();
     _restoreSession();
     _initDeepLinks();
+    Incoming.listen((value) {
+      _pendingIncoming = value;
+      _openIncoming();
+    });
+  }
+
+  String? _pendingIncoming;
+
+  void _openIncoming() {
+    final value = _pendingIncoming;
+    final github = _github;
+    final nav = _navKey.currentState;
+    if (value == null || github == null || nav == null) return;
+    _pendingIncoming = null;
+    if (value == 'shortcut:search') {
+      nav.push(gsRoute(SearchScreen(github: github)));
+    } else if (value == 'shortcut:new_issue') {
+      newIssueDialog(nav.context, github);
+    } else if (value.startsWith('share:')) {
+      shareSheet(nav.context, github, value.substring(6), (uri) {
+        _pendingLink = uri;
+        _openPendingLink();
+      });
+    }
   }
 
   void _initDeepLinks() {
@@ -109,14 +148,19 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
     final github = _github;
     if (github == null) {
       OfflineSync.instance.detach();
+      clearWidgetData();
     } else {
       final username = await _auth.getUsername();
       // Ignore a slow answer if the account changed in the meantime.
       if (mounted && identical(_github, github)) {
         OfflineSync.instance.attach(github, username);
+        updateWidgetData(github);
       }
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingLink());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _openPendingLink();
+      _openIncoming();
+    });
   }
 
   bool _handlingExpiry = false;

@@ -8,6 +8,7 @@ import '../ui/tokens.dart';
 import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
 import '../ui/icons.dart';
+import 'file_tools_screen.dart';
 
 class CodeViewerScreen extends StatefulWidget {
   final String fileName;
@@ -263,6 +264,26 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
               GsGlyph.trash,
               label: 'Delete file',
               onTap: _delete,
+            ),
+          if (!_editing &&
+              widget.github != null &&
+              widget.owner != null &&
+              widget.repo != null &&
+              widget.path != null)
+            GsIconButton(
+              GsGlyph.more,
+              label: 'Find, history and blame',
+              onTap: () => Navigator.push(
+                context,
+                gsRoute(FileToolsScreen(
+                  github: widget.github!,
+                  owner: widget.owner!,
+                  repo: widget.repo!,
+                  path: widget.path!,
+                  branch: widget.branch,
+                  content: _saved,
+                )),
+              ),
             ),
           GsIconButton(
             GsGlyph.copy,

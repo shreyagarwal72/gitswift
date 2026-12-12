@@ -131,6 +131,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val resultAction = "dev.gitswift.app.INSTALL_RESULT"
     private var pending: MethodChannel.Result? = null
     private var receiverRegistered = false
+    private var incoming: Incoming? = null
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -173,6 +174,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        incoming = Incoming(this, flutterEngine.dartExecutor.binaryMessenger)
         val filter = IntentFilter(resultAction)
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -268,6 +270,17 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        incoming?.deliver(intent)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        GsWidget.refresh(this)
+    }
+
     override fun onDestroy() {
         if (receiverRegistered) {
             unregisterReceiver(receiver)
@@ -282,3 +295,168 @@ for kt in glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=
     m = re.search(r"^package\s+([\w.]+)", open(kt).read(), re.M)
     assert m, "MainActivity package not found"
     open(kt, "w").write(KOTLIN % {"pkg": m.group(1)})
+
+# --- Shortcuts, share target, widget, notification actions ------------------
+INCOMING = """package __PKG__
+
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
+import android.os.Build
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodChannel
+
+class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
+    private val channel = MethodChannel(messenger, "dev.gitswift.app/incoming")
+    private var pending: String? = null
+
+    init {
+        pending = read(activity.intent)
+        channel.setMethodCallHandler { call, result ->
+            if (call.method == "take") {
+                result.success(pending)
+                pending = null
+            } else {
+                result.notImplemented()
+            }
+        }
+        addShortcuts()
+    }
+
+    fun deliver(intent: Intent) {
+        read(intent)?.let { channel.invokeMethod("incoming", it) }
+    }
+
+    private fun read(intent: Intent?): String? {
+        if (intent == null) return null
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        val shortcut = intent.getStringExtra("gs_shortcut")
+        if (shortcut != null) {
+            intent.removeExtra("gs_shortcut")
+            return "shortcut:" + shortcut
+        }
+        if (intent.action == Intent.ACTION_SEND) {
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return null
+            intent.removeExtra(Intent.EXTRA_TEXT)
+            return "share:" + text
+        }
+        return null
+    }
+
+    private fun addShortcuts() {
+        if (Build.VERSION.SDK_INT < 25) return
+        val manager = activity.getSystemService(ShortcutManager::class.java) ?: return
+        manager.dynamicShortcuts = listOf("new_issue" to "New issue", "search" to "Search")
+            .map { (id, label) ->
+                ShortcutInfo.Builder(activity, id)
+                    .setShortLabel(label)
+                    .setIcon(Icon.createWithResource(activity, activity.applicationInfo.icon))
+                    .setIntent(
+                        Intent(activity, activity.javaClass)
+                            .setAction(Intent.ACTION_MAIN)
+                            .putExtra("gs_shortcut", id)
+                    )
+                    .build()
+            }
+    }
+}
+"""
+
+WIDGET = """package __PKG__
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.widget.RemoteViews
+import java.io.File
+
+class GsWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val file = File(context.filesDir, "gs_widget.txt")
+        val lines = if (file.isFile) file.readLines() else emptyList()
+        val views = RemoteViews(context.packageName, R.layout.gs_widget)
+        views.setTextViewText(
+            R.id.gs_unread,
+            if (lines.isEmpty()) "Open GitSwift to load" else lines[0] + " unread"
+        )
+        views.setTextViewText(R.id.gs_pinned, lines.drop(1).joinToString(separator = System.lineSeparator()))
+        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        views.setOnClickPendingIntent(
+            R.id.gs_root,
+            PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE)
+        )
+        ids.forEach { manager.updateAppWidget(it, views) }
+    }
+
+    companion object {
+        fun refresh(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, GsWidget::class.java))
+            if (ids.isEmpty()) return
+            context.sendBroadcast(
+                Intent(context, GsWidget::class.java)
+                    .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+            )
+        }
+    }
+}
+"""
+
+LAYOUT = """<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/gs_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:background="#121212">
+    <TextView android:id="@+id/gs_unread" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:textColor="#FF6B00"
+        android:textSize="18sp" android:textStyle="bold" />
+    <TextView android:id="@+id/gs_pinned" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:textColor="#FFFFFF" />
+</LinearLayout>
+"""
+
+INFO = """<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/gs_widget" />
+"""
+
+for kt in glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True):
+    pkg = re.search(r"^package\s+([\w.]+)", open(kt).read(), re.M).group(1)
+    folder = os.path.dirname(kt)
+    for name, body in (("Incoming.kt", INCOMING), ("GsWidget.kt", WIDGET)):
+        open(os.path.join(folder, name), "w").write(body.replace("__PKG__", pkg))
+
+if os.path.exists(manifest):
+    for path, body in (("layout/gs_widget.xml", LAYOUT), ("xml/gs_widget_info.xml", INFO)):
+        path = "android/app/src/main/res/" + path
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "w").write(body)
+    s = open(manifest).read()
+    if "GsWidget" not in s:
+        share = (
+            '<intent-filter><action android:name="android.intent.action.SEND"/>'
+            '<category android:name="android.intent.category.DEFAULT"/>'
+            '<data android:mimeType="text/plain"/></intent-filter>'
+        )
+        s = s.replace("</activity>", share + "\n        </activity>", 1)
+        receivers = (
+            '<receiver android:name=".GsWidget" android:exported="false">'
+            '<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>'
+            '<meta-data android:name="android.appwidget.provider" android:resource="@xml/gs_widget_info"/>'
+            '</receiver>\n        '
+            '<receiver android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" android:exported="false"/>'
+        )
+        s = s.replace("</application>", "    " + receivers + "\n    </application>", 1)
+        open(manifest, "w").write(s)

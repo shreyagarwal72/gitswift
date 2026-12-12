@@ -1,3 +1,9 @@
+import 'dart:io';
+import 'dart:ui' show DartPluginRegistrant;
+import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
+import 'package:path_provider/path_provider.dart';
+import 'app_lock_service.dart';
+import 'error_log.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:workmanager/workmanager.dart';
@@ -9,6 +15,90 @@ const _seenKey = 'gitswift_alerts_seen';
 const _task = 'gitswift_check_notifications';
 const _storage = FlutterSecureStorage();
 
+/// "Mark as done" and "Mute" buttons; runs even when the app is closed.
+@pragma('vm:entry-point')
+void alertAction(NotificationResponse response) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  final thread = response.payload;
+  if (thread == null) return;
+  try {
+    final auth = AuthService();
+    final token = await auth.getToken();
+    if (token == null) return;
+    final github =
+        GitHubService(token: token, apiBase: await auth.getApiBase());
+    if (response.actionId == 'done') await github.markThreadDone(thread);
+    if (response.actionId == 'mute') await github.muteThread(thread);
+  } catch (e, stack) {
+    ErrorLog.add(e, stack);
+  }
+}
+
+/// Saves what the home screen widget shows: unread count, then pinned repos.
+Future<void> updateWidgetData(GitHubService github,
+    [List<Map<String, dynamic>>? notifications]) async {
+  try {
+    final items = notifications ?? await github.getNotifications(refresh: true);
+    final unread = items.where((n) => n['unread'] != false).length;
+    var pinned = <String>[];
+    // Repo names stay off the home screen when the app is locked.
+    if (!await AppLockService.isEnabled()) {
+      try {
+        final data = await github.getPinnedAndContributions();
+        pinned = [
+          for (final r in data['pinnedItems']['nodes'] as List)
+            r['nameWithOwner'].toString()
+        ];
+      } catch (_) {}
+    }
+    await (await _widgetFile()).writeAsString(
+        [items.length >= 30 ? '30+' : '$unread', ...pinned].join('\n'));
+  } catch (_) {
+    // The widget keeps its last values.
+  }
+}
+
+Future<File> _widgetFile() async => File(
+    '${(await getApplicationSupportDirectory()).path}/gs_widget.txt');
+
+Future<void> clearWidgetData() async {
+  try {
+    final file = await _widgetFile();
+    if (await file.exists()) await file.delete();
+  } catch (_) {}
+}
+
+/// Once a week: releases published in the last 7 days by starred repos.
+Future<void> _weeklyDigest(
+    GitHubService github, FlutterLocalNotificationsPlugin plugin) async {
+  const key = 'gitswift_digest_at';
+  final now = DateTime.now();
+  final last = DateTime.tryParse(await _storage.read(key: key) ?? '');
+  if (last != null && now.difference(last).inDays < 7) return;
+  // Recorded first, so a failing run cannot burn the rate limit every time.
+  await _storage.write(key: key, value: now.toIso8601String());
+  final lines = <String>[];
+  for (final repo in await github.getStarred()) {
+    final release = await github.getLatestRelease(
+        repo['owner']['login'].toString(), repo['name'].toString());
+    final at = DateTime.tryParse('${release?['published_at']}');
+    if (at != null && now.difference(at).inDays < 7) {
+      lines.add('${repo['full_name']} ${release!['tag_name']}');
+    }
+  }
+  if (lines.isEmpty) return;
+  await plugin.show(
+    1,
+    'This week in your starred repos',
+    '${lines.length} new releases',
+    NotificationDetails(
+      android: AndroidNotificationDetails('digest', 'Weekly release digest',
+          styleInformation: BigTextStyleInformation(lines.join('\n'))),
+    ),
+  );
+}
+
 /// Runs in a background isolate. Android decides the exact timing, never more
 /// often than every 15 minutes.
 @pragma('vm:entry-point')
@@ -18,25 +108,47 @@ void alertsDispatcher() {
       final auth = AuthService();
       final token = await auth.getToken();
       if (token == null) return true;
-      final items =
-          await GitHubService(token: token, apiBase: await auth.getApiBase())
-              .getNotifications(refresh: true);
+      final github =
+          GitHubService(token: token, apiBase: await auth.getApiBase());
+      final items = await github.getNotifications(refresh: true);
+      await updateWidgetData(github, items);
       String mark(Map<String, dynamic> n) => '${n['id']}@${n['updated_at']}';
       final seen =
           (await _storage.read(key: _seenKey) ?? '').split(',').toSet();
       final fresh = items.where((n) => !seen.contains(mark(n))).toList();
       final plugin = await _plugin();
       for (final n in fresh.take(5)) {
+        final repo = (n['repository']?['full_name'] ?? 'GitHub').toString();
         await plugin.show(
           n['id'].toString().hashCode & 0x7fffffff,
-          (n['repository']?['full_name'] ?? 'GitHub').toString(),
+          repo,
           (n['subject']?['title'] ?? 'New notification').toString(),
-          const NotificationDetails(
-            android: AndroidNotificationDetails('github', 'GitHub alerts'),
+          NotificationDetails(
+            android: AndroidNotificationDetails('github', 'GitHub alerts',
+                groupKey: repo,
+                actions: const [
+                  AndroidNotificationAction('done', 'Mark as done'),
+                  AndroidNotificationAction('mute', 'Mute'),
+                ]),
+          ),
+          payload: n['id'].toString(),
+        );
+        await plugin.show(
+          repo.hashCode & 0x7fffffff,
+          repo,
+          'GitHub alerts',
+          NotificationDetails(
+            android: AndroidNotificationDetails('github', 'GitHub alerts',
+                groupKey: repo, setAsGroupSummary: true),
           ),
         );
       }
       await _storage.write(key: _seenKey, value: items.map(mark).join(','));
+      try {
+        await _weeklyDigest(github, plugin);
+      } catch (e, stack) {
+        ErrorLog.add(e, stack);
+      }
       return true;
     } catch (_) {
       return false;
@@ -46,9 +158,12 @@ void alertsDispatcher() {
 
 Future<FlutterLocalNotificationsPlugin> _plugin() async {
   final plugin = FlutterLocalNotificationsPlugin();
-  await plugin.initialize(const InitializationSettings(
-    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-  ));
+  await plugin.initialize(
+    const InitializationSettings(
+      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    ),
+    onDidReceiveBackgroundNotificationResponse: alertAction,
+  );
   return plugin;
 }
 

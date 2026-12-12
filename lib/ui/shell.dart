@@ -158,7 +158,12 @@ Timer? _toastTimer;
 
 /// Floating toast that replaces SnackBars.
 void showGsToast(BuildContext context, String message, {bool error = false}) {
-  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  var overlay = Overlay.maybeOf(context, rootOverlay: true);
+  // The navigator's own context (shortcuts, shares) has no Overlay above it.
+  if (overlay == null && context is StatefulElement) {
+    final state = context.state;
+    if (state is NavigatorState) overlay = state.overlay;
+  }
   if (overlay == null) return;
   HapticFeedback.lightImpact();
   _toastTimer?.cancel();

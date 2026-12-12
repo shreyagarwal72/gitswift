@@ -42,6 +42,17 @@ class GitHubService {
       ),
     );
   }
+  String get apiBase => _dio.options.baseUrl;
+
+  /// Does not count against the limit.
+  Future<({Map<String, dynamic> limits, String? scopes})> getRateLimit() async {
+    final res = await _dio.get('/rate_limit');
+    return (
+      limits: Map<String, dynamic>.from(res.data['resources'] as Map),
+      scopes: res.headers.value('x-oauth-scopes'),
+    );
+  }
+
   static String _encodePath(String path) =>
       path.split('/').map(Uri.encodeComponent).join('/');
 
@@ -234,8 +245,16 @@ class GitHubService {
     String repo,
     int number,
   ) async {
-    final res = await _dio.get('/repos/$owner/$repo/pulls/$number/files');
-    return List<Map<String, dynamic>>.from(res.data);
+    final files = <Map<String, dynamic>>[];
+    // GitHub lists at most 3000 files, 100 per page.
+    for (var page = 1; page <= 30; page++) {
+      final res = await _dio.get('/repos/$owner/$repo/pulls/$number/files',
+          queryParameters: {'per_page': 100, 'page': page});
+      final batch = List<Map<String, dynamic>>.from(res.data);
+      files.addAll(batch);
+      if (batch.length < 100) break;
+    }
+    return files;
   }
 
   Future<void> mergePullRequest(String owner, String repo, int number) async {
@@ -345,6 +364,53 @@ class GitHubService {
       '/repos/$owner/$repo/commits',
       queryParameters: {if (sha != null) 'sha': sha, 'per_page': 20},
     );
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  /// Latest 30 commits that touched [path]. Renames are not followed.
+  Future<List<Map<String, dynamic>>> getFileHistory(
+      String owner, String repo, String path,
+      {String? ref}) async {
+    final res = await _dio.get('/repos/$owner/$repo/commits', queryParameters: {
+      'path': path,
+      if (ref != null) 'sha': ref,
+      'per_page': 30,
+    });
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  /// One file's patch in a commit; empty when GitHub sends none.
+  Future<String> getCommitPatch(
+      String owner, String repo, String sha, String path) async {
+    final res = await _dio.get('/repos/$owner/$repo/commits/$sha');
+    for (final file in res.data['files'] as List? ?? const []) {
+      if (file['filename'] == path) return (file['patch'] ?? '').toString();
+    }
+    return '';
+  }
+
+  /// Blame ranges. GraphQL, so it needs a token.
+  Future<List<Map<String, dynamic>>> getBlame(
+      String owner, String repo, String path,
+      {String? ref}) async {
+    final data = await _graphql(r"""
+      query($owner: String!, $repo: String!, $ref: String!, $path: String!) {
+        repository(owner: $owner, name: $repo) {
+          object(expression: $ref) { ... on Commit {
+            blame(path: $path) { ranges {
+              startingLine endingLine
+              commit { oid abbreviatedOid messageHeadline author { name } }
+            } }
+          } }
+        }
+      }""",
+        {'owner': owner, 'repo': repo, 'ref': ref ?? 'HEAD', 'path': path});
+    return _decodeList(data['repository']?['object']?['blame']?['ranges'] ?? []);
+  }
+
+  Future<List<Map<String, dynamic>>> getStarred() async {
+    final res = await _dio.get('/user/starred',
+        queryParameters: {'sort': 'updated', 'per_page': 50});
     return List<Map<String, dynamic>>.from(res.data);
   }
 
@@ -538,10 +604,17 @@ class GitHubService {
     required int prNumber,
     required String event, // APPROVE, REQUEST_CHANGES, COMMENT
     String body = '',
+    String? commitId,
+    List<Map<String, dynamic>> comments = const [],
   }) async {
     await _dio.post(
       '/repos/$owner/$repo/pulls/$prNumber/reviews',
-      data: {'event': event, if (body.isNotEmpty) 'body': body},
+      data: {
+        'event': event,
+        if (body.isNotEmpty) 'body': body,
+        if (commitId != null) 'commit_id': commitId,
+        if (comments.isNotEmpty) 'comments': comments,
+      },
     );
   }
 

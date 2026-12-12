@@ -9,7 +9,7 @@ import 'net_util.dart';
 /// A write that could not be sent yet (star, comment).
 class QueuedAction {
   final String id;
-  final String type; // 'star', 'comment'
+  final String type; // 'star', 'comment', 'state', 'labels'
   final Map<String, dynamic> payload;
   final DateTime createdAt;
 
@@ -77,13 +77,15 @@ class OfflineQueue {
 
   Future<void> enqueue(String type, Map<String, dynamic> payload,
       {String? account}) async {
-    // A later star/unstar of the same repo replaces the earlier one.
-    if (type == 'star') {
+    // A later star, state or label change replaces the earlier one for the
+    // same target. Comments are all kept.
+    if (type != 'comment') {
       _pending.removeWhere((a) =>
-          a.type == 'star' &&
+          a.type == type &&
           a.account == account &&
           a.payload['owner'] == payload['owner'] &&
-          a.payload['repo'] == payload['repo']);
+          a.payload['repo'] == payload['repo'] &&
+          a.payload['number'] == payload['number']);
     }
     _pending.add(QueuedAction(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -203,6 +205,16 @@ class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
       case 'comment':
         await gh.addIssueComment(p['owner'] as String, p['repo'] as String,
             p['number'] as int, p['body'] as String);
+        break;
+      case 'state':
+        await gh.updateIssue(
+            p['owner'] as String, p['repo'] as String, p['number'] as int,
+            state: p['state'] as String);
+        break;
+      case 'labels':
+        await gh.updateIssue(
+            p['owner'] as String, p['repo'] as String, p['number'] as int,
+            labels: List<String>.from(p['labels'] as List));
         break;
     }
   }

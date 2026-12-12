@@ -9,6 +9,7 @@ import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import '../ui/icons.dart';
+import 'guest_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final void Function(String token, Map<String, dynamic> user) onAuthenticated;
@@ -298,6 +299,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                   const SizedBox(height: 56),
                   _continueButton(g),
+                  if (!Navigator.canPop(context)) ...[
+                    const SizedBox(height: Gs.m),
+                    GsButton('Browse without signing in',
+                        primary: false,
+                        onTap: () => Navigator.push(
+                            context, gsRoute(const GuestScreen()))),
+                  ],
                 ],
               ),
             ),

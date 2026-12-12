@@ -5,6 +5,7 @@ import '../ui/icons.dart';
 import 'issue_screen.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
+import '../utils/diff_parser.dart';
 import '../widgets/common.dart';
 
 class PrDetailScreen extends StatefulWidget {
@@ -30,15 +31,25 @@ class PrDetailScreen extends StatefulWidget {
 class _PrDetailScreenState extends State<PrDetailScreen> {
   late Future<List<Map<String, dynamic>>> _filesFuture;
   bool _merging = false;
+  bool _submitting = false;
+
+  /// Line comments waiting to be sent with the review, keyed by position.
+  final Map<String, Map<String, dynamic>> _drafts = {};
+
+  /// Head commit the shown diff belongs to.
+  String? _headSha;
 
   @override
   void initState() {
     super.initState();
-    _filesFuture = widget.github.getPullRequestFiles(
-      widget.owner,
-      widget.repo,
-      widget.number,
-    );
+    _filesFuture = _load();
+  }
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    _headSha = await widget.github
+        .getPrHeadSha(widget.owner, widget.repo, widget.number);
+    return widget.github
+        .getPullRequestFiles(widget.owner, widget.repo, widget.number);
   }
 
   Future<void> _mergePr() async {
@@ -62,61 +73,115 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
     }
   }
 
-  Future<String?> _askText(String title) async {
-    var text = '';
-    final send = await showGsDialog<bool>(
+  static String _key(String path, int line, String side) => '$side:$line:$path';
+
+  /// Adds, edits or (when emptied) removes the draft on one line.
+  Future<void> _lineComment(String path, int line, String side) async {
+    final key = _key(path, line, side);
+    var text = (_drafts[key]?['body'] ?? '').toString();
+    final controller = TextEditingController(text: text);
+    final save = await showGsDialog<bool>(
       context,
-      title: title,
+      title: 'Comment on line $line',
       content: GsInput(
-          hint: 'Write a comment', maxLines: 5, onChanged: (v) => text = v),
+          controller: controller,
+          hint: 'Empty removes the draft',
+          maxLines: 5,
+          onChanged: (v) => text = v),
       actions: (ctx) => [
-        GsButton('Send', onTap: () => Navigator.pop(ctx, true)),
+        GsButton('Save draft', onTap: () => Navigator.pop(ctx, true)),
         GsButton('Cancel', primary: false, onTap: () => Navigator.pop(ctx)),
       ],
     );
-    return send == true && text.trim().isNotEmpty ? text.trim() : null;
+    if (save != true || !mounted) return;
+    setState(() {
+      if (text.trim().isEmpty) {
+        _drafts.remove(key);
+      } else {
+        _drafts[key] = {
+          'path': path,
+          'line': line,
+          'side': side,
+          'body': text.trim(),
+        };
+      }
+    });
   }
 
-  Future<void> _requestChanges() async {
-    final body = await _askText('Request changes');
-    if (body == null || !mounted) return;
-    await runAction(
+  Future<void> _review() async {
+    var summary = '';
+    final count = _drafts.length;
+    final event = await showGsDialog<String>(
+      context,
+      title: count == 0 ? 'Review' : 'Review ($count line comments)',
+      content: GsInput(
+          hint: 'Summary (required except to approve)',
+          maxLines: 5,
+          onChanged: (v) => summary = v),
+      actions: (ctx) => [
+        GsButton('Approve', onTap: () => Navigator.pop(ctx, 'APPROVE')),
+        GsButton('Request changes',
+            primary: false,
+            onTap: () => Navigator.pop(ctx, 'REQUEST_CHANGES')),
+        GsButton('Comment',
+            primary: false, onTap: () => Navigator.pop(ctx, 'COMMENT')),
+        GsButton('Cancel', primary: false, onTap: () => Navigator.pop(ctx)),
+      ],
+    );
+    if (event == null || !mounted) return;
+    if (event != 'APPROVE' && summary.trim().isEmpty) {
+      showGsToast(context, 'Write a summary first.', error: true);
+      return;
+    }
+    setState(() => _submitting = true);
+    final ok = await runAction(
       context,
       () => widget.github.submitPrReview(
         owner: widget.owner,
         repo: widget.repo,
         prNumber: widget.number,
-        event: 'REQUEST_CHANGES',
-        body: body,
+        event: event,
+        body: summary.trim(),
+        commitId: _headSha,
+        comments: _drafts.values.toList(),
       ),
-      success: 'Changes requested',
+      success: 'Review submitted',
     );
+    if (!mounted) return;
+    setState(() {
+      _submitting = false;
+      if (ok) _drafts.clear();
+    });
   }
 
-  Future<void> _lineComment(String path, int line, String side) async {
-    final body = await _askText('Comment on line $line');
-    if (body == null || !mounted) return;
-    await runAction(
+  Future<void> _confirmDiscard() async {
+    final leave = await showGsDialog<bool>(
       context,
-      () async => widget.github.addPrLineComment(
-        owner: widget.owner,
-        repo: widget.repo,
-        prNumber: widget.number,
-        body: body,
-        commitId: await widget.github
-            .getPrHeadSha(widget.owner, widget.repo, widget.number),
-        path: path,
-        line: line,
-        side: side,
-      ),
-      success: 'Comment added',
+      title: 'Discard draft comments?',
+      content: Text('${_drafts.length} not yet submitted.'),
+      actions: (ctx) => [
+        GsButton('Discard', onTap: () => Navigator.pop(ctx, true)),
+        GsButton('Keep', primary: false, onTap: () => Navigator.pop(ctx)),
+      ],
     );
+    if (leave == true && mounted) {
+      setState(_drafts.clear);
+      // Wait for PopScope to rebuild before popping.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.pop(context);
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
-    return GsScaffold(
+    return PopScope(
+      canPop: _drafts.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmDiscard();
+      },
+      child: GsScaffold(
       title: 'PR #${widget.number}',
       actions: [
         GsIconButton(
@@ -132,8 +197,6 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
             )),
           ),
         ),
-        GsIconButton(GsGlyph.edit,
-            label: 'Request changes', onTap: _requestChanges),
       ],
       body: Column(
         children: [
@@ -176,7 +239,10 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
                   itemCount: files.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
-                    return _DiffFile(file: files[index], onComment: _lineComment);
+                    return _DiffFile(
+                        file: files[index],
+                        drafted: _drafts.keys.toSet(),
+                        onComment: _lineComment);
                   },
                 );
               },
@@ -190,31 +256,27 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
           children: [
             Expanded(
               child: GsButton(
-                'Approve',
+                _submitting
+                    ? 'Sending...'
+                    : _drafts.isEmpty
+                        ? 'Review'
+                        : 'Review (${_drafts.length})',
                 primary: false,
-                onTap: _merging
-                    ? null
-                    : () => runAction(
-                          context,
-                          () => widget.github.submitPrReview(
-                            owner: widget.owner,
-                            repo: widget.repo,
-                            prNumber: widget.number,
-                            event: 'APPROVE',
-                          ),
-                          success: 'Pull Request approved!',
-                        ),
+                onTap: _merging || _submitting ? null : _review,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: GsButton(
                 _merging ? 'Merging...' : 'Merge',
-                onTap: _merging ? null : _mergePr,
+                onTap: _merging || _submitting || _drafts.isNotEmpty
+                    ? null
+                    : _mergePr,
               ),
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -224,7 +286,9 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
 class _DiffFile extends StatefulWidget {
   final Map<String, dynamic> file;
   final void Function(String path, int line, String side) onComment;
-  const _DiffFile({required this.file, required this.onComment});
+  final Set<String> drafted;
+  const _DiffFile(
+      {required this.file, required this.drafted, required this.onComment});
 
   @override
   State<_DiffFile> createState() => _DiffFileState();
@@ -237,47 +301,36 @@ class _DiffFileState extends State<_DiffFile>
   @override
   bool get wantKeepAlive => true;
 
-  /// Diff lines; holding one comments on its line number in the file.
+  /// Diff lines; tapping one drafts a comment on it.
   List<Widget> _lines(Gs g, String patch) {
-    final hunk = RegExp(r'^@@ -(\d+)(?:,\d+)? \+(\d+)');
-    var oldLine = 0, newLine = 0;
-    final out = <Widget>[];
-    for (final line in patch.split('\n')) {
-      final m = hunk.firstMatch(line);
-      int? target;
-      var side = 'RIGHT';
-      if (m != null) {
-        oldLine = int.parse(m[1]!);
-        newLine = int.parse(m[2]!);
-      } else if (line.startsWith('-')) {
-        target = oldLine++;
-        side = 'LEFT';
-      } else if (line.startsWith('+')) {
-        target = newLine++;
-      } else if (!line.startsWith('\\')) {
-        oldLine++;
-        target = newLine++;
-      }
-      final at = target, on = side;
-      out.add(GestureDetector(
-        onLongPress: at == null
-            ? null
-            : () => widget.onComment(
-                widget.file['filename'].toString(), at, on),
-        child: Text(
-          line,
-          style: g.code.copyWith(
-            fontSize: 11.5,
-            color: line.startsWith('+')
-                ? const Color(0xFF22C55E)
-                : line.startsWith('-')
-                    ? Gs.danger
-                    : g.muted,
+    final path = widget.file['filename'].toString();
+    return [
+      for (final l in parsePatch(patch))
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: l.line == null
+              ? null
+              : () => widget.onComment(path, l.line!, l.side),
+          child: Container(
+            color: widget.drafted.contains(
+                    _PrDetailScreenState._key(path, l.line ?? -1, l.side))
+                ? g.muted.withValues(alpha: 0.2)
+                : null,
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Text(
+              l.text,
+              style: g.code.copyWith(
+                fontSize: 11.5,
+                color: l.text.startsWith('+')
+                    ? const Color(0xFF22C55E)
+                    : l.text.startsWith('-')
+                        ? Gs.danger
+                        : g.muted,
+              ),
+            ),
           ),
         ),
-      ));
-    }
-    return out;
+    ];
   }
 
   @override

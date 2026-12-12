@@ -82,6 +82,24 @@ class _IssueScreenState extends State<IssueScreen> {
     if (ok && mounted) setState(_load);
   }
 
+  /// Like [_update], but saved for later when offline.
+  Future<void> _queued(String type, Map<String, dynamic> change,
+      Future<void> Function() action) async {
+    final ok = await runQueued(
+      context,
+      type,
+      {
+        'owner': widget.owner,
+        'repo': widget.repo,
+        'number': widget.number,
+        ...change,
+      },
+      action,
+      success: 'Updated',
+    );
+    if (ok && mounted) setState(_load);
+  }
+
   /// Asks for a comma separated list. Returns null if cancelled.
   Future<List<String>?> _askList(String title, List<String> current) async {
     var text = current.join(', ');
@@ -134,8 +152,9 @@ class _IssueScreenState extends State<IssueScreen> {
     );
     if (choice == null || !mounted) return;
     if (choice == 'state') {
-      await _update(
-          () => gh.updateIssue(o, r, n, state: open ? 'closed' : 'open'));
+      final state = open ? 'closed' : 'open';
+      await _queued('state', {'state': state},
+          () => gh.updateIssue(o, r, n, state: state));
     } else if (choice == 'labels' || choice == 'assignees') {
       final isLabels = choice == 'labels';
       final next = await _askList(isLabels ? 'Labels' : 'Assignees', [
@@ -143,9 +162,12 @@ class _IssueScreenState extends State<IssueScreen> {
           e[isLabels ? 'name' : 'login'].toString()
       ]);
       if (next == null || !mounted) return;
-      await _update(() => gh.updateIssue(o, r, n,
-          labels: isLabels ? next : null,
-          assignees: isLabels ? null : next));
+      if (isLabels) {
+        await _queued('labels', {'labels': next},
+            () => gh.updateIssue(o, r, n, labels: next));
+      } else {
+        await _update(() => gh.updateIssue(o, r, n, assignees: next));
+      }
     } else {
       await _update(() => gh.addReaction(o, r, n, choice));
     }

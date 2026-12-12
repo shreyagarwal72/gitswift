@@ -68,6 +68,17 @@ void main() {
     expect(q.pending.single.payload['star'], false);
   });
 
+  test('a later state change replaces only the same issue', () async {
+    final q = OfflineQueue();
+    for (final (n, state) in [(1, 'closed'), (2, 'closed'), (1, 'open')]) {
+      await q.enqueue(
+          'state', {'owner': 'a', 'repo': 'b', 'number': n, 'state': state},
+          account: 'me');
+    }
+    expect([for (final a in q.pending) a.payload['number']], [2, 1]);
+    expect(q.pending.last.payload['state'], 'open');
+  });
+
   test('download manager allows GitHub release hosts only, over https', () {
     final m = DownloadManager();
     expect(m.isAllowedHost(Uri.parse('https://github.com/a/b/releases/x.apk')),

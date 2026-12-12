@@ -14,6 +14,8 @@ import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'gists_screen.dart';
 import 'my_work_screen.dart';
+import 'support_screen.dart';
+import 'token_screen.dart';
 import '../ui/shell.dart';
 import '../ui/icons.dart';
 
@@ -139,6 +141,22 @@ class ProfileScreen extends StatelessWidget {
                       gsRoute(MyWorkScreen(github: github)),
                     );
                   },
+                ),
+                GsRow(
+                  glyph: GsGlyph.file,
+                  title: 'API and token',
+                  onTap: () => Navigator.push(
+                    context,
+                    gsRoute(TokenScreen(github: github)),
+                  ),
+                ),
+                GsRow(
+                  glyph: GsGlyph.file,
+                  title: 'Backup and logs',
+                  onTap: () => Navigator.push(
+                    context,
+                    gsRoute(const SupportScreen()),
+                  ),
                 ),
                 GsRow(
                   glyph: GsGlyph.code,

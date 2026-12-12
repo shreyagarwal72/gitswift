@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../services/offline_queue.dart';
+import '../services/error_log.dart';
 import 'package:flutter/material.dart';
 import '../ui/shell.dart';
 import 'skeleton_card.dart';
@@ -33,7 +34,8 @@ Future<bool> runAction(
       showGsToast(context, success);
     }
     return true;
-  } catch (e) {
+  } catch (e, stack) {
+    ErrorLog.add(e, stack);
     if (context.mounted) showGsToast(context, friendlyError(e), error: true);
     return false;
   }
