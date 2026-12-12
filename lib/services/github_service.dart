@@ -386,5 +386,18 @@ class GitHubService {
     );
   }
 
+  Future<void> deleteFile({
+    required String owner,
+    required String repo,
+    required String path,
+    required String message,
+    required String sha,
+  }) async {
+    await _dio.delete(
+      '/repos/$owner/$repo/contents/$path',
+      data: {'message': message, 'sha': sha},
+    );
+  }
+
   void clearSessionCache() => _cache.clear();
 }
