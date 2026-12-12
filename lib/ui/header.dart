@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
-import 'components.dart';
 import 'tokens.dart';
 
 /// Unified obsidian rounded header (#121212, 28px bottom radius)
