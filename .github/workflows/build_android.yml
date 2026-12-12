@@ -40,6 +40,22 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Generate Android Launcher Icon
+        run: dart run flutter_launcher_icons
+
+      - name: Generate Release Signing Keystore
+        run: |
+          keytool -genkey -v -keystore android/app/release.jks \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias gitswift -storepass gitswift123 -keypass gitswift123 \
+            -dname "CN=GitSwift, OU=Mobile, O=GitSwift, L=Dev, ST=Dev, C=US"
+          cat << 'EOF' > android/key.properties
+          storePassword=gitswift123
+          keyPassword=gitswift123
+          keyAlias=gitswift
+          storeFile=release.jks
+          EOF
+
       - name: Analyze code
         run: flutter analyze --no-fatal-infos
 
