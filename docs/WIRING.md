@@ -24,7 +24,8 @@ Generated in **Phase 0** on branch `features-v2` (based on `main` `59b2eae`, whi
 | `PrDetailScreen` | `lib/screens/pr_detail_screen.dart` | `RepoDetailScreen` PR tap |
 | `ActionsScreen` | `lib/screens/actions_screen.dart` | `RepoDetailScreen` Actions tab |
 | `GistsScreen` | `lib/screens/gists_screen.dart` | `ProfileScreen` → My Gists |
-| `LibraryScreen` | `lib/install/presentation/library_screen.dart` | (Pending Phase 5/Profile wiring) |
+| `MyWorkScreen` | `lib/screens/my_work_screen.dart` | Assigned / Review Requests / Open PRs |
+| `LibraryScreen` | `lib/install/presentation/library_screen.dart` | `ProfileScreen` → Apps |
 
 ## 3. Settings & Toggles
 | Setting | Location | Handler |
