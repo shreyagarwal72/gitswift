@@ -1,3 +1,4 @@
+import 'detail_screen.dart' show openUrl;
 import 'package:flutter/material.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
