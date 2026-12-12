@@ -283,5 +283,25 @@ class GitHubService {
     return List<Map<String, dynamic>>.from(res.data['items'] ?? []);
   }
 
+  Future<void> updateFileContent({
+    required String owner,
+    required String repo,
+    required String path,
+    required String content,
+    required String message,
+    required String sha,
+    String? branch,
+  }) async {
+    await _dio.put(
+      '/repos/$owner/$repo/contents/$path',
+      data: {
+        'message': message,
+        'content': base64Encode(utf8.encode(content)),
+        'sha': sha,
+        if (branch != null) 'branch': branch,
+      },
+    );
+  }
+
   void clearSessionCache() => _cache.clear();
 }
