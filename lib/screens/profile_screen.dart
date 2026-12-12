@@ -94,6 +94,36 @@ class ProfileScreen extends StatelessWidget {
                 const SizedBox(height: Gs.m),
                 GsRow(
                   card: true,
+                  icon: Icons.apps_rounded,
+                  iconColor: Gs.accent,
+                  title: 'Apps',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const LibraryScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: Gs.s),
+                GsRow(
+                  card: true,
+                  icon: Icons.work_outline_rounded,
+                  iconColor: Gs.accent,
+                  title: 'My Work',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => MyWorkScreen(github: github),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: Gs.s),
+                GsRow(
+                  card: true,
                   icon: Icons.code_rounded,
                   iconColor: Gs.accent,
                   title: 'My Gists',
