@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import '../ui/readme_view.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
-import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
 import '../ui/icons.dart';
 import 'file_tools_screen.dart';
