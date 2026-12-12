@@ -399,5 +399,35 @@ class GitHubService {
     );
   }
 
+  Future<void> submitPrReview({
+    required String owner,
+    required String repo,
+    required int prNumber,
+    required String event, // APPROVE, REQUEST_CHANGES, COMMENT
+    String body = '',
+  }) async {
+    await _dio.post(
+      '/repos/$owner/$repo/pulls/$prNumber/reviews',
+      data: {'event': event, if (body.isNotEmpty) 'body': body},
+    );
+  }
+
+  Future<void> updateRepoSettings({
+    required String owner,
+    required String repo,
+    String? name,
+    bool? isPrivate,
+    bool? archived,
+  }) async {
+    await _dio.patch(
+      '/repos/$owner/$repo',
+      data: {
+        if (name != null) 'name': name,
+        if (isPrivate != null) 'private': isPrivate,
+        if (archived != null) 'archived': archived,
+      },
+    );
+  }
+
   void clearSessionCache() => _cache.clear();
 }
