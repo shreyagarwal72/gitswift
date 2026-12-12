@@ -6,8 +6,12 @@ import '../ui/header.dart';
 import '../ui/controls.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import 'my_work_screen.dart';
+import 'notifications_screen.dart';
 import 'open_notification.dart';
 import 'repo_detail_screen.dart';
+import 'search_screen.dart';
+import '../ui/icons.dart';
 import '../ui/shell.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -61,7 +65,52 @@ class _HomeScreenState extends State<HomeScreen> {
             future: _userFuture,
             builder: (context, snap) => GsHeader(
               title: 'Hello, ${snap.data?['login'] ?? 'Dev'}',
-              titleSize: 32,
+              titleSize: 28,
+              actions: [
+                GsIconButton(
+                  glyph: GsGlyph.search,
+                  tooltip: 'Search GitHub',
+                  onTap: () => Navigator.push(
+                    context,
+                    gsRoute(SearchScreen(github: widget.github)),
+                  ),
+                ),
+                const SizedBox(width: Gs.s),
+                FutureBuilder<List<Map<String, dynamic>>>(
+                  future: _notifsFuture,
+                  builder: (context, nSnap) {
+                    final hasUnread = (nSnap.data ?? const []).any(
+                      (n) => n['unread'] == true,
+                    );
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        GsIconButton(
+                          glyph: GsGlyph.bell,
+                          tooltip: 'Notifications',
+                          onTap: () => Navigator.push(
+                            context,
+                            gsRoute(NotificationsScreen(github: widget.github)),
+                          ),
+                        ),
+                        if (hasUnread)
+                          Positioned(
+                            right: 10,
+                            top: 10,
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: Gs.accent,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
             ),
           ),
           Expanded(
@@ -70,8 +119,30 @@ class _HomeScreenState extends State<HomeScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(Gs.l, Gs.l, Gs.l, 120),
             children: [
-              Text('Your repositories', style: g.heading),
+              Text('My work', style: g.heading),
               const SizedBox(height: Gs.m),
+              _buildMyWorkGrid(g),
+              const SizedBox(height: Gs.l),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Your repositories', style: g.heading),
+                  TextButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      gsRoute(SearchScreen(github: widget.github)),
+                    ),
+                    child: Text(
+                      'See all',
+                      style: g.meta.copyWith(
+                        color: g.isDark ? Gs.accent : const Color(0xFFC2410C),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Gs.s),
               _buildRepos(),
               const SizedBox(height: Gs.l),
               Text('Recent activity', style: g.heading),
@@ -89,6 +160,86 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
         ],
       ),
+    );
+  }
+
+  Widget _buildMyWorkGrid(Gs g) {
+    final items = [
+      (
+        label: 'Issues',
+        glyph: GsGlyph.issue,
+        onTap: () => Navigator.push(
+          context,
+          gsRoute(MyWorkScreen(github: widget.github)),
+        ),
+      ),
+      (
+        label: 'Pull Requests',
+        glyph: GsGlyph.pr,
+        onTap: () => Navigator.push(
+          context,
+          gsRoute(MyWorkScreen(github: widget.github)),
+        ),
+      ),
+      (
+        label: 'Notifications',
+        glyph: GsGlyph.bell,
+        onTap: () => Navigator.push(
+          context,
+          gsRoute(NotificationsScreen(github: widget.github)),
+        ),
+      ),
+      (
+        label: 'Search',
+        glyph: GsGlyph.search,
+        onTap: () => Navigator.push(
+          context,
+          gsRoute(SearchScreen(github: widget.github)),
+        ),
+      ),
+    ];
+
+    Widget tile(({String label, GsGlyph glyph, VoidCallback onTap}) item) {
+      return Expanded(
+        child: GsCard(
+          onTap: item.onTap,
+          padding: const EdgeInsets.symmetric(horizontal: Gs.m, vertical: Gs.m),
+          child: Row(
+            children: [
+              GsIcon(item.glyph, color: Gs.accent, size: 20),
+              const SizedBox(width: Gs.s + 2),
+              Expanded(
+                child: Text(
+                  item.label,
+                  style: g.body.copyWith(fontWeight: FontWeight.w600),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            tile(items[0]),
+            const SizedBox(width: Gs.m),
+            tile(items[1]),
+          ],
+        ),
+        const SizedBox(height: Gs.m),
+        Row(
+          children: [
+            tile(items[2]),
+            const SizedBox(width: Gs.m),
+            tile(items[3]),
+          ],
+        ),
+      ],
     );
   }
 
