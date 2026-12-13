@@ -15,6 +15,7 @@ import 'services/alerts_service.dart';
 import 'services/incoming.dart';
 import 'services/link_router.dart';
 import 'screens/search_screen.dart';
+import 'services/device_prefs.dart';
 import 'services/disk_cache.dart';
 import 'services/error_log.dart';
 import 'services/offline_queue.dart';
@@ -224,6 +225,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
 
   Future<void> _restoreSession() async {
     await AppTheme.load();
+    await loadReduceMotion();
     final token = await _auth.getToken();
     if (mounted) _setToken(token);
   }
@@ -232,7 +234,12 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge(
-          [AppTheme.themeMode, AppTheme.amoled, AppTheme.accent]),
+          [
+        AppTheme.themeMode,
+        AppTheme.amoled,
+        AppTheme.accent,
+        reduceMotion
+      ]),
       builder: (_, __) {
         final mode = AppTheme.themeMode.value;
         return MaterialApp(
@@ -242,12 +249,17 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: mode,
-          builder: (context, child) => SplashGate(
-            ready: !_checkingAuth,
-            onDone: _splashDone.complete,
-            child: LockGate(
-              ready: _splashDone.future,
-              child: child ?? const SizedBox.shrink(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+                disableAnimations: reduceMotion.value ||
+                    MediaQuery.of(context).disableAnimations),
+            child: SplashGate(
+              ready: !_checkingAuth,
+              onDone: _splashDone.complete,
+              child: LockGate(
+                ready: _splashDone.future,
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
           home: _checkingAuth
@@ -361,7 +373,9 @@ class _MainShellState extends State<MainShell> {
               return false;
             },
             child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
+            duration: MediaQuery.of(context).disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
             switchInCurve: Curves.easeOutCubic,
             transitionBuilder: (child, anim) => FadeTransition(
               opacity: anim,

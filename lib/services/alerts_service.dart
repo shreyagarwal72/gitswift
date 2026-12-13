@@ -94,6 +94,10 @@ Future<void> updateWidgetData(GitHubService github,
     final items = notifications ?? await github.getNotifications(refresh: true);
     final unread = items.where((n) => n['unread'] != false).length;
     var pinned = <String>[];
+    var reviews = '';
+    try {
+      reviews = '${(await github.getReviewRequests()).length} to review';
+    } catch (_) {}
     // Repo names stay off the home screen when the app is locked.
     if (!await AppLockService.isEnabled()) {
       try {
@@ -102,10 +106,21 @@ Future<void> updateWidgetData(GitHubService github,
           for (final r in data['pinnedItems']['nodes'] as List)
             r['nameWithOwner'].toString()
         ];
+        if (pinned.isNotEmpty) {
+          final parts = pinned.first.split('/');
+          final runs = await github.getWorkflowRuns(parts[0], parts[1]);
+          if (runs.isNotEmpty) {
+            pinned[0] = '${pinned.first}: CI '
+                '${runs.first['conclusion'] ?? runs.first['status']}';
+          }
+        }
       } catch (_) {}
     }
-    await (await _widgetFile()).writeAsString(
-        [items.length >= 30 ? '30+' : '$unread', ...pinned].join('\n'));
+    await (await _widgetFile()).writeAsString([
+      items.length >= 30 ? '30+' : '$unread',
+      if (reviews.isNotEmpty) reviews,
+      ...pinned
+    ].join('\n'));
   } catch (_) {
     // The widget keeps its last values.
   }

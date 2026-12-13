@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/app_lock_service.dart';
+import '../services/device_prefs.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
 import '../ui/tokens.dart';
@@ -45,6 +46,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
       _checked = true;
     });
     if (!on) return;
+    await setScreenSecure(true);
     await widget.ready;
     if (mounted) _unlock();
   }

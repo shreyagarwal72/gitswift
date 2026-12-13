@@ -1,5 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
+import 'device_prefs.dart';
 
 /// Optional fingerprint / face / device PIN lock for the whole app.
 class AppLockService {
@@ -54,6 +55,7 @@ class AppLockService {
       }
     }
     await _storage.write(key: _key, value: '$on');
+    await setScreenSecure(on);
     return on;
   }
 }

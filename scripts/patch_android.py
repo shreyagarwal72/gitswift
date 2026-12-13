@@ -342,6 +342,7 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.view.WindowManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -355,6 +356,13 @@ class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
             if (call.method == "take") {
                 result.success(pending)
                 pending = null
+            } else if (call.method == "secure") {
+                if (call.arguments == true) {
+                    activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                result.success(null)
             } else {
                 result.notImplemented()
             }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/alerts_service.dart';
 import '../services/app_lock_service.dart';
+import '../services/device_prefs.dart';
 import '../services/disk_cache.dart';
 import '../services/offline_queue.dart';
 import '../ui/components.dart';
@@ -209,5 +210,20 @@ class _BuildAlertsToggleState extends State<BuildAlertsToggle> {
           await AlertsService.setBuildAlerts(v);
           if (mounted) setState(() => _on = v);
         }),
+      );
+}
+
+class ReduceMotionToggle extends StatelessWidget {
+  const ReduceMotionToggle({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: reduceMotion,
+        builder: (_, on, __) => GsToggleRow(
+          glyph: GsGlyph.timer,
+          title: 'Reduce motion',
+          value: on,
+          onChanged: setReduceMotion,
+        ),
       );
 }
