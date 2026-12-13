@@ -225,7 +225,7 @@ class _Choice extends StatelessWidget {
                   duration: const Duration(milliseconds: 160),
                   width: selected ? 12 : 0,
                   height: selected ? 12 : 0,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                       shape: BoxShape.circle, color: Gs.accent),
                 ),
               ),
