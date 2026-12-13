@@ -133,13 +133,13 @@ class ProfileScreen extends StatelessWidget {
                         children: [
                           _stat(g, 'Repos', '$repos',
                               onTap: () => Navigator.of(context).push(gsRoute(
-                                  UserScreen(github: github, username: login)))),
+                                  UserScreen(github: github, login: login)))),
                           _stat(g, 'Followers', '$followers',
                               onTap: () => Navigator.of(context).push(gsRoute(
-                                  UserScreen(github: github, username: login)))),
+                                  UserScreen(github: github, login: login)))),
                           _stat(g, 'Following', '$following',
                               onTap: () => Navigator.of(context).push(gsRoute(
-                                  UserScreen(github: github, username: login)))),
+                                  UserScreen(github: github, login: login)))),
                         ],
                       ),
                     ],
