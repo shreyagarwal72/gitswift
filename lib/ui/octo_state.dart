@@ -139,7 +139,7 @@ class _Painter extends CustomPainter {
       for (final x in const [78.0, 122.0]) {
         canvas.drawOval(
             Rect.fromCenter(center: Offset(x, 105), width: 30, height: 34),
-            fill..color = Colors.white);
+            fill..color = const Color(0xFFFFFFFF));
         canvas.drawCircle(Offset(x + dx, 105 + dy), 7, fill..color = _dark);
       }
     }
@@ -203,7 +203,7 @@ class _Painter extends CustomPainter {
         canvas.drawRect(const Rect.fromLTRB(68, 148, 132, 188),
             fill..color = _dark);
         canvas.drawRect(
-            const Rect.fromLTRB(68, 148, 132, 188), stroke(Colors.white, 5));
+            const Rect.fromLTRB(68, 148, 132, 188), stroke(const Color(0xFFFFFFFF), 5));
         seg(68, 148, 52, 134 + wave * 4, ink, 5);
         seg(132, 148, 148, 134 + wave * 4, ink, 5);
       case OctoMood.broken:

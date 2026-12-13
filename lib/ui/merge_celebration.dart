@@ -91,7 +91,7 @@ class _CelebrationState extends State<_Celebration>
                   widget.title,
                   style: g.title.copyWith(
                     fontSize: Gs.fsDisplay,
-                    color: Colors.white,
+                    color: const Color(0xFFFFFFFF),
                     decoration: TextDecoration.none,
                   ),
                 ),
