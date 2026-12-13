@@ -1,4 +1,5 @@
 import 'account_tools_screen.dart';
+import 'api_list_screen.dart';
 import 'project_screen.dart';
 import 'package:flutter/material.dart';
 import '../install/presentation/install_settings_screen.dart';
@@ -139,12 +140,58 @@ class ProfileScreen extends StatelessWidget {
                           _stat(g, 'Repos', '$repos',
                               onTap: () => Navigator.of(context).push(gsRoute(
                                   UserScreen(github: github, login: login)))),
-                          _stat(g, 'Followers', '$followers',
-                              onTap: () => Navigator.of(context).push(gsRoute(
-                                  UserScreen(github: github, login: login)))),
-                          _stat(g, 'Following', '$following',
-                              onTap: () => Navigator.of(context).push(gsRoute(
-                                  UserScreen(github: github, login: login)))),
+                          _stat(
+                            g,
+                            'Followers',
+                            '$followers',
+                            onTap: () => Navigator.of(context).push(
+                              gsRoute(
+                                ApiListScreen(
+                                  title: 'Followers',
+                                  loadPage: (p) => github.getUserList(
+                                      '/users/$login/followers',
+                                      page: p),
+                                  row: (ctx, item) {
+                                    final u = (item['login'] ?? '').toString();
+                                    return (
+                                      title: u,
+                                      subtitle: null,
+                                      glyph: GsGlyph.user,
+                                      onTap: () => Navigator.of(ctx).push(
+                                          gsRoute(UserScreen(
+                                              github: github, login: u))),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+                          _stat(
+                            g,
+                            'Following',
+                            '$following',
+                            onTap: () => Navigator.of(context).push(
+                              gsRoute(
+                                ApiListScreen(
+                                  title: 'Following',
+                                  loadPage: (p) => github.getUserList(
+                                      '/users/$login/following',
+                                      page: p),
+                                  row: (ctx, item) {
+                                    final u = (item['login'] ?? '').toString();
+                                    return (
+                                      title: u,
+                                      subtitle: null,
+                                      glyph: GsGlyph.user,
+                                      onTap: () => Navigator.of(ctx).push(
+                                          gsRoute(UserScreen(
+                                              github: github, login: u))),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ],

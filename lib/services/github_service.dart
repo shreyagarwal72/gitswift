@@ -170,6 +170,20 @@ class GitHubService {
     return data;
   }
 
+  Future<List<Map<String, dynamic>>> getUserList(
+    String path, {
+    int page = 1,
+    int perPage = 30,
+  }) async {
+    final res = await _dio.get(path, queryParameters: {
+      'page': page,
+      'per_page': perPage,
+    });
+    return (res.data as List)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
   Future<List<Map<String, dynamic>>> getUserRepos({
     int perPage = 25,
     int page = 1,
