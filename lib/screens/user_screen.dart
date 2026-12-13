@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
+import '../services/github_tools.dart';
+import 'api_list_screen.dart';
 import '../services/link_router.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
@@ -131,6 +133,40 @@ class _UserScreenState extends State<UserScreen> {
                   ],
                 ),
               ),
+              if (isOrg) ...[
+                const SizedBox(height: Gs.l),
+                GsGroup(label: 'Organization', children: [
+                  GsRow(
+                    glyph: GsGlyph.person,
+                    title: 'Members',
+                    onTap: () => Navigator.push(
+                      context,
+                      gsRoute(ApiListScreen(
+                        title: 'Members',
+                        load: () => widget.github.getOrgMembers(widget.login),
+                        row: (_, u) => apiRow(u['login'].toString(),
+                            glyph: GsGlyph.person,
+                            onTap: () => openLink(u['html_url'].toString())),
+                      )),
+                    ),
+                  ),
+                  GsRow(
+                    glyph: GsGlyph.apps,
+                    title: 'Teams',
+                    onTap: () => Navigator.push(
+                      context,
+                      gsRoute(ApiListScreen(
+                        title: 'Teams',
+                        empty: 'No teams you can see',
+                        load: () => widget.github.getOrgTeams(widget.login),
+                        row: (_, t) => apiRow(t['name'].toString(),
+                            subtitle: (t['description'] ?? '').toString(),
+                            glyph: GsGlyph.apps),
+                      )),
+                    ),
+                  ),
+                ]),
+              ],
               const SizedBox(height: Gs.l),
               if (repos.isEmpty)
                 const GsState('No public repositories')

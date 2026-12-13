@@ -83,3 +83,12 @@ Every GitHub address goes through one parser (`parseGithubUrl` in `lib/utils/git
 | anything else on GitHub | "Not in GitSwift yet" sheet with Open in browser |
 
 Links wait in `main.dart` until the app is signed in and the navigator exists. GitHub Enterprise hosts are taken from the saved API address.
+
+## GitHub tools
+- `RepoToolsScreen` (repo page, More, Repository tools): labels, branches and protection, tags, collaborators, forks, topics, details, workflows (run, enable, disable), artifacts, secrets (names, delete), variables, Dependabot, code scanning, secret scanning, advisories, Pages, danger zone. Also reached from `/{owner}/{repo}/settings`, `/labels`, `/branches`, `/tags`, `/security`.
+- `InsightsScreen`: commit activity, code frequency, languages, contributors, traffic. Also `/pulse` and `/graphs`.
+- `DiscussionsScreen` and `DiscussionScreen`: list, start, comment, reply, mark answer. Also `/discussions` links.
+- `ProjectsScreen` and `ProjectScreen`: Projects (v2) grouped by Status, move items.
+- `AccountToolsScreen` (Profile, GitHub tools; `/settings` links): star lists, organizations, invitations, followers, following, blocked users, sponsoring, sponsors, emails, SSH keys, GPG keys, packages, codespaces.
+- `ApiListScreen` is the shared list: tap opens, hold deletes, plus adds. Calls live in `lib/services/github_tools.dart`.
+- No public API, so not in the app: wiki, Copilot, billing, Marketplace. These open in the browser.

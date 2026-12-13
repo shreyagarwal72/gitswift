@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
+import '../services/github_tools.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
 import '../ui/shell.dart';
@@ -28,6 +29,22 @@ class _GistScreenState extends State<GistScreen> {
     return GsScaffold(
       title: 'Gist',
       actions: [
+        GsIconButton(GsGlyph.star,
+            label: 'Star gist',
+            onTap: () => runAction(
+                context, () => widget.github.starGist(widget.id, true),
+                success: 'Starred')),
+        GsIconButton(GsGlyph.trash,
+            label: 'Delete gist',
+            onTap: () async {
+              final yes = await gsConfirm(context, 'Delete this gist?',
+                  message: 'This cannot be undone.', confirm: 'Delete');
+              if (!yes || !context.mounted) return;
+              final ok = await runAction(
+                  context, () => widget.github.deleteGist(widget.id),
+                  success: 'Gist deleted');
+              if (ok && context.mounted) Navigator.pop(context);
+            }),
         GsIconButton(GsGlyph.external,
             label: 'Open on GitHub',
             onTap: () => openUrl('https://gist.github.com/${widget.id}')),

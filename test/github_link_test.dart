@@ -62,8 +62,13 @@ void parserTests() {
       expect(_p('https://github.com/topics/dart')!.query, 'topic:dart');
       expect(_p('https://github.com/notifications')!.kind,
           GhKind.notifications);
-      expect(_p('https://github.com/settings/profile')!.kind,
-          GhKind.unsupported);
+      expect(_p('https://github.com/settings/profile')!.kind, GhKind.account);
+      expect(_p('https://github.com/a/b/discussions/4')!.number, 4);
+      expect(_p('https://github.com/a/b/discussions')!.kind,
+          GhKind.discussions);
+      expect(_p('https://github.com/a/b/pulse')!.kind, GhKind.insights);
+      expect(_p('https://github.com/a/b/settings')!.kind, GhKind.tools);
+      expect(_p('https://github.com/marketplace')!.kind, GhKind.unsupported);
       expect(_p('https://github.com/a/b/wiki')!.kind, GhKind.unsupported);
     });
 

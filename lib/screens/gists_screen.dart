@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
 import '../widgets/common.dart';
-import 'detail_screen.dart';
+import 'gist_screen.dart';
 import '../ui/components.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
@@ -74,11 +74,8 @@ class _GistsScreenState extends State<GistsScreen> {
                 mono: true,
                 onTap: () => Navigator.push(
                   context,
-                  gsRoute(DetailScreen(
-                    title: 'Gist',
-                    body: '**$files**\n\n$desc',
-                    url: (g['html_url'] ?? '').toString(),
-                  )),
+                  gsRoute(GistScreen(
+                      github: widget.github, id: g['id'].toString())),
                 ),
               );
             },

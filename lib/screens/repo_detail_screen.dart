@@ -1,3 +1,5 @@
+import 'discussions_screen.dart';
+import 'repo_tools_screen.dart';
 import 'package:flutter/material.dart';
 import '../ui/readme_view.dart';
 import '../models/github_models.dart';
@@ -262,11 +264,20 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
               Navigator.pop(context);
               Navigator.push(
                 this.context,
-                gsRoute(LinkListScreen(
-                  title: 'Discussions',
-                  glyph: GsGlyph.addComment,
-                  items: _gh.getDiscussions(_owner, _name),
-                )),
+                gsRoute(DiscussionsScreen(
+                    github: _gh, owner: _owner, repo: _name)),
+              );
+            },
+          ),
+          GsRow(
+            glyph: GsGlyph.code,
+            title: 'Repository tools',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                this.context,
+                gsRoute(RepoToolsScreen(
+                    github: _gh, owner: _owner, repo: _name)),
               );
             },
           ),

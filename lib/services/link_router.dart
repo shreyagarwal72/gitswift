@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import '../models/github_models.dart';
+import '../screens/account_tools_screen.dart';
 import '../screens/code_viewer_screen.dart';
+import '../screens/discussions_screen.dart';
+import '../screens/insights_screen.dart';
+import '../screens/repo_tools_screen.dart';
 import '../screens/commit_screen.dart';
 import '../screens/detail_screen.dart' show openUrl;
 import '../screens/gist_screen.dart';
@@ -149,6 +153,17 @@ class LinkRouter {
         return UserScreen(github: gh, login: t.owner);
       case GhKind.search:
         return RepoSearchScreen(github: gh, query: t.query);
+      case GhKind.discussions:
+        return DiscussionsScreen(github: gh, owner: t.owner, repo: t.repo);
+      case GhKind.discussion:
+        return DiscussionScreen(
+            github: gh, owner: t.owner, repo: t.repo, number: t.number!);
+      case GhKind.insights:
+        return InsightsScreen(github: gh, owner: t.owner, repo: t.repo);
+      case GhKind.tools:
+        return RepoToolsScreen(github: gh, owner: t.owner, repo: t.repo);
+      case GhKind.account:
+        return AccountToolsScreen(github: gh);
       case GhKind.notifications:
       case GhKind.unsupported:
         return null;

@@ -1,3 +1,5 @@
+import 'account_tools_screen.dart';
+import 'project_screen.dart';
 import 'package:flutter/material.dart';
 import '../install/presentation/library_screen.dart';
 import '../services/auth_service.dart';
@@ -5,7 +7,6 @@ import '../services/github_service.dart';
 import '../theme/app_theme.dart';
 import '../ui/components.dart';
 import '../widgets/profile_activity.dart';
-import 'link_list_screen.dart';
 import '../widgets/settings_extras.dart';
 import '../widgets/update_row.dart';
 import '../ui/header.dart';
@@ -113,11 +114,16 @@ class ProfileScreen extends StatelessWidget {
                       title: 'Projects',
                       onTap: () => Navigator.push(
                         context,
-                        gsRoute(LinkListScreen(
-                          title: 'Projects',
-                          glyph: GsGlyph.work,
-                          items: github.getProjects(),
-                        )),
+                        gsRoute(ProjectsScreen(github: github)),
+                      ),
+                    ),
+                    GsRow(
+                      glyph: GsGlyph.code,
+                      iconColor: Gs.accent,
+                      title: 'GitHub tools',
+                      onTap: () => Navigator.push(
+                        context,
+                        gsRoute(AccountToolsScreen(github: github)),
                       ),
                     ),
                 GsRow(

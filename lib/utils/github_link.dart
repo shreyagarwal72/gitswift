@@ -25,6 +25,11 @@ enum GhKind {
   gist,
   search,
   notifications,
+  discussions,
+  discussion,
+  insights,
+  tools,
+  account,
   unsupported,
 }
 
@@ -112,6 +117,8 @@ GhTarget? parseGithubUrl(Uri uri, {Set<String> extraHosts = const {}}) {
             : GhTarget(GhKind.unsupported, uri);
       case 'notifications':
         return GhTarget(GhKind.notifications, uri);
+      case 'settings':
+        return GhTarget(GhKind.account, uri);
       case 'orgs':
         return segs.length > 1
             ? GhTarget(GhKind.user, uri, owner: segs[1])
@@ -169,6 +176,23 @@ GhTarget? parseGithubUrl(Uri uri, {Set<String> extraHosts = const {}}) {
       // the first segment is taken as the ref.
       final kind = segs[2] == 'tree' ? GhKind.tree : GhKind.blob;
       return make(kind, ref: rest.first, path: rest.sublist(1).join('/'));
+    case 'discussions':
+      final d = rest.isEmpty ? null : int.tryParse(rest.first);
+      return d != null
+          ? make(GhKind.discussion, number: d)
+          : make(GhKind.discussions);
+    case 'pulse':
+    case 'graphs':
+    case 'network':
+    case 'community':
+      return make(GhKind.insights);
+    case 'settings':
+    case 'labels':
+    case 'branches':
+    case 'tags':
+    case 'security':
+    case 'collaboration':
+      return make(GhKind.tools);
     case 'actions':
       if (rest.length >= 2 && rest.first == 'runs') {
         return make(GhKind.run, id: rest[1]);

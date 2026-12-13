@@ -44,6 +44,13 @@ class GitHubService {
   }
   String get apiBase => _dio.options.baseUrl;
 
+  /// For the tool calls in `github_tools.dart`.
+  Dio get http => _dio;
+
+  Future<Map<String, dynamic>> graphql(String query,
+          [Map<String, dynamic> variables = const {}]) =>
+      _graphql(query, variables);
+
   /// Does not count against the limit.
   Future<({Map<String, dynamic> limits, String? scopes})> getRateLimit() async {
     final res = await _dio.get('/rate_limit');

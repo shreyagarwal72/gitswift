@@ -117,7 +117,9 @@ class AuthService {
   /// Set at build time: --dart-define=OAUTH_CLIENT_ID=xxx
   static const clientId = String.fromEnvironment('OAUTH_CLIENT_ID');
 
-  static const scopes = 'repo workflow notifications read:user read:org gist';
+  static const scopes = 'repo workflow notifications read:user user:email '
+      'read:org gist project security_events codespace delete_repo '
+      'admin:public_key admin:gpg_key read:packages';
 
   Future<DeviceCode> requestDeviceCode() async {
     final res = await _oauthDio.post(
