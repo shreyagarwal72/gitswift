@@ -2,6 +2,8 @@ import 'discussions_screen.dart';
 import 'compare_screen.dart';
 import 'create_pr_screen.dart';
 import 'create_release_screen.dart';
+import 'release_screen.dart';
+import '../install/presentation/install_sheet.dart';
 import 'repo_tools_screen.dart';
 import 'package:flutter/material.dart';
 import '../ui/readme_view.dart';
@@ -826,16 +828,58 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
         pageSize: 30,
         fetch: (page, _) => _gh.getReleases(_owner, _name, page: page),
         empty: 'No releases published',
-        itemBuilder: (context, r) => GsRow(
-          card: true,
-          glyph: GsGlyph.release,
-          iconColor: Gs.success,
-          title: (r['name'] ?? r['tag_name'] ?? 'Release').toString(),
-          subtitle: (r['tag_name'] ?? '').toString(),
-          onTap: () => _openDetail(
-              (r['tag_name'] ?? 'Release').toString(),
-              (r['body'] ?? 'No release notes').toString(),
-              r['html_url']),
-        ),
+        itemBuilder: (context, r) {
+          final tag = (r['tag_name'] ?? '').toString();
+          final title = (r['name'] ?? '').toString();
+          final assets = (r['assets'] as List? ?? const []);
+          final hasApk = assets.any((a) =>
+              a is Map &&
+              (a['name'] ?? '').toString().toLowerCase().endsWith('.apk'));
+          return GsCard(
+            onTap: () => Navigator.of(context).push(gsRoute(ReleaseScreen(
+              github: _gh,
+              owner: _owner,
+              repo: _name,
+              tag: tag.isEmpty ? 'latest' : tag,
+            ))),
+            child: Row(
+              children: [
+                const GsIcon(GsGlyph.release, color: Gs.success),
+                const SizedBox(width: Gs.m),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title.isEmpty ? (tag.isEmpty ? 'Release' : tag) : title,
+                        style: Gs.of(context).title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (tag.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(tag, style: Gs.of(context).caption),
+                      ],
+                    ],
+                  ),
+                ),
+                if (hasApk) ...[
+                  const SizedBox(width: Gs.s),
+                  GsButton(
+                    'Install',
+                    small: true,
+                    onTap: () => installFromRelease(
+                      context,
+                      github: _gh,
+                      owner: _owner,
+                      repo: _name,
+                      release: r,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
       );
 }
