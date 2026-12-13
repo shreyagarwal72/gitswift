@@ -1,4 +1,7 @@
 import 'discussions_screen.dart';
+import 'compare_screen.dart';
+import 'create_pr_screen.dart';
+import 'create_release_screen.dart';
 import 'repo_tools_screen.dart';
 import 'package:flutter/material.dart';
 import '../ui/readme_view.dart';
@@ -351,6 +354,54 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                 this.context,
                 gsRoute(RepoToolsScreen(
                     github: _gh, owner: _owner, repo: _name)),
+              );
+            },
+          ),
+          GsRow(
+            glyph: GsGlyph.pr,
+            title: 'New Pull Request',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                this.context,
+                gsRoute(CreatePrScreen(
+                  github: _gh,
+                  owner: _owner,
+                  repo: _name,
+                  defaultBranch: _branch ?? 'main',
+                )),
+              );
+            },
+          ),
+          GsRow(
+            glyph: GsGlyph.branch,
+            title: 'Compare Branches',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                this.context,
+                gsRoute(CompareScreen(
+                  github: _gh,
+                  owner: _owner,
+                  repo: _name,
+                  base: _branch ?? 'main',
+                  head: _branch ?? 'main',
+                )),
+              );
+            },
+          ),
+          GsRow(
+            glyph: GsGlyph.release,
+            title: 'New Release',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                this.context,
+                gsRoute(CreateReleaseScreen(
+                  github: _gh,
+                  owner: _owner,
+                  repo: _name,
+                )),
               );
             },
           ),
