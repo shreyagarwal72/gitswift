@@ -756,7 +756,7 @@ class GitHubService {
             }
           }
         }
-      }''', vars: {'o': owner, 'r': repo, 'n': number});
+      }''', {'o': owner, 'r': repo, 'n': number});
     final nodes = data['repository']?['issue']?['timelineItems']?['nodes'] as List? ?? const [];
     return nodes.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
   }
