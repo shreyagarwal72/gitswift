@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import '../theme/app_theme.dart';
 
 /// Orange-based syntax colours for light, dark and AMOLED. Every text colour

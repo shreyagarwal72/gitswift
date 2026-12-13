@@ -1,5 +1,5 @@
 import '../services/device_prefs.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'octo_state.dart';
 import 'tokens.dart';
@@ -92,7 +92,7 @@ class _CelebrationState extends State<_Celebration>
                   widget.title,
                   style: g.title.copyWith(
                     fontSize: Gs.fsDisplay,
-                    color: Colors.white,
+                    color: const Color(0xFFFFFFFF),
                     decoration: TextDecoration.none,
                   ),
                 ),
