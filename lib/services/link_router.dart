@@ -3,6 +3,7 @@ import '../models/github_models.dart';
 import '../screens/account_tools_screen.dart';
 import '../screens/code_search_screen.dart';
 import '../screens/code_viewer_screen.dart';
+import '../screens/compare_screen.dart';
 import '../screens/review_screen.dart';
 import '../screens/discussions_screen.dart';
 import '../screens/insights_screen.dart';
@@ -64,6 +65,11 @@ class LinkRouter {
     if (target.kind == GhKind.notifications) {
       nav.popUntil((r) => r.isFirst);
       selectTab?.call(2);
+      return true;
+    }
+    if (target.kind == GhKind.explore) {
+      nav.popUntil((r) => r.isFirst);
+      selectTab?.call(1);
       return true;
     }
     final page = _page(target, gh);
@@ -177,7 +183,10 @@ class LinkRouter {
             owner: t.owner,
             repo: t.repo,
             page: t.path.isEmpty ? 'Home' : t.path);
+      case GhKind.compare:
+        return CompareScreen(github: gh, owner: t.owner, repo: t.repo);
       case GhKind.notifications:
+      case GhKind.explore:
       case GhKind.unsupported:
         return null;
     }

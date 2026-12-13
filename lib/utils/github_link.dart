@@ -33,6 +33,8 @@ enum GhKind {
   reviews,
   codeSearch,
   wiki,
+  compare,
+  explore,
   unsupported,
 }
 
@@ -139,6 +141,9 @@ GhTarget? parseGithubUrl(Uri uri, {Set<String> extraHosts = const {}}) {
             : GhTarget(GhKind.unsupported, uri);
       case 'notifications':
         return GhTarget(GhKind.notifications, uri);
+      case 'explore':
+      case 'trending':
+        return GhTarget(GhKind.explore, uri);
       case 'settings':
         return GhTarget(GhKind.account, uri);
       case 'orgs':
@@ -205,6 +210,8 @@ GhTarget? parseGithubUrl(Uri uri, {Set<String> extraHosts = const {}}) {
           : make(GhKind.discussions);
     case 'wiki':
       return make(GhKind.wiki, path: rest.isEmpty ? '' : rest.first);
+    case 'compare':
+      return make(GhKind.compare, ref: rest.isEmpty ? '' : rest.join('/'));
     case 'pulse':
     case 'graphs':
     case 'network':
