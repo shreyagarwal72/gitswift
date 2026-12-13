@@ -52,6 +52,7 @@ class ProfileScreen extends StatelessWidget {
           builder: (context, snapshot) {
             final user = snapshot.data ?? {};
             final login = (user['login'] ?? 'Developer').toString();
+            final avatarUrl = (user['avatar_url'] ?? '').toString();
             final bio = (user['bio'] ??
                     (snapshot.hasError ? friendlyError(snapshot.error) : ''))
                 .toString();
@@ -68,21 +69,47 @@ class ProfileScreen extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                                color: Gs.accent,
-                                borderRadius: BorderRadius.circular(18)),
-                            child: Text(
-                              login.isNotEmpty ? login[0].toUpperCase() : 'D',
-                              style: const TextStyle(
-                                color: Gs.onAccent,
-                                fontSize: Gs.fsTitle,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: avatarUrl.isNotEmpty
+                                ? Image.network(
+                                    avatarUrl,
+                                    width: 56,
+                                    height: 56,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => Container(
+                                      width: 56,
+                                      height: 56,
+                                      alignment: Alignment.center,
+                                      color: Gs.accent,
+                                      child: Text(
+                                        login.isNotEmpty
+                                            ? login[0].toUpperCase()
+                                            : 'D',
+                                        style: const TextStyle(
+                                          color: Gs.onAccent,
+                                          fontSize: Gs.fsTitle,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : Container(
+                                    width: 56,
+                                    height: 56,
+                                    alignment: Alignment.center,
+                                    color: Gs.accent,
+                                    child: Text(
+                                      login.isNotEmpty
+                                          ? login[0].toUpperCase()
+                                          : 'D',
+                                      style: const TextStyle(
+                                        color: Gs.onAccent,
+                                        fontSize: Gs.fsTitle,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
                           ),
                           const SizedBox(width: Gs.m),
                           Expanded(
