@@ -18,7 +18,8 @@ if os.path.exists(manifest):
             '<category android:name="android.intent.category.BROWSABLE"/>'
             '<data android:scheme="https" android:host="github.com"/>'
             '<data android:scheme="https" android:host="www.github.com"/>'
-            '<data android:scheme="https" android:host="gist.github.com"/>'
+            '<data android:scheme="https" android:host="gist.github.com"/>\n'
+            '                <data android:scheme="https" android:host="raw.githubusercontent.com"/>'
             '</intent-filter>'
         )
         s = s.replace("</activity>", intent + "\n        </activity>", 1)

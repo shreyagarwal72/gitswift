@@ -132,4 +132,14 @@ void parserTests() {
     expect(wikiMarkdown('[[My Page]]', 'a', 'b'),
         '[My Page](https://github.com/a/b/wiki/My-Page)');
   });
+
+  test('raw.githubusercontent.com file links', () {
+    final t = parseGithubUrl(Uri.parse(
+        'https://raw.githubusercontent.com/sameerasw/essentials/main/CONTRIBUTING.md'))!;
+    expect(t.kind, GhKind.blob);
+    expect(t.owner, 'sameerasw');
+    expect(t.repo, 'essentials');
+    expect(t.ref, 'main');
+    expect(t.path, 'CONTRIBUTING.md');
+  });
 }

@@ -87,6 +87,7 @@ const _reserved = {
 bool isGithubHost(String host, [Set<String> extraHosts = const {}]) =>
     _webHosts.contains(host) ||
     host == 'gist.github.com' ||
+    host == 'raw.githubusercontent.com' ||
     extraHosts.contains(host);
 
 /// Reads a GitHub web address. Null when it is not a GitHub address;
@@ -103,6 +104,17 @@ GhTarget? parseGithubUrl(Uri uri, {Set<String> extraHosts = const {}}) {
   if (host == 'gist.github.com') {
     if (segs.isEmpty) return GhTarget(GhKind.unsupported, uri);
     return GhTarget(GhKind.gist, uri, id: segs.last);
+  }
+  if (host == 'raw.githubusercontent.com') {
+    if (segs.length < 4) return GhTarget(GhKind.unsupported, uri);
+    return GhTarget(
+      GhKind.blob,
+      uri,
+      owner: segs[0],
+      repo: segs[1],
+      ref: segs[2],
+      path: segs.sublist(3).join('/'),
+    );
   }
   if (segs.isEmpty) return GhTarget(GhKind.unsupported, uri);
 
