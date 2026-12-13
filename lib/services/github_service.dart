@@ -11,6 +11,9 @@ class GitHubService {
   final Dio _dio;
   final CacheService _cache;
   final String _scope;
+  final Map<String, ({String etag, dynamic data})> _etagCache = {};
+  int? rateLimitRemaining;
+  DateTime? rateLimitReset;
 
   GitHubService({
     String? token,
@@ -35,7 +38,47 @@ class GitHubService {
         ) {
     _dio.interceptors.add(
       InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.method == 'GET') {
+            final cached = _etagCache[options.uri.toString()];
+            if (cached != null) {
+              options.headers['If-None-Match'] = cached.etag;
+            }
+          }
+          handler.next(options);
+        },
+        onResponse: (response, handler) {
+          final rem = int.tryParse(
+              response.headers.value('x-ratelimit-remaining') ?? '');
+          if (rem != null) rateLimitRemaining = rem;
+          final reset = int.tryParse(
+              response.headers.value('x-ratelimit-reset') ?? '');
+          if (reset != null) {
+            rateLimitReset =
+                DateTime.fromMillisecondsSinceEpoch(reset * 1000);
+          }
+          final etag = response.headers.value('etag');
+          if (response.statusCode == 200 && etag != null && etag.isNotEmpty) {
+            _etagCache[response.requestOptions.uri.toString()] = (
+              etag: etag,
+              data: response.data,
+            );
+          }
+          handler.next(response);
+        },
         onError: (error, handler) {
+          if (error.response?.statusCode == 304) {
+            final cached = _etagCache[error.requestOptions.uri.toString()];
+            if (cached != null) {
+              return handler.resolve(
+                Response(
+                  requestOptions: error.requestOptions,
+                  statusCode: 200,
+                  data: cached.data,
+                ),
+              );
+            }
+          }
           if (error.response?.statusCode == 401) onUnauthorized?.call();
           handler.next(error);
         },
