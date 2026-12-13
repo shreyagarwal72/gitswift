@@ -66,6 +66,9 @@ jobs:
             echo "APK_NAME=gitswift-TEST-apks" >> "$GITHUB_ENV"
           fi
 
+      - name: Block new Material imports
+        run: bash scripts/check_material.sh
+
       - name: Analyze code
         run: flutter analyze --no-fatal-infos
 

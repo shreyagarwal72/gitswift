@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import '../services/auth_service.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';

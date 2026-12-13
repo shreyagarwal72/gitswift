@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'colors.dart';
 import 'tokens.dart';
 
 /// Where the mascot is shown. [onDark] is a white octopus with headphones for

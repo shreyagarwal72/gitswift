@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import '../services/offline_queue.dart';
 import '../services/error_log.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import '../ui/shell.dart';
 import 'skeleton_card.dart';
 import '../ui/icons.dart';

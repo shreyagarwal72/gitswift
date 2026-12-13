@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 /// Circuit-style git branches in the corners of the sign-in screen.
 class LoginBackdrop extends CustomPainter {

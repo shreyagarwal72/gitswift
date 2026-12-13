@@ -1,5 +1,5 @@
 import '../services/link_router.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
 import '../ui/shell.dart';

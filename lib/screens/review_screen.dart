@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import '../ui/motion.dart';
 import '../services/github_more.dart';
 import '../services/github_service.dart';
 import '../services/github_tools.dart';
 import '../services/link_router.dart';
 import '../ui/components.dart';
+import '../ui/controls.dart';
 import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
@@ -191,19 +192,34 @@ class _DependabotScreenState extends State<DependabotScreen> {
               return ListView(padding: const EdgeInsets.all(Gs.l), children: [
                 GsGroup(children: [
                   for (final item in items)
-                    CheckboxListTile(
-                      activeColor: Gs.accent,
-                      value: _picked.containsKey(item['id']),
-                      title: Text(item['title'].toString()),
-                      subtitle:
-                          Text('${repoOfItem(item)} #${item['number']}'),
-                      onChanged: (v) => setState(() {
-                        if (v == true) {
-                          _picked[item['id'] as int] = item;
-                        } else {
-                          _picked.remove(item['id']);
-                        }
+                    Pressable(
+                      onTap: () => setState(() {
+                        final id = item['id'] as int;
+                        if (_picked.remove(id) == null) _picked[id] = item;
                       }),
+                      child: Padding(
+                        padding: const EdgeInsets.all(Gs.m),
+                        child: Row(children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(item['title'].toString(),
+                                    style: Gs.of(context).body),
+                                Text(
+                                    '${repoOfItem(item)} #${item['number']}',
+                                    style: Gs.of(context).caption),
+                              ],
+                            ),
+                          ),
+                          IgnorePointer(
+                            child: GsToggle(
+                              value: _picked.containsKey(item['id']),
+                              onChanged: (_) {},
+                            ),
+                          ),
+                        ]),
+                      ),
                     ),
                 ]),
               ]);

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import '../ui/motion.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../install/data/download_manager.dart';

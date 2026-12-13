@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import '../../ui/components.dart';
 import '../../ui/controls.dart';
 import '../../ui/shell.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import '../services/alerts_service.dart';
 import '../services/app_lock_service.dart';
 import '../services/device_prefs.dart';

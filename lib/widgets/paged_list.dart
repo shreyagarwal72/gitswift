@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import '../data/pagination_helper.dart';
 import '../ui/components.dart';
 import '../ui/tokens.dart';

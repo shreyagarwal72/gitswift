@@ -171,10 +171,24 @@ class _EditorScreenState extends State<EditorScreen> {
                   for (final path in _files.keys)
                     Padding(
                       padding: const EdgeInsets.only(left: Gs.s),
-                      child: ChoiceChip(
-                        label: Text(path.split('/').last),
-                        selected: path == _current,
-                        onSelected: (_) => setState(() => _current = path),
+                      child: Pressable(
+                        label: path,
+                        onTap: () => setState(() => _current = path),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: path == _current
+                                ? Gs.accent
+                                : Gs.of(context).sunken,
+                            borderRadius: BorderRadius.circular(Gs.pill),
+                          ),
+                          child: Text(path.split('/').last,
+                              style: Gs.of(context).body.copyWith(
+                                  color: path == _current
+                                      ? Gs.onAccent
+                                      : Gs.of(context).text)),
+                        ),
                       ),
                     ),
                 ]),

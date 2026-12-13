@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import '../../screens/release_screen.dart';
 import '../../services/error_log.dart';
 import '../../services/github_service.dart';

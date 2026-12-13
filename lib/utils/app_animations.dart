@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 /// Smooth slide-up + fade page transition (260ms, easeOutQuart).
 class SwiftPageRoute<T> extends PageRouteBuilder<T> {

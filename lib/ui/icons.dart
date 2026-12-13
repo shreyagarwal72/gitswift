@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'tokens.dart';
 
 /// GitSwift icon set. Every glyph is a 24x24 stroked path drawn in code, so

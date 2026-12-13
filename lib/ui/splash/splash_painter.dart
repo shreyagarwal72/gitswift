@@ -1,5 +1,6 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import '../colors.dart';
 
 /// Draws the GitSwift logo in 3D. [time] is in seconds from 0 to [length].
 /// Coordinates follow the 1024x1024 app icon.

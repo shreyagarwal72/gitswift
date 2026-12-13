@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import '../ui/colors.dart';
 import '../ui/motion.dart';
 import '../services/github_pr.dart';
 import '../services/github_service.dart';

@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 /// One line of text at its normal size. If it does not fit, it glides to the
 /// end and back. With animations off it is cut with "…" instead.
