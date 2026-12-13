@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../services/home_data.dart';
 import '../ui/components.dart';
@@ -297,7 +298,7 @@ class _HomeScreenState extends State<HomeScreen> {
             glyph: GsGlyph.star,
             onTap: () => _open(RepoDetailScreen(
               github: widget.github,
-              repo: Repository.fromJson(r),
+              repo: RepoItem.fromJson(r),
             )),
           ),
         )),
