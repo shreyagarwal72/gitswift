@@ -4,7 +4,6 @@ import '../services/github_service.dart';
 import '../services/link_router.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
-import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 
