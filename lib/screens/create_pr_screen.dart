@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
-import '../ui/icons.dart';
+import '../ui/controls.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 
@@ -59,13 +59,12 @@ class _CreatePrScreenState extends State<CreatePrScreen> {
     setState(() => _submitting = true);
     try {
       await widget.github.createPullRequest(
-        widget.owner,
-        widget.repo,
+        owner: widget.owner,
+        repo: widget.repo,
         title: title,
         head: head,
         base: base,
         body: _body.text.trim(),
-        draft: _draft,
       );
       if (!mounted) return;
       showGsToast(context, 'Pull request created');

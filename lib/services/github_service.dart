@@ -810,6 +810,29 @@ class GitHubService {
     return Map<String, dynamic>.from(res.data);
   }
 
+  Future<Map<String, dynamic>> compareRefs(
+      String owner, String repo, String base, String head) async {
+    final res = await _dio.get('/repos/$owner/$repo/compare/$base...$head');
+    return Map<String, dynamic>.from(res.data);
+  }
+
+  Future<Map<String, dynamic>> createRelease(
+    String owner,
+    String repo, {
+    required String tagName,
+    required String name,
+    String body = '',
+    bool prerelease = false,
+  }) async {
+    final res = await _dio.post('/repos/$owner/$repo/releases', data: {
+      'tag_name': tagName,
+      'name': name,
+      'body': body,
+      'prerelease': prerelease,
+    });
+    return Map<String, dynamic>.from(res.data);
+  }
+
   Future<List<Map<String, dynamic>>> getTimeline(
       String owner, String repo, int number) async {
     final res = await _dio.get(
