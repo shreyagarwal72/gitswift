@@ -291,14 +291,14 @@ class _HomeScreenState extends State<HomeScreen> {
           title: 'Starred repositories',
           empty: 'No starred repositories yet',
           load: () => widget.github.getStarred(),
-          row: (r) => GsRow(
-            glyph: GsGlyph.star,
-            iconColor: Gs.accent,
+          row: (context, r) => (
             title: (r['full_name'] ?? r['name'] ?? '').toString(),
             subtitle: (r['description'] ?? 'No description').toString(),
+            meta: '${r['language'] ?? 'Code'} • ★ ${r['stargazers_count'] ?? 0}',
+            glyph: GsGlyph.star,
             onTap: () => _open(RepoDetailScreen(
               github: widget.github,
-              repo: r,
+              repo: RepoItem.fromJson(r),
             )),
           ),
         )),
