@@ -7,6 +7,7 @@ import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import '../ui/icons.dart';
+import '../widgets/file_menu.dart';
 import 'file_tools_screen.dart';
 
 class CodeViewerScreen extends StatefulWidget {
@@ -43,6 +44,28 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
   final _undo = UndoHistoryController();
   late String? _sha = widget.sha;
   late String _saved = widget.content;
+
+  /// Lines picked for a link with an anchor.
+  int? _line, _endLine;
+
+  /// First tap picks a line, a second one a range, a third starts over.
+  void _pickLine(int n) => setState(() {
+        if (_line == null || _endLine != null) {
+          _line = n;
+          _endLine = null;
+        } else if (n == _line) {
+          _line = null;
+        } else {
+          _endLine = n;
+        }
+      });
+
+  bool _picked(int n) {
+    final a = _line;
+    if (a == null) return false;
+    final b = _endLine ?? a;
+    return n >= (a < b ? a : b) && n <= (a < b ? b : a);
+  }
 
   bool get _isMarkdown => widget.fileName.toLowerCase().endsWith('.md');
   bool get _canCommit =>
@@ -271,18 +294,26 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
               widget.path != null)
             GsIconButton(
               GsGlyph.more,
-              label: 'Find, history and blame',
-              onTap: () => Navigator.push(
-                context,
-                gsRoute(FileToolsScreen(
+              label: 'File actions',
+              onTap: () {
+                final tools = FileToolsScreen(
                   github: widget.github!,
                   owner: widget.owner!,
                   repo: widget.repo!,
                   path: widget.path!,
                   branch: widget.branch,
                   content: _saved,
-                )),
-              ),
+                );
+                showFileMenu(context,
+                    github: widget.github!,
+                    owner: widget.owner!,
+                    repo: widget.repo!,
+                    path: widget.path!,
+                    ref: widget.branch,
+                    line: _previewMd ? null : _line,
+                    endLine: _previewMd ? null : _endLine,
+                    tools: tools);
+              },
             ),
           GsIconButton(
             GsGlyph.copy,
@@ -315,12 +346,19 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              SizedBox(
-                                width: 40,
-                                child: Text(
-                                  '${i + 1}',
-                                  style: g.code
-                                      .copyWith(fontSize: 12, color: g.muted),
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => _pickLine(i + 1),
+                                child: Container(
+                                  width: 40,
+                                  color: _picked(i + 1)
+                                      ? Gs.accent.withValues(alpha: 0.25)
+                                      : null,
+                                  child: Text(
+                                    '${i + 1}',
+                                    style: g.code.copyWith(
+                                        fontSize: 12, color: g.muted),
+                                  ),
                                 ),
                               ),
                               Text(

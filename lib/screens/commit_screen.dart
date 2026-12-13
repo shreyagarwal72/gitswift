@@ -5,8 +5,9 @@ import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/diff_parser.dart';
+import '../utils/share_urls.dart';
 import '../widgets/common.dart';
-import 'detail_screen.dart' show openUrl;
+import '../widgets/share_actions.dart';
 
 /// One commit: message, author, changed files and their diffs.
 class CommitScreen extends StatefulWidget {
@@ -41,10 +42,8 @@ class _CommitScreenState extends State<CommitScreen> {
     return GsScaffold(
       title: 'Commit $short',
       actions: [
-        GsIconButton(GsGlyph.external,
-            label: 'Open on GitHub',
-            onTap: () => openUrl(
-                'https://github.com/${widget.owner}/${widget.repo}/commit/${widget.sha}')),
+        ShareButton(GitHubUrls(widget.github.apiBase)
+            .commit(widget.owner, widget.repo, widget.sha)),
       ],
       body: FutureBuilder<Map<String, dynamic>>(
         future: _future,

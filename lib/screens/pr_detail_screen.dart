@@ -12,7 +12,9 @@ import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/diff_parser.dart';
 import '../utils/pr_checks.dart';
+import '../utils/share_urls.dart';
 import '../widgets/common.dart';
+import '../widgets/share_actions.dart';
 
 class PrDetailScreen extends StatefulWidget {
   final GitHubService github;
@@ -664,6 +666,8 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
       child: GsScaffold(
       title: 'PR #${widget.number}',
       actions: [
+        ShareButton(GitHubUrls(widget.github.apiBase)
+            .pull(widget.owner, widget.repo, widget.number)),
         GsIconButton(
           GsGlyph.file,
           label: 'Diff viewer',

@@ -3,6 +3,7 @@ import 'repo_tools_screen.dart';
 import 'package:flutter/material.dart';
 import '../ui/readme_view.dart';
 import '../models/github_models.dart';
+import '../services/downloads.dart';
 import '../services/github_pr.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
@@ -11,7 +12,11 @@ import '../ui/header.dart';
 import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
+import '../utils/share_urls.dart';
 import '../widgets/common.dart';
+import '../widgets/download_sheet.dart';
+import '../widgets/file_menu.dart';
+import '../widgets/share_actions.dart';
 import '../widgets/dialogs.dart';
 import 'detail_screen.dart';
 import 'issue_screen.dart';
@@ -218,8 +223,31 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   void _showMenu() {
     showGsSheet(
       context,
-      GsGroup(
+      ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.6),
+          child: SingleChildScrollView(child: GsGroup(
         children: [
+          GsRow(
+            glyph: GsGlyph.northEast,
+            title: 'Share',
+            onTap: () {
+              Navigator.pop(context);
+              showShareSheet(
+                  this.context, GitHubUrls(_gh.apiBase).repo(_owner, _name),
+                  title: _name);
+            },
+          ),
+          GsRow(
+            glyph: GsGlyph.folder,
+            title: 'Download ZIP',
+            subtitle: _branch ?? 'Default branch',
+            onTap: () {
+              Navigator.pop(context);
+              startDownload(this.context, _gh,
+                  DownloadRequest.zip(_gh.apiBase, _owner, _name, _branch));
+            },
+          ),
           GsRow(
             glyph: GsGlyph.noteAdd,
             title: 'New file',
@@ -302,7 +330,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             },
           ),
         ],
-      ),
+      ))),
       title: _name,
     );
   }
@@ -469,7 +497,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                           : () => RegExp(r'\.(png|jpe?g|gif|webp|bmp)$',
                                       caseSensitive: false)
                                   .hasMatch(name)
-                              ? _openImage(name, f['download_url'])
+                              ? _openImage(name, path, f['download_url'])
                               : _openFile(name, path, sha),
                     );
                   }),
@@ -500,12 +528,26 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     );
   }
 
-  void _openImage(String name, Object? url) {
+  void _openImage(String name, String path, Object? url) {
     Navigator.push(
       context,
       gsRoute(
         GsScaffold(
           title: name,
+          actions: [
+            Builder(
+              builder: (context) => GsIconButton(
+                GsGlyph.more,
+                label: 'Share and download',
+                onTap: () => showFileMenu(context,
+                    github: _gh,
+                    owner: _owner,
+                    repo: _name,
+                    path: path,
+                    ref: _branch),
+              ),
+            ),
+          ],
           body: InteractiveViewer(
             maxScale: 8,
             child: Center(

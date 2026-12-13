@@ -80,7 +80,10 @@ class _LoginScreenState extends State<LoginScreen> {
               .getAuthenticatedUser(refresh: true);
       final username = (user['login'] ?? '').toString();
       await _auth.saveSession(
-          token: token, username: username, apiBase: apiBase);
+          token: token,
+          username: username,
+          avatarUrl: (user['avatar_url'] ?? '').toString(),
+          apiBase: apiBase);
       if (mounted) widget.onAuthenticated(token, user);
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));

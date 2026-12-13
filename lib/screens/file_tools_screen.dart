@@ -111,7 +111,7 @@ class _FileToolsScreenState extends State<FileToolsScreen> {
               GsButton('Line', primary: false, onTap: _goToLine),
               GsButton('History',
                   primary: false,
-                  onTap: () => _show(_HistoryScreen(file: widget))),
+                  onTap: () => _show(FileHistoryScreen(file: widget))),
               GsButton('Blame',
                   primary: false,
                   onTap: () => _show(_BlameScreen(file: widget))),
@@ -181,15 +181,16 @@ Widget _listScreen<T>(String title, Future<List<T>> future,
       ),
     );
 
-class _HistoryScreen extends StatefulWidget {
+/// Commits that touched one file; each opens that commit's patch of it.
+class FileHistoryScreen extends StatefulWidget {
   final FileToolsScreen file;
-  const _HistoryScreen({required this.file});
+  const FileHistoryScreen({super.key, required this.file});
 
   @override
-  State<_HistoryScreen> createState() => _HistoryScreenState();
+  State<FileHistoryScreen> createState() => _FileHistoryScreenState();
 }
 
-class _HistoryScreenState extends State<_HistoryScreen> {
+class _FileHistoryScreenState extends State<FileHistoryScreen> {
   late final _commits = widget.file.github.getFileHistory(widget.file.owner,
       widget.file.repo, widget.file.path, ref: widget.file.branch);
 

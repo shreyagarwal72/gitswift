@@ -6,8 +6,9 @@ import '../ui/components.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/markdown_helper.dart';
+import '../utils/share_urls.dart';
 import '../widgets/common.dart';
-import 'detail_screen.dart';
+import '../widgets/share_actions.dart';
 import '../ui/icons.dart';
 
 class IssueScreen extends StatefulWidget {
@@ -187,12 +188,8 @@ class _IssueScreenState extends State<IssueScreen> {
           color: Gs.accent,
           onTap: _comment,
         ),
-        GsIconButton(
-          GsGlyph.external,
-          label: 'Open on GitHub',
-          onTap: () => openUrl(
-              'https://github.com/${widget.owner}/${widget.repo}/issues/${widget.number}'),
-        ),
+        ShareButton(GitHubUrls(widget.github.apiBase)
+            .issue(widget.owner, widget.repo, widget.number)),
       ],
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _thread,

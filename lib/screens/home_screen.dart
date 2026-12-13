@@ -6,6 +6,7 @@ import '../ui/header.dart';
 import '../ui/controls.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/home_feed.dart';
 import 'my_work_screen.dart';
 import 'palette.dart';
 import 'review_screen.dart';
@@ -26,6 +27,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final _feed = GlobalKey<HomeFeedState>();
   int _selectedCategory = 0;
   final List<String> _categories = ['All', 'PRs', 'Issues'];
 
@@ -47,11 +49,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _refresh() async {
     setState(() => _loadAll(refresh: true));
+    final feed = _feed.currentState?.refresh();
     try {
       await Future.wait<Object>([_reposFuture, _notifsFuture]);
     } catch (_) {
       // Each section shows its own error.
     }
+    await feed;
   }
 
   void _retry() => setState(() => _loadAll(refresh: true));
@@ -124,6 +128,8 @@ class _HomeScreenState extends State<HomeScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(Gs.l, Gs.l, Gs.l, 120),
             children: [
+              HomeFeed(key: _feed, github: widget.github),
+              const SizedBox(height: Gs.l),
               Text('My work', style: g.heading),
               const SizedBox(height: Gs.m),
               _buildMyWorkGrid(g),

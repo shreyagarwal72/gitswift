@@ -19,8 +19,13 @@ class DownloadTask {
 
   /// "sha256:<hex>" as GitHub reports it for a release asset, if known.
   final String? expectedDigest;
+  /// Extra request headers, e.g. the raw media type of the contents API.
+  final Map<String, String> headers;
   DownloadStage stage;
   double progress;
+
+  /// Bytes so far. GitHub sends no total size for zipballs.
+  int received = 0;
   String? error;
   CancelToken? cancelToken;
 
@@ -29,6 +34,7 @@ class DownloadTask {
     required this.url,
     required this.savePath,
     this.expectedDigest,
+    this.headers = const {},
     this.stage = DownloadStage.queued,
     this.progress = 0,
     this.error,
@@ -42,28 +48,43 @@ class DownloadManager {
     'objects.githubusercontent.com',
     'release-assets.githubusercontent.com',
     'api.github.com',
+    'codeload.github.com',
   };
 
   /// Hosts that serve the file itself (no further redirect expected).
   static const _storageHosts = {
     'objects.githubusercontent.com',
     'release-assets.githubusercontent.com',
+    'codeload.github.com',
   };
 
   static const _maxHops = 5;
 
-  final Dio _dio = Dio(BaseOptions(
-    followRedirects: false,
-    connectTimeout: const Duration(seconds: 15),
-  ));
+  final Dio _dio;
+
+  /// The only host that is ever sent the token. Another value than the
+  /// default means a GitHub Enterprise server.
+  final String apiHost;
+
+  DownloadManager({Dio? dio, this.apiHost = 'api.github.com'})
+      : _dio = dio ??
+            Dio(BaseOptions(
+              followRedirects: false,
+              connectTimeout: const Duration(seconds: 15),
+            ));
+
   final Map<String, DownloadTask> tasks = {};
 
   bool isAllowedHost(Uri uri) =>
-      uri.scheme == 'https' && allowedHosts.contains(uri.host);
+      uri.scheme == 'https' &&
+      (allowedHosts.contains(uri.host) ||
+          uri.host == apiHost ||
+          uri.host == 'codeload.$apiHost');
 
   /// Follows redirects by hand so every hop is checked against the allow
   /// list and the token is only ever sent to api.github.com.
-  Future<String?> _resolve(String url, String? token, CancelToken cancel) async {
+  Future<String?> _resolve(String url, String? token, CancelToken cancel,
+      Map<String, String> headers) async {
     var current = url;
     for (var hop = 0; hop < _maxHops; hop++) {
       final uri = Uri.tryParse(current);
@@ -75,7 +96,8 @@ class DownloadManager {
         options: Options(
           validateStatus: (c) => c != null && c < 400,
           headers: {
-            if (token != null && token.isNotEmpty && uri.host == 'api.github.com')
+            ...headers,
+            if (token != null && token.isNotEmpty && uri.host == apiHost)
               'Authorization': 'Bearer $token',
           },
         ),
@@ -112,7 +134,7 @@ class DownloadManager {
     onUpdate?.call(task);
 
     try {
-      final finalUrl = await _resolve(task.url, token, cancel);
+      final finalUrl = await _resolve(task.url, token, cancel, task.headers);
       if (finalUrl == null) {
         task.stage = DownloadStage.failed;
         task.error = 'Blocked untrusted download host.';
@@ -125,17 +147,17 @@ class DownloadManager {
         cancelToken: cancel,
         options: Options(
           headers: {
+            ...task.headers,
             if (token != null &&
                 token.isNotEmpty &&
-                Uri.parse(finalUrl).host == 'api.github.com')
+                Uri.parse(finalUrl).host == apiHost)
               'Authorization': 'Bearer $token',
           },
         ),
         onReceiveProgress: (received, total) {
-          if (total > 0) {
-            task.progress = received / total;
-            onUpdate?.call(task);
-          }
+          task.received = received;
+          if (total > 0) task.progress = received / total;
+          onUpdate?.call(task);
         },
       );
 

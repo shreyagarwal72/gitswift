@@ -64,19 +64,18 @@ void alertAction(NotificationResponse response) async {
   final thread = data.thread;
   try {
     final auth = AuthService();
-    var token = await auth.getToken();
-    var apiBase = await auth.getApiBase();
     // A button on another account's notification acts as that account.
     final owner = alertAccount(response.payload);
-    if (owner != null && owner != await auth.getUsername()) {
-      final matches =
-          (await auth.getAccounts()).where((a) => a.username == owner);
+    var account = await auth.activeAccount();
+    if (owner != null) {
+      final matches = (await auth.getAccounts()).where((a) => a.matches(owner));
+      // Removed since: never act as somebody else.
       if (matches.isEmpty) return;
-      token = matches.first.token;
-      apiBase = matches.first.apiBase;
+      account = matches.first;
     }
-    if (token == null) return;
-    final github = GitHubService(token: token, apiBase: apiBase);
+    if (account == null) return;
+    final github =
+        GitHubService(token: account.token, apiBase: account.apiBase);
     final action = response.actionId;
     if (action == 'done' && thread != null) {
       await github.markThreadDone(thread);
@@ -115,35 +114,40 @@ const _widgetNames = ['gs_widget', 'gs_widget_reviews', 'gs_widget_ci'];
 Future<File> _widgetFile(String name) async =>
     File('${(await getApplicationSupportDirectory()).path}/$name.txt');
 
-Future<void> _writeWidget(String name, List<String> lines) async =>
-    (await _widgetFile(name)).writeAsString(lines.join('\n'));
+Future<void> _writeWidget(String name, List<String> lines,
+    Future<bool> Function()? stillCurrent) async {
+  // A slow answer must not land on another account's widget.
+  if (stillCurrent != null && !await stillCurrent()) return;
+  await (await _widgetFile(name)).writeAsString(lines.join('\n'));
+}
 
 /// Saves what the three home screen widgets show: unread notifications,
 /// pull requests to review and CI of the first pinned repository.
 Future<void> updateWidgetData(GitHubService github,
-    [List<Map<String, dynamic>>? notifications]) async {
+    {List<Map<String, dynamic>>? notifications,
+    Future<bool> Function()? stillCurrent}) async {
   try {
     final items = notifications ?? await github.getNotifications(refresh: true);
     final unread = items.where((n) => n['unread'] != false).length;
-    await _writeWidget(
-        'gs_widget', [items.length >= 30 ? '30+ unread' : '$unread unread']);
+    await _writeWidget('gs_widget',
+        [items.length >= 30 ? '30+ unread' : '$unread unread'], stillCurrent);
   } catch (_) {
     // The widget keeps its last value.
   }
   try {
     final count = (await github.getReviewRequests()).length;
-    await _writeWidget('gs_widget_reviews', ['$count to review']);
+    await _writeWidget('gs_widget_reviews', ['$count to review'], stillCurrent);
   } catch (_) {}
   try {
     // Repo names stay off the home screen when the app is locked.
     if (await AppLockService.isEnabled()) {
-      await _writeWidget('gs_widget_ci', ['CI hidden (app lock)']);
+      await _writeWidget('gs_widget_ci', ['CI hidden (app lock)'], stillCurrent);
       return;
     }
     final data = await github.getPinnedAndContributions();
     final pinned = data['pinnedItems']['nodes'] as List;
     if (pinned.isEmpty) {
-      await _writeWidget('gs_widget_ci', ['Pin a repository']);
+      await _writeWidget('gs_widget_ci', ['Pin a repository'], stillCurrent);
       return;
     }
     final full = pinned.first['nameWithOwner'].toString();
@@ -152,7 +156,7 @@ Future<void> updateWidgetData(GitHubService github,
     final state = runs.isEmpty
         ? 'no runs'
         : '${runs.first['conclusion'] ?? runs.first['status']}';
-    await _writeWidget('gs_widget_ci', ['CI: $state', full]);
+    await _writeWidget('gs_widget_ci', ['CI: $state', full], stillCurrent);
   } catch (_) {}
 }
 
@@ -183,11 +187,14 @@ Future<void> scheduleWidgetUpdates() async {
 }
 
 /// Once a week: releases published in the last 7 days by starred repos.
-Future<void> _weeklyDigest(
-    GitHubService github, FlutterLocalNotificationsPlugin plugin) async {
-  const key = 'gitswift_digest_at';
+Future<void> _weeklyDigest(GitHubService github, AuthAccount account,
+    FlutterLocalNotificationsPlugin plugin) async {
+  const shared = 'gitswift_digest_at';
+  final key = '${shared}_${account.label}';
   final now = DateTime.now();
-  final last = DateTime.tryParse(await _storage.read(key: key) ?? '');
+  final last = DateTime.tryParse(await _storage.read(key: key) ??
+      await _storage.read(key: shared) ??
+      '');
   if (last != null && now.difference(last).inDays < 7) return;
   // Recorded first, so a failing run cannot burn the rate limit every time.
   await _storage.write(key: key, value: now.toIso8601String());
@@ -219,38 +226,34 @@ void alertsDispatcher() {
   Workmanager().executeTask((task, input) async {
     try {
       final auth = AuthService();
-      final token = await auth.getToken();
-      if (token == null) return true;
-      final apiBase = await auth.getApiBase();
-      final current = await auth.getUsername();
-      final github = GitHubService(token: token, apiBase: apiBase);
+      final account = await auth.activeAccount();
+      if (account == null) return true;
+      final github =
+          GitHubService(token: account.token, apiBase: account.apiBase);
+      Future<bool> stillActive() async =>
+          (await auth.activeAccount())?.id == account.id;
       if (task == _widgetTask) {
-        await updateWidgetData(github);
+        await updateWidgetData(github, stillCurrent: stillActive);
         return true;
       }
       final plugin = await _plugin();
-      final accounts = await auth.getAccounts();
-      if (accounts.isEmpty) {
-        await _checkAccount(github, current ?? 'default', plugin);
-      }
-      for (final a in accounts) {
+      // Every signed-in account is checked, each with its own token.
+      for (final a in await auth.getAccounts()) {
         try {
           await _checkAccount(
-              GitHubService(token: a.token, apiBase: a.apiBase),
-              a.username,
-              plugin);
+              GitHubService(token: a.token, apiBase: a.apiBase), a, plugin);
         } catch (e, stack) {
           ErrorLog.add(e, stack);
         }
       }
-      await updateWidgetData(github);
+      await updateWidgetData(github, stillCurrent: stillActive);
       try {
-        await _failedRuns(github, plugin);
+        await _failedRuns(github, account, plugin);
       } catch (e, stack) {
         ErrorLog.add(e, stack);
       }
       try {
-        await _weeklyDigest(github, plugin);
+        await _weeklyDigest(github, account, plugin);
       } catch (e, stack) {
         ErrorLog.add(e, stack);
       }
@@ -262,8 +265,9 @@ void alertsDispatcher() {
 }
 
 /// New notifications of one account, on its own channel with its own badge.
-Future<void> _checkAccount(GitHubService github, String login,
+Future<void> _checkAccount(GitHubService github, AuthAccount account,
     FlutterLocalNotificationsPlugin plugin) async {
+  final login = account.label;
   final items = await github.getNotifications(refresh: true);
   String mark(Map<String, dynamic> n) => '${n['id']}@${n['updated_at']}';
   final key = '${_seenKey}_$login';
@@ -284,7 +288,7 @@ Future<void> _checkAccount(GitHubService github, String login,
             number: unread,
             actions: _actionsFor(n)),
       ),
-      payload: alertPayload(n, account: login),
+      payload: alertPayload(n, account: account.id),
     );
     await plugin.show(
       '$login/$repo'.hashCode & 0x7fffffff,
@@ -294,7 +298,10 @@ Future<void> _checkAccount(GitHubService github, String login,
         android: AndroidNotificationDetails(channel, channelName,
             groupKey: '$login/$repo', setAsGroupSummary: true),
       ),
-      payload: jsonEncode({'url': 'https://github.com/notifications'}),
+      payload: jsonEncode({
+        'url': 'https://github.com/notifications',
+        'account': account.id,
+      }),
     );
   }
   await _storage.write(key: key, value: items.map(mark).join(','));
@@ -320,8 +327,9 @@ List<AndroidNotificationAction> _actionsFor(Map<String, dynamic> n) {
 }
 
 /// Tells me about new failures of runs I started.
-Future<void> _failedRuns(
-    GitHubService github, FlutterLocalNotificationsPlugin plugin) async {
+Future<void> _failedRuns(GitHubService github, AuthAccount account,
+    FlutterLocalNotificationsPlugin plugin) async {
+  final seenKey = '${_runsSeenKey}_${account.label}';
   if (await _storage.read(key: _runsKey) != 'true') return;
   final me = (await github.getAuthenticatedUser())['login'];
   // Capped to protect the rate limit.
@@ -331,7 +339,7 @@ Future<void> _failedRuns(
     for (final r in (await github.getStarred()).take(5))
       r['full_name'].toString(),
   };
-  final stored = await _storage.read(key: _runsSeenKey);
+  final stored = await _storage.read(key: seenKey);
   final seen = (stored ?? '').split(',').toSet();
   final failed = <String>[];
   for (final full in repos) {
@@ -360,11 +368,12 @@ Future<void> _failedRuns(
                 AndroidNotificationAction('rerun', 'Re-run failed jobs')
               ]),
         ),
-        payload: jsonEncode({'url': run['html_url']}),
+        payload:
+            jsonEncode({'url': run['html_url'], 'account': account.id}),
       );
     }
   }
-  await _storage.write(key: _runsSeenKey, value: failed.join(','));
+  await _storage.write(key: seenKey, value: failed.join(','));
 }
 
 Future<FlutterLocalNotificationsPlugin> _plugin() async {
@@ -381,16 +390,17 @@ Future<FlutterLocalNotificationsPlugin> _plugin() async {
 class AlertsService {
   /// Opens the page behind a tapped notification. Call once at start-up:
   /// it covers taps while the app runs and the tap that launched it.
-  /// [onOpen] gets the web address and the thread id.
+  /// [onOpen] gets the web address, the thread id and the owning account.
   static Future<void> listenForTaps(
-      void Function(String url, String? thread) onOpen) async {
+      void Function(String url, String? thread, String? account)
+          onOpen) async {
     void handle(NotificationResponse? r) {
       if (r == null) return;
       // Buttons ("Mark as done", "Mute") are handled by [alertAction].
       if (r.actionId != null && r.actionId!.isNotEmpty) return;
       final p = readAlertPayload(r.payload);
       final url = p.url;
-      if (url != null && url.isNotEmpty) onOpen(url, p.thread);
+      if (url != null && url.isNotEmpty) onOpen(url, p.thread, alertAccount(r.payload));
     }
 
     try {
@@ -409,6 +419,35 @@ class AlertsService {
     } catch (e, stack) {
       ErrorLog.add(e, stack);
     }
+  }
+
+  /// Stops the periodic tasks and, while [signedIn], starts them afresh so
+  /// no run keeps working for an account that was left.
+  static Future<void> restart({required bool signedIn}) async {
+    try {
+      await Workmanager().initialize(alertsDispatcher);
+      await Workmanager().cancelByUniqueName(_task);
+      await Workmanager().cancelByUniqueName(_widgetTask);
+      if (!signedIn) return;
+      await scheduleWidgetUpdates();
+      if (await isEnabled()) await _registerAlerts();
+    } catch (e, stack) {
+      ErrorLog.add(e, stack);
+    }
+  }
+
+  static Future<void> _registerAlerts() => Workmanager().registerPeriodicTask(
+        _task,
+        _task,
+        frequency: const Duration(minutes: 15),
+        constraints: Constraints(networkType: NetworkType.connected),
+      );
+
+  /// Takes down everything shown, e.g. after an account is removed.
+  static Future<void> clearShown() async {
+    try {
+      await FlutterLocalNotificationsPlugin().cancelAll();
+    } catch (_) {}
   }
 
   static Future<bool> isEnabled() async =>
@@ -430,12 +469,7 @@ class AlertsService {
               AndroidFlutterLocalNotificationsPlugin>()
           ?.requestNotificationsPermission();
       if (granted == false) return false;
-      await Workmanager().registerPeriodicTask(
-        _task,
-        _task,
-        frequency: const Duration(minutes: 15),
-        constraints: Constraints(networkType: NetworkType.connected),
-      );
+      await _registerAlerts();
     } else {
       await Workmanager().cancelByUniqueName(_task);
     }

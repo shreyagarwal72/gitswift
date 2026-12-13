@@ -96,15 +96,35 @@ class OfflineQueue {
     await _save();
   }
 
+  /// Older versions recorded only the login; give those the full account id.
+  Future<void> adopt(String login, String account) async {
+    var changed = false;
+    for (var i = 0; i < _pending.length; i++) {
+      final a = _pending[i];
+      if (a.account?.toLowerCase() != login.toLowerCase()) continue;
+      _pending[i] = QueuedAction(
+        id: a.id,
+        type: a.type,
+        payload: a.payload,
+        account: account,
+        createdAt: a.createdAt,
+      );
+      changed = true;
+    }
+    if (changed) await _save();
+  }
+
   /// Sends queued actions of [account] in order.
   /// Stops at the first offline error (the rest stays queued), drops an
   /// action GitHub permanently rejects, and returns how many were sent.
   Future<int> flush(
     Future<void> Function(QueuedAction action) executor, {
     String? account,
+    bool Function()? stop,
   }) async {
     var synced = 0;
     for (final action in List.of(_pending)) {
+      if (stop?.call() ?? false) break;
       if (action.account != account) continue;
       try {
         await executor(action);
@@ -150,27 +170,39 @@ class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
 
   int get pendingCount => queue.countFor(_account);
 
-  Future<void> attach(GitHubService github, String? account) async {
+  Future<void>? _loading;
+
+  /// Read once: reloading during a replay could send an action twice.
+  Future<void> _load() => _loading ??= queue.load();
+
+  Future<void> attach(GitHubService github, String? account,
+      {String? login}) async {
     _github = github;
     _account = account;
     if (!_observing) {
       WidgetsBinding.instance.addObserver(this);
       _observing = true;
     }
-    await queue.load();
+    await _load();
+    if (account != null && login != null) await queue.adopt(login, account);
     notifyListeners();
     _arm();
     unawaited(flush());
   }
 
-  /// Signed out: stop replaying and forget that account's pending writes.
-  Future<void> detach({bool forgetPending = false}) async {
-    final account = _account;
+  /// Drops the pending writes of a removed account.
+  Future<void> forget(String account) async {
+    await _load();
+    await queue.clearFor(account);
+    notifyListeners();
+  }
+
+  /// Signed out or switching: stop replaying.
+  Future<void> detach() async {
     _github = null;
     _account = null;
     _timer?.cancel();
     _timer = null;
-    if (forgetPending) await queue.clearFor(account);
     notifyListeners();
   }
 
@@ -178,20 +210,21 @@ class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
   /// Any error that is not "offline" is rethrown for the caller to show.
   Future<bool> perform(String type, Map<String, dynamic> payload,
       Future<void> Function() online) async {
+    // Taken before the request: the account may change while it runs.
+    final account = _account;
     try {
       await online();
       return true;
     } catch (e) {
       if (!isOfflineError(e) || _github == null) rethrow;
-      await queue.enqueue(type, payload, account: _account);
+      await queue.enqueue(type, payload, account: account);
       notifyListeners();
       _arm();
       return false;
     }
   }
 
-  Future<void> _execute(QueuedAction a) async {
-    final gh = _github!;
+  Future<void> _execute(GitHubService gh, QueuedAction a) async {
     final p = a.payload;
     switch (a.type) {
       case 'star':
@@ -224,10 +257,13 @@ class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<int> flush() async {
-    if (_flushing || _github == null) return 0;
+    final gh = _github;
+    if (_flushing || gh == null) return 0;
     _flushing = true;
     try {
-      final sent = await queue.flush(_execute, account: _account);
+      // Bound to one client, so a switch cannot send this with another token.
+      final sent = await queue.flush((a) => _execute(gh, a),
+          account: _account, stop: () => !identical(_github, gh));
       if (sent > 0) syncedTotal += sent;
       if (sent > 0 || pendingCount == 0) notifyListeners();
       if (pendingCount == 0) {

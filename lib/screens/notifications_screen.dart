@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/controls.dart';
@@ -31,13 +32,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   final _storage = const FlutterSecureStorage();
   // Kept on this device: GitHub's API has no saved notifications.
   Map<String, dynamic> _saved = {};
+  late final Future<String> _savedKey =
+      AuthService().activeAccount().then(AuthService.savedKey);
   late Future<List<Map<String, dynamic>>> _future;
 
   @override
   void initState() {
     super.initState();
     _load();
-    _storage.read(key: 'gitswift_saved').then((raw) {
+    _savedKey.then((key) => _storage.read(key: key)).then((raw) {
       if (raw != null && mounted) {
         setState(() => _saved = Map<String, dynamic>.from(jsonDecode(raw)));
       }
@@ -49,7 +52,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     setState(() {
       if (_saved.remove(id) == null) _saved[id] = item;
     });
-    await _storage.write(key: 'gitswift_saved', value: jsonEncode(_saved));
+    await _storage.write(key: await _savedKey, value: jsonEncode(_saved));
   }
 
   void _load({bool refresh = false}) {

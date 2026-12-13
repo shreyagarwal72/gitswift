@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../ui/components.dart';
-import '../ui/shell.dart';
+import '../ui/composer_screen.dart';
 import '../ui/tokens.dart';
 import '../utils/github_link.dart';
 import '../widgets/common.dart';
@@ -65,47 +65,25 @@ void shareSheet(BuildContext context, GitHubService github, String text,
 
 void newIssueDialog(BuildContext context, GitHubService github,
     {String body = ''}) {
-  var repo = '', title = '', text = body;
-  final bodyController = TextEditingController(text: body);
-  showGsDialog<void>(
+  openComposer(
     context,
-    title: 'New issue',
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GsInput(hint: 'owner/repository', onChanged: (v) => repo = v),
-        const SizedBox(height: Gs.s),
-        GsInput(hint: 'Title', onChanged: (v) => title = v),
-        const SizedBox(height: Gs.s),
-        GsInput(
-            controller: bodyController,
-            hint: 'Description',
-            maxLines: 4,
-            onChanged: (v) => text = v),
-      ],
-    ),
-    actions: (ctx) => [
-      GsButton('Create', onTap: () async {
-        final parts = repo.trim().split('/');
-        if (parts.length != 2 || title.trim().isEmpty) {
-          showGsToast(context, 'Enter owner/repository and a title.',
-              error: true);
-          return;
-        }
-        final ok = await runQueued(
-            context,
-            'issue',
-            {
-              'owner': parts[0],
-              'repo': parts[1],
-              'title': title.trim(),
-              'body': text,
-            },
-            () => github.createIssue(parts[0], parts[1], title.trim(), text),
-            success: 'Issue created');
-        if (ok && ctx.mounted) Navigator.pop(ctx);
-      }),
-      GsButton('Cancel', primary: false, onTap: () => Navigator.pop(ctx)),
-    ],
+    heading: 'New issue',
+    github: github,
+    // Shared text must not be replaced by an older draft, or leave one.
+    draftKey: body.isEmpty ? 'issue:new' : null,
+    withTitle: true,
+    initialBody: body,
+    hint: 'Description',
+    actions: const [(label: 'Create issue', value: 'create', needsBody: false)],
+    onSubmit: (ctx, r) {
+      final parts = r.repo.split('/');
+      return runQueued(
+        ctx,
+        'issue',
+        {'owner': parts[0], 'repo': parts[1], 'title': r.title, 'body': r.body},
+        () => github.createIssue(parts[0], parts[1], r.title, r.body),
+        success: 'Issue created',
+      );
+    },
   );
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
 /// Small JSON cache on disk so recently opened repos, READMEs and issues
@@ -15,6 +16,17 @@ class DiskCache {
   static const maxAge = Duration(days: 7);
 
   Directory? _dir;
+
+  @visibleForTesting
+  set directory(Directory dir) => _dir = dir;
+
+  /// A key of the form `scope/rest` keeps its scope in the file name, so one
+  /// account's copies can be deleted without touching the others.
+  static String _fileName(String key) {
+    final slash = key.indexOf('/');
+    final prefix = slash < 0 ? '' : '${key.substring(0, slash)}-';
+    return '$prefix${_name(key)}.json';
+  }
 
   Future<Directory> _root() async {
     final existing = _dir;
@@ -41,7 +53,7 @@ class DiskCache {
   Future<void> write(String key, Object? value) async {
     try {
       final dir = await _root();
-      final file = File('${dir.path}/${_name(key)}.json');
+      final file = File('${dir.path}/${_fileName(key)}');
       await file.writeAsString(jsonEncode(value), flush: true);
       _trimLater();
     } catch (_) {
@@ -52,7 +64,7 @@ class DiskCache {
   Future<dynamic> read(String key) async {
     try {
       final dir = await _root();
-      final file = File('${dir.path}/${_name(key)}.json');
+      final file = File('${dir.path}/${_fileName(key)}');
       if (!await file.exists()) return null;
       final age = DateTime.now().difference(await file.lastModified());
       if (age > maxAge) return null;
@@ -107,6 +119,20 @@ class DiskCache {
     } catch (_) {
       return 0;
     }
+  }
+
+  /// Deletes one account's copies, and unscoped ones left by older versions.
+  Future<void> clearScope(String scope) async {
+    try {
+      final dir = await _root();
+      await for (final e in dir.list()) {
+        if (e is! File) continue;
+        final name = e.uri.pathSegments.last;
+        if (name.startsWith('$scope-') || !name.contains('-')) {
+          await e.delete();
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> clear() async {

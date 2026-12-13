@@ -3,8 +3,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class AuthAccount {
+  /// The GitHub login.
   final String username;
   final String token;
+  final String avatarUrl;
 
   /// REST base URL this token belongs to. A token is only ever sent here.
   final String apiBase;
@@ -12,14 +14,41 @@ class AuthAccount {
   const AuthAccount(
       {required this.username,
       required this.token,
+      this.avatarUrl = '',
       this.apiBase = 'https://api.github.com'});
 
-  Map<String, dynamic> toJson() =>
-      {'username': username, 'token': token, 'api': apiBase};
+  /// The same login on two servers is two accounts.
+  String get id => '$apiBase|${username.toLowerCase()}';
+
+  /// [ref] is an [id], or a bare login as older app versions stored it.
+  bool matches(String ref) => ref.contains('|')
+      ? ref == id
+      : ref.toLowerCase() == username.toLowerCase();
+
+  /// Short name that stays unique across servers. Plain login on github.com,
+  /// so data saved by older versions is still found.
+  String get label => apiBase == 'https://api.github.com'
+      ? username
+      : '$username@${Uri.parse(apiBase).host}';
+
+  AuthAccount copyWith({String? username, String? avatarUrl}) => AuthAccount(
+        username: username ?? this.username,
+        token: token,
+        avatarUrl: avatarUrl ?? this.avatarUrl,
+        apiBase: apiBase,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'username': username,
+        'token': token,
+        'avatar': avatarUrl,
+        'api': apiBase,
+      };
 
   factory AuthAccount.fromJson(Map<String, dynamic> json) => AuthAccount(
         username: (json['username'] ?? '').toString(),
         token: (json['token'] ?? '').toString(),
+        avatarUrl: (json['avatar'] ?? '').toString(),
         apiBase: (json['api'] ?? 'https://api.github.com').toString(),
       );
 }
@@ -49,9 +78,19 @@ class DeviceCode {
 }
 
 class AuthService {
+  // Single-session keys of older versions, read once by [_migrate].
   static const _tokenKey = 'gitswift_pat_token';
   static const _usernameKey = 'gitswift_username';
+  static const _apiKey = 'gitswift_api';
+
   static const _accountsKey = 'gitswift_accounts';
+  static const _activeKey = 'gitswift_active';
+
+  static const _savedKey = 'gitswift_saved';
+
+  /// Where [account]'s saved notifications are kept.
+  static String savedKey(AuthAccount? account) =>
+      '${_savedKey}_${account?.label}';
 
   final FlutterSecureStorage _storage;
   final Dio _oauthDio = Dio(
@@ -64,9 +103,70 @@ class AuthService {
   AuthService({FlutterSecureStorage? storage})
       : _storage = storage ?? const FlutterSecureStorage();
 
-  Future<String?> getToken() async {
+  Future<List<AuthAccount>> _readAccounts() async {
+    final raw = await _storage.read(key: _accountsKey);
+    if (raw == null || raw.isEmpty) return [];
+    return [
+      for (final e in jsonDecode(raw) as List)
+        AuthAccount.fromJson(Map<String, dynamic>.from(e as Map)),
+    ];
+  }
+
+  Future<void> _writeAccounts(List<AuthAccount> accounts) => _storage.write(
+        key: _accountsKey,
+        value: jsonEncode([for (final a in accounts) a.toJson()]),
+      );
+
+  /// Moves the single stored token into the account list. The old keys go
+  /// last, so an interrupted run is simply repeated.
+  Future<void> _migrate() async {
+    final token = await _storage.read(key: _tokenKey);
+    if (token == null) return;
+    final account = AuthAccount(
+      username: await _storage.read(key: _usernameKey) ?? '',
+      token: token,
+      apiBase:
+          await _storage.read(key: _apiKey) ?? 'https://api.github.com',
+    );
+    await _upsert(account);
+    final saved = await _storage.read(key: _savedKey);
+    if (saved != null) {
+      await _storage.write(key: savedKey(account), value: saved);
+      await _storage.delete(key: _savedKey);
+    }
+    await _storage.delete(key: _usernameKey);
+    await _storage.delete(key: _apiKey);
+    await _storage.delete(key: _tokenKey);
+  }
+
+  /// Adds or updates [account] and makes it the active one.
+  Future<void> _upsert(AuthAccount account) async {
+    final accounts = await _readAccounts();
+    final at = accounts.indexWhere((a) => a.id == account.id);
+    if (at < 0) {
+      accounts.add(account);
+    } else {
+      accounts[at] = account.avatarUrl.isEmpty
+          ? account.copyWith(avatarUrl: accounts[at].avatarUrl)
+          : account;
+    }
+    await _writeAccounts(accounts);
+    await _storage.write(key: _activeKey, value: account.id);
+  }
+
+  Future<List<AuthAccount>> getAccounts() async {
+    await _migrate();
+    return _readAccounts();
+  }
+
+  /// Null when signed out.
+  Future<AuthAccount?> activeAccount() async {
     try {
-      return await _storage.read(key: _tokenKey);
+      final accounts = await getAccounts();
+      if (accounts.isEmpty) return null;
+      final id = await _storage.read(key: _activeKey);
+      return accounts.firstWhere((a) => a.id == id,
+          orElse: () => accounts.first);
     } catch (_) {
       // Unreadable encrypted storage (e.g. restored backup): start fresh.
       await _storage.deleteAll();
@@ -74,44 +174,37 @@ class AuthService {
     }
   }
 
-  Future<String> getApiBase() async =>
-      await _storage.read(key: 'gitswift_api') ?? 'https://api.github.com';
-
-  Future<String?> getUsername() => _storage.read(key: _usernameKey);
-
-  Future<List<AuthAccount>> getAccounts() async {
-    final raw = await _storage.read(key: _accountsKey);
-    if (raw == null || raw.isEmpty) return [];
-    final list = jsonDecode(raw) as List;
-    return list
-        .map((e) => AuthAccount.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
-  }
-
   Future<void> saveSession({
     required String token,
     required String username,
+    String avatarUrl = '',
     String apiBase = 'https://api.github.com',
   }) async {
-    await _storage.write(key: 'gitswift_api', value: apiBase);
-    await _storage.write(key: _tokenKey, value: token);
-    await _storage.write(key: _usernameKey, value: username);
-
-    final accounts = await getAccounts();
-    accounts.removeWhere(
-        (a) => a.username == username && a.apiBase == apiBase);
-    accounts.insert(0,
-        AuthAccount(username: username, token: token, apiBase: apiBase));
-    await _storage.write(
-      key: _accountsKey,
-      value: jsonEncode(accounts.map((a) => a.toJson()).toList()),
-    );
+    await _migrate();
+    await _upsert(AuthAccount(
+        username: username,
+        token: token,
+        avatarUrl: avatarUrl,
+        apiBase: apiBase));
   }
 
-  Future<void> switchAccount(AuthAccount account) async {
-    await _storage.write(key: 'gitswift_api', value: account.apiBase);
-    await _storage.write(key: _tokenKey, value: account.token);
-    await _storage.write(key: _usernameKey, value: account.username);
+  Future<void> switchAccount(AuthAccount account) =>
+      _storage.write(key: _activeKey, value: account.id);
+
+  /// Fills in what a migrated account lacks. Returns the updated account, or
+  /// null if it has been removed meanwhile.
+  Future<AuthAccount?> updateProfile(String id,
+      {required String username, required String avatarUrl}) async {
+    final accounts = await getAccounts();
+    final at = accounts.indexWhere((a) => a.id == id);
+    if (at < 0) return null;
+    final wasActive = await _storage.read(key: _activeKey) == id;
+    final next =
+        accounts[at].copyWith(username: username, avatarUrl: avatarUrl);
+    accounts[at] = next;
+    await _writeAccounts(accounts);
+    if (wasActive) await _storage.write(key: _activeKey, value: next.id);
+    return next;
   }
 
   /// Set at build time: --dart-define=OAUTH_CLIENT_ID=xxx
@@ -186,26 +279,24 @@ class AuthService {
     throw const AuthException('The code expired. Try again.');
   }
 
-  /// Removes the account and its token. Returns the next account, if any.
-  Future<AuthAccount?> removeAccount(String username) async {
+  /// Deletes what was saved on the device for [account].
+  Future<void> forgetData(AuthAccount account) =>
+      _storage.delete(key: savedKey(account));
+
+  /// Removes the account and its token. Returns the account that is active
+  /// afterwards, or null when none is left.
+  Future<AuthAccount?> removeAccount(String id) async {
+    final active = await activeAccount();
     final accounts = await getAccounts();
-    accounts.removeWhere((a) => a.username == username);
-    await _storage.write(
-      key: _accountsKey,
-      value: jsonEncode(accounts.map((a) => a.toJson()).toList()),
-    );
-    if (await getUsername() != username) return null;
+    accounts.removeWhere((a) => a.id == id);
+    await _writeAccounts(accounts);
     if (accounts.isEmpty) {
-      await signOut();
+      await _storage.delete(key: _activeKey);
       return null;
     }
-    await switchAccount(accounts.first);
-    return accounts.first;
-  }
-
-  Future<void> signOut() async {
-    await _storage.delete(key: _tokenKey);
-    await _storage.delete(key: _usernameKey);
-    await _storage.delete(key: 'gitswift_api');
+    final next = accounts.firstWhere((a) => a.id == active?.id,
+        orElse: () => accounts.first);
+    await switchAccount(next);
+    return next;
   }
 }

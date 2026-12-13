@@ -44,6 +44,9 @@ class GitHubService {
   }
   String get apiBase => _dio.options.baseUrl;
 
+  /// Forgets everything held in memory, e.g. when its account is left.
+  void clearCache() => _cache.clear();
+
   /// For the tool calls in `github_tools.dart`.
   Dio get http => _dio;
 

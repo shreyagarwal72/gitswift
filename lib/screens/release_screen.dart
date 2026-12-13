@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import '../services/downloads.dart';
 import '../services/github_service.dart';
 import '../services/link_router.dart';
 import '../ui/components.dart';
@@ -7,7 +8,10 @@ import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/markdown_helper.dart';
+import '../utils/share_urls.dart';
 import '../widgets/common.dart';
+import '../widgets/download_sheet.dart';
+import '../widgets/share_actions.dart';
 import 'detail_screen.dart' show openUrl;
 
 /// A release: notes and downloadable files.
@@ -46,6 +50,10 @@ class _ReleaseScreenState extends State<ReleaseScreen> {
     final g = Gs.of(context);
     return GsScaffold(
       title: widget.tag == 'latest' ? 'Latest release' : widget.tag,
+      actions: [
+        ShareButton(GitHubUrls(widget.github.apiBase)
+            .release(widget.owner, widget.repo, widget.tag)),
+      ],
       body: FutureBuilder<Map<String, dynamic>>(
         future: _future,
         builder: (context, snapshot) {
@@ -98,6 +106,17 @@ class _ReleaseScreenState extends State<ReleaseScreen> {
                 ),
               ],
               const SizedBox(height: Gs.l),
+              GsRow(
+                card: true,
+                glyph: GsGlyph.folder,
+                title: 'Download source (ZIP)',
+                onTap: () => startDownload(
+                    context,
+                    widget.github,
+                    DownloadRequest.zip(widget.github.apiBase, widget.owner,
+                        widget.repo, r['tag_name']?.toString())),
+              ),
+              const SizedBox(height: Gs.m),
               if (assets.isEmpty)
                 const GsState('No files attached')
               else

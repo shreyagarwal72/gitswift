@@ -2,10 +2,9 @@ import '../services/link_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../ui/components.dart';
 import '../ui/shell.dart';
 import '../utils/markdown_helper.dart';
-import '../ui/icons.dart';
+import '../widgets/share_actions.dart';
 
 Future<void> openUrl(String url) async {
   final uri = Uri.tryParse(url);
@@ -33,11 +32,7 @@ class DetailScreen extends StatelessWidget {
       title: title,
       actions: [
         if (url.isNotEmpty)
-          GsIconButton(
-            GsGlyph.external,
-            label: 'Open on GitHub',
-            onTap: () => openUrl(url),
-          ),
+          ShareButton(url),
       ],
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),

@@ -1,4 +1,4 @@
-import 'dart:async' show Completer, StreamSubscription;
+import 'dart:async' show Completer, StreamSubscription, unawaited;
 import 'dart:ui' show PlatformDispatcher;
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +15,7 @@ import 'services/auth_service.dart';
 import 'services/alerts_service.dart';
 import 'services/incoming.dart';
 import 'services/link_router.dart';
+import 'services/net_util.dart';
 import 'screens/search_screen.dart';
 import 'services/device_prefs.dart';
 import 'services/disk_cache.dart';
@@ -56,7 +57,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
   final _auth = AuthService();
   final _navKey = GlobalKey<NavigatorState>();
   final _appLinks = AppLinks();
-  String? _token;
+  AuthAccount? _account;
   bool _checkingAuth = true;
   GitHubService? _github;
   StreamSubscription<Uri>? _linkSub;
@@ -64,6 +65,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
   Uri? _pendingLink;
   bool _pendingExternal = false;
   String? _pendingThread;
+  String? _pendingAccount;
   String? _lastLink;
   DateTime _lastLinkAt = DateTime.fromMillisecondsSinceEpoch(0);
   final _splashDone = Completer<void>();
@@ -78,10 +80,11 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
       _pendingIncoming = value;
       _openIncoming();
     });
-    AlertsService.listenForTaps((url, thread) {
+    AlertsService.listenForTaps((url, thread, account) {
       final uri = Uri.tryParse(url);
       if (uri == null) return;
       _pendingThread = thread;
+      _pendingAccount = account;
       _queueLink(uri);
     });
   }
@@ -152,14 +155,35 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
     _openPendingLink();
   }
 
-  /// Opens the waiting link once the app is signed in and on screen.
-  void _openPendingLink() {
+  /// Opens the waiting link once the app is signed in and on screen. A
+  /// notification of another account switches to that account first.
+  Future<void> _openPendingLink() async {
     final uri = _pendingLink;
-    if (uri == null || !_router.ready) return;
+    final current = _account;
+    if (uri == null || current == null || !_router.ready) return;
+    final owner = _pendingAccount;
+    if (owner != null && !current.matches(owner)) {
+      final matches =
+          (await _auth.getAccounts()).where((a) => a.matches(owner));
+      if (matches.isNotEmpty) {
+        // The link stays pending and opens once the switch is on screen.
+        await _switchAccount(matches.first);
+      } else {
+        _pendingLink = null;
+        _pendingThread = null;
+        _pendingAccount = null;
+        final context = _navKey.currentContext;
+        if (context != null && context.mounted) {
+          showGsToast(context, 'That account is no longer signed in.');
+        }
+      }
+      return;
+    }
     final external = _pendingExternal;
     final thread = _pendingThread;
     _pendingLink = null;
     _pendingThread = null;
+    _pendingAccount = null;
     _router.open(uri, external: external);
     // A tapped notification is read once its page is open.
     if (thread != null) {
@@ -167,70 +191,111 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
     }
   }
 
-  Future<void> _setToken(String? token) async {
-    final apiBase = await _auth.getApiBase();
+  /// Makes [account] the one the app works with; null shows the sign-in
+  /// screen. Nothing held for the previous account is carried over.
+  Future<void> _activate(AuthAccount? account, {bool startup = false}) async {
     if (!mounted) return;
+    // Screens of the previous account hold its client.
+    _navKey.currentState?.popUntil((r) => r.isFirst);
+    _github?.clearCache();
+    offlineNow.value = false;
+    unawaited(OfflineSync.instance.detach());
+    GitHubService? github;
+    if (account != null) {
+      late final GitHubService created;
+      created = GitHubService(
+          token: account.token,
+          apiBase: account.apiBase,
+          onUnauthorized: () => _expired(account, created));
+      github = created;
+    }
     setState(() {
-      _token = token;
-      _github = token == null
-          ? null
-          : GitHubService(
-              token: token, apiBase: apiBase, onUnauthorized: _expired);
+      _account = account;
+      _github = github;
       _checkingAuth = false;
     });
-    final github = _github;
     _router.github = github;
-    if (github == null) {
-      OfflineSync.instance.detach();
-      clearWidgetData();
+    if (!startup) {
+      await clearWidgetData();
+      await AlertsService.restart(signedIn: account != null);
+    } else if (account != null) {
+      await scheduleWidgetUpdates();
     } else {
-      final username = await _auth.getUsername();
-      // Ignore a slow answer if the account changed in the meantime.
-      if (mounted && identical(_github, github)) {
-        OfflineSync.instance.attach(github, username);
-        updateWidgetData(github);
-        scheduleWidgetUpdates();
-      }
+      await clearWidgetData();
     }
+    // Ignore the rest if the account changed in the meantime.
+    if (account == null || !mounted || !identical(_github, github)) return;
+    unawaited(OfflineSync.instance
+        .attach(github!, account.id, login: account.username));
+    unawaited(updateWidgetData(github,
+        stillCurrent: () async => identical(_github, github)));
+    unawaited(_refreshProfile(account, github));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _openPendingLink();
       _openIncoming();
     });
   }
 
+  /// A migrated account has no avatar yet.
+  Future<void> _refreshProfile(
+      AuthAccount account, GitHubService github) async {
+    if (account.avatarUrl.isNotEmpty && account.username.isNotEmpty) return;
+    try {
+      final user = await github.getAuthenticatedUser();
+      final next = await _auth.updateProfile(account.id,
+          username: (user['login'] ?? account.username).toString(),
+          avatarUrl: (user['avatar_url'] ?? '').toString());
+      if (next != null && mounted && identical(_github, github)) {
+        setState(() => _account = next);
+      }
+    } catch (e, stack) {
+      ErrorLog.add(e, stack);
+    }
+  }
+
   bool _handlingExpiry = false;
 
-  /// GitHub rejected the token: drop it and return to sign-in.
-  Future<void> _expired() async {
-    if (_handlingExpiry || _token == null) return;
+  /// GitHub rejected the token. A late answer for an account that was
+  /// already left must not sign out the current one.
+  Future<void> _expired(AuthAccount account, GitHubService github) async {
+    if (_handlingExpiry || !identical(_github, github)) return;
     _handlingExpiry = true;
-    await _removeCurrent(expired: true);
+    await _removeAccount(account, expired: true);
     _handlingExpiry = false;
   }
 
-  Future<void> _removeCurrent({bool expired = false}) async {
-    // A signed-out account's saved offline data goes with it. An expired
-    // token keeps its queued writes so they can be sent after signing in.
+  /// Removes one account. If it was the active one, another takes over.
+  Future<void> _removeAccount(AuthAccount account,
+      {bool expired = false}) async {
+    final wasActive = _account?.id == account.id;
+    if (wasActive) await OfflineSync.instance.detach();
+    // An expired token keeps its queued writes so they can be sent after
+    // signing in again.
     if (!expired) {
-      await OfflineSync.instance.detach(forgetPending: true);
-      await DiskCache.instance.clear();
+      await OfflineSync.instance.forget(account.id);
+      await _auth.forgetData(account);
+      await DiskCache.instance.clearScope(
+          DiskCache.scopeOf('${account.apiBase}|${account.token}'));
     }
-    final username = await _auth.getUsername();
-    final next =
-        username == null ? null : await _auth.removeAccount(username);
-    if (username == null) await _auth.signOut();
-    if (!mounted) return;
-    _navKey.currentState?.popUntil((r) => r.isFirst);
-    _setToken(next?.token);
+    final next = await _auth.removeAccount(account.id);
+    await AlertsService.clearShown();
+    if (wasActive) {
+      await _activate(next);
+    } else {
+      await AlertsService.restart(signedIn: next != null);
+    }
+  }
+
+  Future<void> _signOut() async {
+    final account = _account;
+    if (account != null) await _removeAccount(account);
   }
 
   void _addAccount() {
     _navKey.currentState?.push(
       gsRoute(LoginScreen(
-          onAuthenticated: (token, _) {
-            _navKey.currentState?.popUntil((r) => r.isFirst);
-            _setToken(token);
-          },
+          onAuthenticated: (_, __) async =>
+              _activate(await _auth.activeAccount()),
         ),
       ),
     );
@@ -238,14 +303,14 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
 
   Future<void> _switchAccount(AuthAccount account) async {
     await _auth.switchAccount(account);
-    if (mounted) _setToken(account.token);
+    await _activate(account);
   }
 
   Future<void> _restoreSession() async {
     await AppTheme.load();
     await loadReduceMotion();
-    final token = await _auth.getToken();
-    if (mounted) _setToken(token);
+    final account = await _auth.activeAccount();
+    await _activate(account, startup: true);
   }
 
   @override
@@ -287,14 +352,16 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
                 body: const Center(child: GsSpinner(size: 32)),
               ),
             )
-          : _token == null
+          : _account == null
               ? LoginScreen(
-                  onAuthenticated: (token, _) => _setToken(token),
+                  onAuthenticated: (_, __) async =>
+                      _activate(await _auth.activeAccount()),
                 )
               : MainShell(
-                  key: ValueKey(_token),
+                  key: ObjectKey(_github),
                   github: _github!,
-                  onSignOut: _removeCurrent,
+                  onSignOut: _signOut,
+                  onRemoveAccount: _removeAccount,
                   onAddAccount: _addAccount,
                   onSwitchAccount: _switchAccount,
                 ),
@@ -309,6 +376,7 @@ class MainShell extends StatefulWidget {
   final VoidCallback onSignOut;
   final VoidCallback onAddAccount;
   final ValueChanged<AuthAccount> onSwitchAccount;
+  final Future<void> Function(AuthAccount) onRemoveAccount;
 
   const MainShell({
     super.key,
@@ -316,6 +384,7 @@ class MainShell extends StatefulWidget {
     required this.onSignOut,
     required this.onAddAccount,
     required this.onSwitchAccount,
+    required this.onRemoveAccount,
   });
 
   @override
@@ -366,6 +435,7 @@ class _MainShellState extends State<MainShell> {
         onSignOut: widget.onSignOut,
         onAddAccount: widget.onAddAccount,
         onSwitchAccount: widget.onSwitchAccount,
+        onRemoveAccount: widget.onRemoveAccount,
       ),
     ];
 

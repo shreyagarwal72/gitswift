@@ -12,6 +12,7 @@ import '../widgets/update_row.dart';
 import '../ui/header.dart';
 import '../ui/controls.dart';
 import '../ui/tokens.dart';
+import '../widgets/account_sheet.dart';
 import '../widgets/common.dart';
 import 'gists_screen.dart';
 import 'my_work_screen.dart';
@@ -25,6 +26,7 @@ class ProfileScreen extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback onAddAccount;
   final ValueChanged<AuthAccount> onSwitchAccount;
+  final Future<void> Function(AuthAccount) onRemoveAccount;
 
   const ProfileScreen({
     super.key,
@@ -32,6 +34,7 @@ class ProfileScreen extends StatelessWidget {
     required this.onSignOut,
     required this.onAddAccount,
     required this.onSwitchAccount,
+    required this.onRemoveAccount,
   });
 
   @override
@@ -178,9 +181,7 @@ class ProfileScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: Gs.l),
-                FutureBuilder<List<AuthAccount>>(
-                  future: AuthService().getAccounts(),
-                  builder: (context, accounts) => GsGroup(
+                GsGroup(
                     label: 'Settings',
                     children: [
                       ValueListenableBuilder<ThemeMode>(
@@ -210,17 +211,14 @@ class ProfileScreen extends StatelessWidget {
                       const OfflineCacheRow(),
                       UpdateRow(github: github),
                       const AccentPicker(),
-                      for (final a in accounts.data ?? <AuthAccount>[])
-                        if (a.username != user['login'])
-                          GsRow(
-                            glyph: GsGlyph.switchAccount,
-                            title: 'Switch to ${a.username}',
-                            onTap: () => onSwitchAccount(a),
-                          ),
                       GsRow(
-                        glyph: GsGlyph.userAdd,
-                        title: 'Add account',
-                        onTap: onAddAccount,
+                        glyph: GsGlyph.switchAccount,
+                        title: 'Accounts',
+                        subtitle: 'Switch, add or remove',
+                        onTap: () => showAccountSheet(context,
+                            onSwitch: onSwitchAccount,
+                            onAdd: onAddAccount,
+                            onRemove: onRemoveAccount),
                       ),
                       GsRow(
                         glyph: GsGlyph.logout,
@@ -229,7 +227,6 @@ class ProfileScreen extends StatelessWidget {
                         onTap: onSignOut,
                       ),
                     ],
-                  ),
                 ),
               ],
             );

@@ -13,6 +13,8 @@ An unofficial GitHub client for Android, built with Flutter.
 - **Pull requests:** preview changes, approve and merge
 - **Actions:** check workflow runs and run them again
 - **Notifications:** filter them and mark them as read
+- **Sharing and downloads:** share or copy links, download a ZIP or a single file
+- **Feed:** activity from people and repositories you follow
 - **Search:** find repositories on GitHub
 - **Appearance:** light and dark themes
 

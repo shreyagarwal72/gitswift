@@ -3,13 +3,14 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../services/github_service.dart';
 import '../services/github_tools.dart';
 import '../services/link_router.dart';
+import '../ui/composer_screen.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
+import '../utils/emoji_map.dart';
 import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
-import 'api_list_screen.dart';
 
 /// A repository's discussions, with a button to start one.
 class DiscussionsScreen extends StatefulWidget {
@@ -70,14 +71,21 @@ class _DiscussionsScreenState extends State<DiscussionsScreen> {
       ),
     );
     if (category == null || !mounted) return;
-    final v = await askFields(context, 'New discussion', ['Title', 'Body'],
-        action: 'Post', lines: [1, 6]);
-    if (v == null || v[0].isEmpty || !mounted) return;
-    final ok = await runAction(
-        context,
-        () => widget.github.createDiscussion(
-            info['id'].toString(), category['id'].toString(), v[0], v[1]),
-        success: 'Discussion posted');
+    final ok = await openComposer(
+      context,
+      heading: 'New discussion',
+      github: widget.github,
+      repo: '${widget.owner}/${widget.repo}',
+      draftKey: 'discussion:${widget.owner}/${widget.repo}:${category['id']}',
+      withTitle: true,
+      hint: 'Body',
+      actions: const [(label: 'Post', value: 'post', needsBody: false)],
+      onSubmit: (ctx, r) => runAction(
+          ctx,
+          () => widget.github.createDiscussion(info['id'].toString(),
+              category['id'].toString(), r.title, r.body),
+          success: 'Discussion posted'),
+    );
     if (ok && mounted) _reload();
   }
 
@@ -164,11 +172,19 @@ class DiscussionScreen extends StatefulWidget {
 class _DiscussionScreenState extends State<DiscussionScreen> {
   late Future<Map<String, dynamic>> _future = _load();
   String? _id;
+  final Set<String> _people = {};
 
   Future<Map<String, dynamic>> _load() async {
     final d = await widget.github
         .getDiscussion(widget.owner, widget.repo, widget.number);
     _id = d['id']?.toString();
+    for (final dynamic c in <dynamic>[d, ...d['comments']['nodes'] as List]) {
+      for (final dynamic x
+          in <dynamic>[c, ...?(c['replies']?['nodes'] as List?)]) {
+        final login = x['author']?['login'];
+        if (login != null) _people.add('$login');
+      }
+    }
     return d;
   }
 
@@ -177,14 +193,21 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
   Future<void> _comment({String? replyTo}) async {
     final id = _id;
     if (id == null) return;
-    final v = await askFields(
-        context, replyTo == null ? 'Add comment' : 'Reply', ['Write here'],
-        action: 'Post', lines: [5]);
-    if (v == null || v[0].isEmpty || !mounted) return;
-    final ok = await runAction(
-        context,
-        () => widget.github.addDiscussionComment(id, v[0], replyTo: replyTo),
-        success: 'Posted');
+    final ok = await openComposer(
+      context,
+      heading: replyTo == null ? 'Add comment' : 'Reply',
+      github: widget.github,
+      repo: '${widget.owner}/${widget.repo}',
+      draftKey:
+          'discussion:${widget.owner}/${widget.repo}#${widget.number}:${replyTo ?? ''}',
+      participants: _people,
+      actions: const [(label: 'Post', value: 'post', needsBody: true)],
+      onSubmit: (ctx, r) => runAction(
+          ctx,
+          () => widget.github
+              .addDiscussionComment(id, r.body, replyTo: replyTo),
+          success: 'Posted'),
+    );
     if (ok && mounted) _reload();
   }
 
@@ -215,7 +238,7 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
   }
 
   Widget _md(String body) => MarkdownBody(
-        data: cleanGitHubMarkdown(body),
+        data: replaceEmoji(cleanGitHubMarkdown(body)),
         selectable: true,
         onTapLink: (_, href, __) => openLink(href ?? ''),
       );
