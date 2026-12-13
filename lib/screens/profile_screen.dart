@@ -156,7 +156,7 @@ class ProfileScreen extends StatelessWidget {
                                     return (
                                       title: u,
                                       subtitle: null,
-                                      glyph: GsGlyph.user,
+                                      glyph: GsGlyph.person,
                                       onTap: () => Navigator.of(ctx).push(
                                           gsRoute(UserScreen(
                                               github: github, login: u))),
@@ -182,7 +182,7 @@ class ProfileScreen extends StatelessWidget {
                                     return (
                                       title: u,
                                       subtitle: null,
-                                      glyph: GsGlyph.user,
+                                      glyph: GsGlyph.person,
                                       onTap: () => Navigator.of(ctx).push(
                                           gsRoute(UserScreen(
                                               github: github, login: u))),
