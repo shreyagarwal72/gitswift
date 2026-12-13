@@ -290,22 +290,17 @@ class _HomeScreenState extends State<HomeScreen> {
         () => _open(ApiListScreen(
           title: 'Starred repositories',
           empty: 'No starred repositories yet',
-          load: () async {
-            final repos = await widget.github.getStarred();
-            return [
-              for (final r in repos)
-                (
-                  title: (r['full_name'] ?? r['name'] ?? '').toString(),
-                  subtitle: (r['description'] ?? 'No description').toString(),
-                  meta: '${r['language'] ?? 'Code'} • ★ ${r['stargazers_count'] ?? 0}',
-                  glyph: GsGlyph.star,
-                  onTap: () => _open(RepoDetailScreen(
-                    github: widget.github,
-                    repo: RepoItem.fromJson(r),
-                  )),
-                ),
-            ];
-          },
+          load: () => widget.github.getStarred(),
+          row: (r) => GsRow(
+            glyph: GsGlyph.star,
+            iconColor: Gs.accent,
+            title: (r['full_name'] ?? r['name'] ?? '').toString(),
+            subtitle: (r['description'] ?? 'No description').toString(),
+            onTap: () => _open(RepoDetailScreen(
+              github: widget.github,
+              repo: r,
+            )),
+          ),
         )),
       ),
       (
