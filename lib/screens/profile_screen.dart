@@ -19,6 +19,7 @@ import 'gists_screen.dart';
 import 'my_work_screen.dart';
 import 'support_screen.dart';
 import 'token_screen.dart';
+import 'user_screen.dart';
 import '../ui/shell.dart';
 import '../ui/icons.dart';
 
@@ -130,9 +131,15 @@ class ProfileScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _stat(g, 'Repos', '$repos'),
-                          _stat(g, 'Followers', '$followers'),
-                          _stat(g, 'Following', '$following'),
+                          _stat(g, 'Repos', '$repos',
+                              onTap: () => Navigator.of(context).push(gsRoute(
+                                  UserScreen(github: github, username: login)))),
+                          _stat(g, 'Followers', '$followers',
+                              onTap: () => Navigator.of(context).push(gsRoute(
+                                  UserScreen(github: github, username: login)))),
+                          _stat(g, 'Following', '$following',
+                              onTap: () => Navigator.of(context).push(gsRoute(
+                                  UserScreen(github: github, username: login)))),
                         ],
                       ),
                     ],
@@ -302,12 +309,21 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _stat(Gs g, String label, String value) {
-    return Column(
+  Widget _stat(Gs g, String label, String value, {VoidCallback? onTap}) {
+    final col = Column(
       children: [
         Text(value, style: g.title.copyWith(fontSize: Gs.fsStat)),
         Text(label, style: g.caption),
       ],
+    );
+    if (onTap == null) return col;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: col,
+      ),
     );
   }
 }
