@@ -34,8 +34,10 @@ class _TokenScreenState extends State<TokenScreen> {
   String _limit(Map<String, dynamic> v) {
     final reset = DateTime.fromMillisecondsSinceEpoch(
         (v['reset'] as num).toInt() * 1000);
-    return '${v['remaining']} of ${v['limit']} left, resets '
-        '${TimeOfDay.fromDateTime(reset).format(context)}';
+    final local = reset.toLocal();
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    return '${v['remaining']} of ${v['limit']} left, resets $hh:$mm';
   }
 
   @override
