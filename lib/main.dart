@@ -427,7 +427,7 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final screens = [
-      HomeScreen(github: widget.github),
+      HomeScreen(github: widget.github, onNewRepo: _showCreateRepoDialog),
       ExploreScreen(github: widget.github),
       NotificationsScreen(github: widget.github),
       ProfileScreen(

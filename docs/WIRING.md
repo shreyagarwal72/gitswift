@@ -25,6 +25,9 @@ Generated in **Phase 0** on branch `features-v2` (based on `main` `59b2eae`, whi
 | `ActionsScreen` | `lib/screens/actions_screen.dart` | `RepoDetailScreen` Actions tab |
 | `GistsScreen` | `lib/screens/gists_screen.dart` | `ProfileScreen` → My Gists |
 | `MyWorkScreen` | `lib/screens/my_work_screen.dart` | Assigned / Review Requests / Open PRs |
+| `MyReposScreen` | `lib/screens/home_lists.dart` | Home → Your repositories → See all (pin / unpin) |
+| Issue, PR and failed build lists | `lib/screens/home_lists.dart` | Home → Needs you, Shortcuts |
+| Home editor sheet | `lib/widgets/home_edit.dart` | Home → Edit home page |
 | `LibraryScreen` | `lib/install/presentation/library_screen.dart` | `ProfileScreen` → Apps |
 
 ## 3. Settings & Toggles
@@ -38,7 +41,7 @@ Generated in **Phase 0** on branch `features-v2` (based on `main` `59b2eae`, whi
 | :--- | :--- | :--- | :--- |
 | Icons (duotone, path-drawn) | `GsIcon`, `GsGlyph` | `icons.dart` | Every screen, dock, `GsRow`, `GsIconButton` |
 | Capsule toggle / row / group | `GsToggle`, `GsToggleRow`, `GsGroupCard` | `controls.dart` | `ProfileScreen` (dark mode) |
-| Segmented pill | `GsSegmented` | `controls.dart` | `HomeScreen`, `ExploreScreen` |
+| Segmented pill | `GsSegmented` | `controls.dart` | `ExploreScreen` |
 | Scrollable segmented pill | `GsTabs` | `components.dart` | `RepoDetailScreen` |
 | Stepped slider | `GsSlider`, `GsSliderField` | `controls.dart` | Not wired to a setting yet |
 | Header + filter chips | `GsHeader`, `GsHeaderChips` | `header.dart` | `NotificationsScreen` |

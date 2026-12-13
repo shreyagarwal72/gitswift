@@ -21,7 +21,7 @@ class HomeFeed extends StatefulWidget {
 
 class HomeFeedState extends State<HomeFeed>
     with AutomaticKeepAliveClientMixin {
-  static const _step = 5;
+  static const _step = 3;
 
   final _events = <FeedEvent>[];
   int _visible = _step;
