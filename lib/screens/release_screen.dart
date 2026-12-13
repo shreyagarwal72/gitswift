@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -44,7 +43,7 @@ class _ReleaseScreenState extends State<ReleaseScreen> {
     final name = (asset['name'] ?? 'app.apk').toString();
     final url = (asset['browser_download_url'] ?? '').toString();
     if (url.isEmpty) return;
-    gsToast(context, 'Downloading $name...');
+    showGsToast(context, 'Downloading $name...');
     try {
       final dir = await getTemporaryDirectory();
       final savePath = '${dir.path}/$name';
@@ -56,20 +55,20 @@ class _ReleaseScreenState extends State<ReleaseScreen> {
       );
       await DownloadManager().start(task);
       if (task.stage == DownloadStage.failed) {
-        if (mounted) gsToast(context, task.error ?? 'Download failed', error: true);
+        if (mounted) showGsToast(context, task.error ?? 'Download failed', error: true);
         return;
       }
       if (!mounted) return;
-      gsToast(context, 'Installing $name...');
+      showGsToast(context, 'Installing $name...');
       final outcome = await InstallerChannel().installApk(savePath);
       if (!mounted) return;
       if (outcome == InstallOutcome.success) {
-        gsToast(context, 'Installed $name');
+        showGsToast(context, 'Installed $name');
       } else if (outcome != InstallOutcome.cancelled) {
-        gsToast(context, 'Install: ${outcome.name}', error: true);
+        showGsToast(context, 'Install: ${outcome.name}', error: true);
       }
     } catch (e) {
-      if (mounted) gsToast(context, 'Install failed: $e', error: true);
+      if (mounted) showGsToast(context, 'Install failed: $e', error: true);
     }
   }
   late Future<Map<String, dynamic>> _future = _load();
@@ -156,8 +155,7 @@ class _ReleaseScreenState extends State<ReleaseScreen> {
                   (a['name'] ?? '').toString().toLowerCase().endsWith('.apk'))) ...[
                 const SizedBox(height: Gs.m),
                 GsButton(
-                  label: 'Install APK',
-                  glyph: GsGlyph.upload,
+                  'Install APK',
                   onTap: () {
                     final apk = assets.firstWhere(
                       (a) => (a['name'] ?? '')

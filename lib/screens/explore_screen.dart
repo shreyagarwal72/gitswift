@@ -7,7 +7,6 @@ import '../ui/header.dart';
 import '../ui/icons.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
-import 'release_screen.dart';
 import 'repo_detail_screen.dart';
 import 'search_screen.dart';
 import '../ui/shell.dart';
