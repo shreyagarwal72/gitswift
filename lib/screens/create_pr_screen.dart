@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
-import '../ui/controls.dart';
 import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
@@ -92,13 +91,13 @@ class _CreatePrScreenState extends State<CreatePrScreen> {
               children: [
                 Text('${widget.owner}/${widget.repo}', style: g.caption),
                 const SizedBox(height: Gs.m),
-                GsField(controller: _base, hint: 'Base branch (e.g. main)'),
+                GsInput(controller: _base, hint: 'Base branch (e.g. main)'),
                 const SizedBox(height: Gs.s),
-                GsField(controller: _head, hint: 'Head branch (e.g. feature/x)'),
+                GsInput(controller: _head, hint: 'Head branch (e.g. feature/x)'),
                 const SizedBox(height: Gs.m),
-                GsField(controller: _title, hint: 'Pull request title'),
+                GsInput(controller: _title, hint: 'Pull request title'),
                 const SizedBox(height: Gs.s),
-                GsField(
+                GsInput(
                   controller: _body,
                   hint: 'Description (Markdown supported)',
                   maxLines: 6,
@@ -108,7 +107,7 @@ class _CreatePrScreenState extends State<CreatePrScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('Create as draft', style: g.body),
-                    GsSwitch(
+                    GsToggle(
                       value: _draft,
                       onChanged: (v) => setState(() => _draft = v),
                     ),

@@ -657,35 +657,6 @@ class GitHubService {
     return Map<String, dynamic>.from(res.data);
   }
 
-  Future<Map<String, dynamic>> compareRefs(
-      String owner, String repo, String base, String head) async {
-    final res = await _dio.get('/repos/$owner/$repo/compare/$base...$head');
-    return Map<String, dynamic>.from(res.data);
-  }
-
-  Future<List<Map<String, dynamic>>> getOrgRepos(String org) async {
-    final res = await _dio.get('/orgs/$org/repos',
-        queryParameters: {'sort': 'updated', 'per_page': 50});
-    return List<Map<String, dynamic>>.from(res.data);
-  }
-
-  Future<Map<String, dynamic>> createRelease(
-    String owner,
-    String repo, {
-    required String tagName,
-    required String name,
-    String body = '',
-    bool prerelease = false,
-  }) async {
-    final res = await _dio.post('/repos/$owner/$repo/releases', data: {
-      'tag_name': tagName,
-      'name': name,
-      'body': body,
-      'prerelease': prerelease,
-    });
-    return Map<String, dynamic>.from(res.data);
-  }
-
   Future<List<Map<String, dynamic>>> getRepoContributors(
       String owner, String repo) async {
     final res = await _dio.get(
@@ -839,83 +810,6 @@ class GitHubService {
     return Map<String, dynamic>.from(res.data);
   }
 
-  Future<Map<String, dynamic>> compareRefs(
-      String owner, String repo, String base, String head) async {
-    final res = await _dio.get('/repos/$owner/$repo/compare/$base...$head');
-    return Map<String, dynamic>.from(res.data);
-  }
-
-  Future<List<Map<String, dynamic>>> getOrgRepos(String org) async {
-    final res = await _dio.get('/orgs/$org/repos',
-        queryParameters: {'sort': 'updated', 'per_page': 50});
-    return List<Map<String, dynamic>>.from(res.data);
-  }
-
-  Future<Map<String, dynamic>> createRelease(
-    String owner,
-    String repo, {
-    required String tagName,
-    required String name,
-    String body = '',
-    bool prerelease = false,
-  }) async {
-    final res = await _dio.post('/repos/$owner/$repo/releases', data: {
-      'tag_name': tagName,
-      'name': name,
-      'body': body,
-      'prerelease': prerelease,
-    });
-    return Map<String, dynamic>.from(res.data);
-  }
-
-  Future<Map<String, dynamic>> createPullRequest(
-    String owner,
-    String repo, {
-    required String title,
-    required String head,
-    required String base,
-    String body = '',
-    bool draft = false,
-  }) async {
-    final res = await _dio.post('/repos/$owner/$repo/pulls', data: {
-      'title': title,
-      'head': head,
-      'base': base,
-      'body': body,
-      'draft': draft,
-    });
-    return Map<String, dynamic>.from(res.data);
-  }
-
-  Future<Map<String, dynamic>> compareRefs(
-      String owner, String repo, String base, String head) async {
-    final res = await _dio.get('/repos/$owner/$repo/compare/$base...$head');
-    return Map<String, dynamic>.from(res.data);
-  }
-
-  Future<List<Map<String, dynamic>>> getOrgRepos(String org) async {
-    final res = await _dio.get('/orgs/$org/repos',
-        queryParameters: {'sort': 'updated', 'per_page': 50});
-    return List<Map<String, dynamic>>.from(res.data);
-  }
-
-  Future<Map<String, dynamic>> createRelease(
-    String owner,
-    String repo, {
-    required String tagName,
-    required String name,
-    String body = '',
-    bool prerelease = false,
-  }) async {
-    final res = await _dio.post('/repos/$owner/$repo/releases', data: {
-      'tag_name': tagName,
-      'name': name,
-      'body': body,
-      'prerelease': prerelease,
-    });
-    return Map<String, dynamic>.from(res.data);
-  }
-
   Future<List<Map<String, dynamic>>> getTimeline(
       String owner, String repo, int number) async {
     final res = await _dio.get(
@@ -967,35 +861,6 @@ class GitHubService {
     return Map<String, dynamic>.from(res.data);
   }
 
-  Future<Map<String, dynamic>> compareRefs(
-      String owner, String repo, String base, String head) async {
-    final res = await _dio.get('/repos/$owner/$repo/compare/$base...$head');
-    return Map<String, dynamic>.from(res.data);
-  }
-
-  Future<List<Map<String, dynamic>>> getOrgRepos(String org) async {
-    final res = await _dio.get('/orgs/$org/repos',
-        queryParameters: {'sort': 'updated', 'per_page': 50});
-    return List<Map<String, dynamic>>.from(res.data);
-  }
-
-  Future<Map<String, dynamic>> createRelease(
-    String owner,
-    String repo, {
-    required String tagName,
-    required String name,
-    String body = '',
-    bool prerelease = false,
-  }) async {
-    final res = await _dio.post('/repos/$owner/$repo/releases', data: {
-      'tag_name': tagName,
-      'name': name,
-      'body': body,
-      'prerelease': prerelease,
-    });
-    return Map<String, dynamic>.from(res.data);
-  }
-
   Future<List<Map<String, dynamic>>> getUserPublicRepos(String login) async {
     final res = await _dio.get(
         '/users/${Uri.encodeComponent(login)}/repos',
@@ -1015,68 +880,10 @@ class GitHubService {
     return Map<String, dynamic>.from(res.data);
   }
 
-  Future<Map<String, dynamic>> compareRefs(
-      String owner, String repo, String base, String head) async {
-    final res = await _dio.get('/repos/$owner/$repo/compare/$base...$head');
-    return Map<String, dynamic>.from(res.data);
-  }
-
-  Future<List<Map<String, dynamic>>> getOrgRepos(String org) async {
-    final res = await _dio.get('/orgs/$org/repos',
-        queryParameters: {'sort': 'updated', 'per_page': 50});
-    return List<Map<String, dynamic>>.from(res.data);
-  }
-
-  Future<Map<String, dynamic>> createRelease(
-    String owner,
-    String repo, {
-    required String tagName,
-    required String name,
-    String body = '',
-    bool prerelease = false,
-  }) async {
-    final res = await _dio.post('/repos/$owner/$repo/releases', data: {
-      'tag_name': tagName,
-      'name': name,
-      'body': body,
-      'prerelease': prerelease,
-    });
-    return Map<String, dynamic>.from(res.data);
-  }
-
   /// The full commit, with changed files and their patches.
   Future<Map<String, dynamic>> getCommit(
       String owner, String repo, String sha) async {
     final res = await _dio.get('/repos/$owner/$repo/commits/$sha');
-    return Map<String, dynamic>.from(res.data);
-  }
-
-  Future<Map<String, dynamic>> compareRefs(
-      String owner, String repo, String base, String head) async {
-    final res = await _dio.get('/repos/$owner/$repo/compare/$base...$head');
-    return Map<String, dynamic>.from(res.data);
-  }
-
-  Future<List<Map<String, dynamic>>> getOrgRepos(String org) async {
-    final res = await _dio.get('/orgs/$org/repos',
-        queryParameters: {'sort': 'updated', 'per_page': 50});
-    return List<Map<String, dynamic>>.from(res.data);
-  }
-
-  Future<Map<String, dynamic>> createRelease(
-    String owner,
-    String repo, {
-    required String tagName,
-    required String name,
-    String body = '',
-    bool prerelease = false,
-  }) async {
-    final res = await _dio.post('/repos/$owner/$repo/releases', data: {
-      'tag_name': tagName,
-      'name': name,
-      'body': body,
-      'prerelease': prerelease,
-    });
     return Map<String, dynamic>.from(res.data);
   }
 
@@ -1090,66 +897,8 @@ class GitHubService {
     return Map<String, dynamic>.from(res.data);
   }
 
-  Future<Map<String, dynamic>> compareRefs(
-      String owner, String repo, String base, String head) async {
-    final res = await _dio.get('/repos/$owner/$repo/compare/$base...$head');
-    return Map<String, dynamic>.from(res.data);
-  }
-
-  Future<List<Map<String, dynamic>>> getOrgRepos(String org) async {
-    final res = await _dio.get('/orgs/$org/repos',
-        queryParameters: {'sort': 'updated', 'per_page': 50});
-    return List<Map<String, dynamic>>.from(res.data);
-  }
-
-  Future<Map<String, dynamic>> createRelease(
-    String owner,
-    String repo, {
-    required String tagName,
-    required String name,
-    String body = '',
-    bool prerelease = false,
-  }) async {
-    final res = await _dio.post('/repos/$owner/$repo/releases', data: {
-      'tag_name': tagName,
-      'name': name,
-      'body': body,
-      'prerelease': prerelease,
-    });
-    return Map<String, dynamic>.from(res.data);
-  }
-
   Future<Map<String, dynamic>> getGist(String id) async {
     final res = await _dio.get('/gists/${Uri.encodeComponent(id)}');
-    return Map<String, dynamic>.from(res.data);
-  }
-
-  Future<Map<String, dynamic>> compareRefs(
-      String owner, String repo, String base, String head) async {
-    final res = await _dio.get('/repos/$owner/$repo/compare/$base...$head');
-    return Map<String, dynamic>.from(res.data);
-  }
-
-  Future<List<Map<String, dynamic>>> getOrgRepos(String org) async {
-    final res = await _dio.get('/orgs/$org/repos',
-        queryParameters: {'sort': 'updated', 'per_page': 50});
-    return List<Map<String, dynamic>>.from(res.data);
-  }
-
-  Future<Map<String, dynamic>> createRelease(
-    String owner,
-    String repo, {
-    required String tagName,
-    required String name,
-    String body = '',
-    bool prerelease = false,
-  }) async {
-    final res = await _dio.post('/repos/$owner/$repo/releases', data: {
-      'tag_name': tagName,
-      'name': name,
-      'body': body,
-      'prerelease': prerelease,
-    });
     return Map<String, dynamic>.from(res.data);
   }
 

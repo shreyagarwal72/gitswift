@@ -77,11 +77,11 @@ class _CreateReleaseScreenState extends State<CreateReleaseScreen> {
               children: [
                 Text('${widget.owner}/${widget.repo}', style: g.caption),
                 const SizedBox(height: Gs.m),
-                GsField(controller: _tag, hint: 'Tag (e.g. v1.0.0)'),
+                GsInput(controller: _tag, hint: 'Tag (e.g. v1.0.0)'),
                 const SizedBox(height: Gs.s),
-                GsField(controller: _name, hint: 'Release title'),
+                GsInput(controller: _name, hint: 'Release title'),
                 const SizedBox(height: Gs.s),
-                GsField(
+                GsInput(
                   controller: _notes,
                   hint: 'Release notes (Markdown)',
                   maxLines: 6,
@@ -91,7 +91,7 @@ class _CreateReleaseScreenState extends State<CreateReleaseScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('Pre-release', style: g.body),
-                    GsSwitch(
+                    GsToggle(
                       value: _prerelease,
                       onChanged: (v) => setState(() => _prerelease = v),
                     ),

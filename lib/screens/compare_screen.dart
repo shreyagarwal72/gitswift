@@ -65,9 +65,9 @@ class _CompareScreenState extends State<CompareScreen> {
           GsCard(
             child: Column(
               children: [
-                GsField(controller: _base, hint: 'Base ref (e.g. main)'),
+                GsInput(controller: _base, hint: 'Base ref (e.g. main)'),
                 const SizedBox(height: Gs.s),
-                GsField(controller: _head, hint: 'Head ref (e.g. dev)'),
+                GsInput(controller: _head, hint: 'Head ref (e.g. dev)'),
                 const SizedBox(height: Gs.m),
                 GsButton('Compare', onTap: () => setState(_load)),
               ],
