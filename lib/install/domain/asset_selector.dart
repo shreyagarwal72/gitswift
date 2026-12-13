@@ -15,6 +15,21 @@ class ReleaseAsset {
     required this.downloadUrl,
     this.digest,
   });
+
+  /// One entry of the `assets` list GitHub returns for a release.
+  factory ReleaseAsset.fromJson(Map<dynamic, dynamic> a) => ReleaseAsset(
+        id: (a['id'] as num? ?? 0).toInt(),
+        name: (a['name'] ?? '').toString(),
+        size: (a['size'] as num? ?? 0).toInt(),
+        downloadUrl: (a['browser_download_url'] ?? '').toString(),
+        digest: a['digest']?.toString(),
+      );
+
+  static List<ReleaseAsset> listFrom(Object? raw) => [
+        if (raw is List)
+          for (final a in raw)
+            if (a is Map) ReleaseAsset.fromJson(a),
+      ];
 }
 
 class AssetSelector {

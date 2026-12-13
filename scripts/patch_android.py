@@ -28,7 +28,7 @@ if os.path.exists(manifest):
             '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application',
             1,
         )
-    for perm in ("USE_BIOMETRIC", "REQUEST_INSTALL_PACKAGES"):
+    for perm in ("USE_BIOMETRIC", "REQUEST_INSTALL_PACKAGES", "QUERY_ALL_PACKAGES"):
         if perm not in s:
             s = s.replace(
                 "<application",
@@ -153,7 +153,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -228,6 +233,11 @@ class MainActivity : FlutterFragmentActivity() {
                     "installApk" -> installApk(call.argument<String>("path"), result)
                     "getSigningFingerprint" ->
                         result.success(signingFingerprint(call.argument<String>("packageName")))
+                    "getApkInfo" -> result.success(apkInfo(call.argument<String>("path")))
+                    "getInstalledApp" ->
+                        result.success(installedApp(call.argument<String>("packageName")))
+                    "getAppIcon" ->
+                        result.success(appIcon(call.argument<String>("packageName")))
                     "openUnknownSourcesSettings" -> {
                         val i = Intent(
                             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -287,21 +297,104 @@ class MainActivity : FlutterFragmentActivity() {
         }.start()
     }
 
+    private fun fingerprintOf(info: PackageInfo): String? {
+        val sigs = if (Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures
+        }
+        val first = sigs?.firstOrNull() ?: return null
+        return MessageDigest.getInstance("SHA-256").digest(first.toByteArray())
+            .joinToString("") { "%%02x".format(it) }
+    }
+
+    private fun signatureFlags(): Int =
+        if (Build.VERSION.SDK_INT >= 28) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+
+    private fun versionCodeOf(info: PackageInfo): Long =
+        if (Build.VERSION.SDK_INT >= 28) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+
     private fun signingFingerprint(pkg: String?): String? {
         if (pkg == null) return null
         return try {
-            val sigs = if (Build.VERSION.SDK_INT >= 28) {
-                val info = packageManager.getPackageInfo(
-                    pkg, PackageManager.GET_SIGNING_CERTIFICATES
-                )
-                info.signingInfo?.apkContentsSigners
-            } else {
-                @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNATURES).signatures
+            fingerprintOf(packageManager.getPackageInfo(pkg, signatureFlags()))
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    // Name, version and signing key of a downloaded APK. Only files in the
+    // app's own cache are read, like installApk.
+    private fun apkInfo(path: String?): Map<String, Any?>? {
+        if (path == null) return null
+        val file = File(path)
+        if (!file.isFile || !file.canonicalPath.startsWith(cacheDir.canonicalPath)) return null
+        return try {
+            val info = packageManager.getPackageArchiveInfo(file.absolutePath, signatureFlags())
+                ?: return null
+            val app = info.applicationInfo
+            var label = ""
+            if (app != null) {
+                app.sourceDir = file.absolutePath
+                app.publicSourceDir = file.absolutePath
+                label = app.loadLabel(packageManager).toString()
             }
-            val first = sigs?.firstOrNull() ?: return null
-            MessageDigest.getInstance("SHA-256").digest(first.toByteArray())
-                .joinToString("") { "%%02x".format(it) }
+            mapOf(
+                "packageName" to info.packageName,
+                "versionName" to (info.versionName ?: ""),
+                "versionCode" to versionCodeOf(info),
+                "label" to label,
+                "fingerprint" to fingerprintOf(info)
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun installedApp(pkg: String?): Map<String, Any?>? {
+        if (pkg == null) return null
+        return try {
+            val info = packageManager.getPackageInfo(pkg, signatureFlags())
+            mapOf(
+                "packageName" to info.packageName,
+                "versionName" to (info.versionName ?: ""),
+                "versionCode" to versionCodeOf(info),
+                "label" to (info.applicationInfo?.loadLabel(packageManager)?.toString() ?: pkg),
+                "fingerprint" to fingerprintOf(info)
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun appIcon(pkg: String?): ByteArray? {
+        if (pkg == null) return null
+        return try {
+            val drawable: Drawable = packageManager.getApplicationIcon(pkg)
+            val size = 96
+            val bitmap = if (drawable is BitmapDrawable && drawable.bitmap != null) {
+                Bitmap.createScaledBitmap(drawable.bitmap, size, size, true)
+            } else {
+                val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(b)
+                drawable.setBounds(0, 0, size, size)
+                drawable.draw(canvas)
+                b
+            }
+            val out = java.io.ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            out.toByteArray()
         } catch (e: Exception) {
             null
         }

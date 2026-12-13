@@ -28,7 +28,7 @@ Generated in **Phase 0** on branch `features-v2` (based on `main` `59b2eae`, whi
 | `MyReposScreen` | `lib/screens/home_lists.dart` | Home → Your repositories → See all (pin / unpin) |
 | Issue, PR and failed build lists | `lib/screens/home_lists.dart` | Home → Needs you, Shortcuts |
 | Home editor sheet | `lib/widgets/home_edit.dart` | Home → Edit home page |
-| `LibraryScreen` | `lib/install/presentation/library_screen.dart` | `ProfileScreen` → Apps |
+| `LibraryScreen` | `lib/install/presentation/library_screen.dart` | `ProfileScreen` → Apps. Lists apps installed through GitSwift (`TrackedApps`) with update checks |
 
 ## 3. Settings & Toggles
 | Setting | Location | Handler |
@@ -119,3 +119,13 @@ Settings: build failure alerts, reduce motion. App lock also sets FLAG_SECURE.
 | Merge method, message and expected sha | `GitHubService.mergePullRequest` | Named optional args; old callers unchanged |
 | Status card, merge-method sheet, reviewer sheets | `lib/screens/pr_detail_screen.dart` | CI checks, reviewers and merge status rows |
 | CI colour on PR rows | `lib/screens/repo_detail_screen.dart` | One GraphQL call (`getOpenPrRollups`) per repo |
+
+
+## Install flow (Phase 1)
+| Piece | File | Notes |
+| :--- | :--- | :--- |
+| One Install button | `ReleaseScreen` → `installFromRelease` in `install/presentation/install_sheet.dart` | Picks the APK with `AssetSelector.selectBest` and the phone's ABIs; tapping a single `.apk` file row installs that file |
+| Download sheet | `InstallJob` + `_InstallSheet` (same file) | Progress, cancel, checksum check (`DownloadManager`) |
+| Safety check | `install/domain/install_check.dart` (`InstallCheck.evaluate`) | Package name, version, signing key vs the installed app; warns on key change, downgrade, unsigned, unexpected package |
+| Native side | `scripts/patch_android.py` (`getApkInfo`, `getInstalledApp`, `getAppIcon`) | Adds `QUERY_ALL_PACKAGES` so installed apps can be read on Android 11+ |
+| Apps Library | `install/presentation/library_screen.dart` | Reads `tracked_apps.json` (`install/data/tracked_apps.dart`), asks GitHub for each repo's latest release, shows an Update button |

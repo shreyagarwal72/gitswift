@@ -1,4 +1,6 @@
+import 'dart:typed_data';
 import 'package:flutter/services.dart';
+import '../domain/install_check.dart';
 
 enum InstallOutcome {
   success,
@@ -34,6 +36,25 @@ class InstallerChannel {
       {'packageName': packageName},
     );
   }
+
+  /// Package name, version and signing key of an APK file. Null when Android
+  /// cannot read the file.
+  Future<ApkInfo?> getApkInfo(String filePath) async {
+    final res = await _channel
+        .invokeMapMethod<dynamic, dynamic>('getApkInfo', {'path': filePath});
+    return res == null ? null : ApkInfo.fromMap(res);
+  }
+
+  /// The app with this package name, or null when it is not installed.
+  Future<InstalledApp?> getInstalledApp(String packageName) async {
+    final res = await _channel.invokeMapMethod<dynamic, dynamic>(
+        'getInstalledApp', {'packageName': packageName});
+    return res == null ? null : InstalledApp.fromMap(res);
+  }
+
+  /// PNG bytes of the app's launcher icon, or null.
+  Future<Uint8List?> getAppIcon(String packageName) =>
+      _channel.invokeMethod<Uint8List>('getAppIcon', {'packageName': packageName});
 
   Future<void> openUnknownSourcesSettings() async {
     await _channel.invokeMethod<void>('openUnknownSourcesSettings');
