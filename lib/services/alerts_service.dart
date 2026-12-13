@@ -240,18 +240,14 @@ void alertsDispatcher() {
       // Every signed-in account is checked, each with its own token.
       for (final a in await auth.getAccounts()) {
         try {
-          await _checkAccount(
-              GitHubService(token: a.token, apiBase: a.apiBase), a, plugin);
+          final gh = GitHubService(token: a.token, apiBase: a.apiBase);
+          await _checkAccount(gh, a, plugin);
+          await _failedRuns(gh, a, plugin);
         } catch (e, stack) {
           ErrorLog.add(e, stack);
         }
       }
       await updateWidgetData(github, stillCurrent: stillActive);
-      try {
-        await _failedRuns(github, account, plugin);
-      } catch (e, stack) {
-        ErrorLog.add(e, stack);
-      }
       try {
         await _weeklyDigest(github, account, plugin);
       } catch (e, stack) {

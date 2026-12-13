@@ -189,7 +189,8 @@ class _LoginScreenState extends State<LoginScreen> {
               'Go to github.com/settings/tokens/new in your browser.'),
           const SizedBox(height: Gs.m),
           _guideStep('2', 'Select Permissions',
-              'Check: repo, workflow, notifications, read:user, read:org, and gist.'),
+              'Check: repo, workflow, notifications, read:user, read:org, and gist. '
+              'Add admin:org to manage organization members.'),
           const SizedBox(height: Gs.m),
           _guideStep('3', 'Generate & Paste',
               'Tap "Generate token", copy it, and paste it here.'),

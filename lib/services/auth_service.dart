@@ -211,7 +211,7 @@ class AuthService {
   static const clientId = String.fromEnvironment('OAUTH_CLIENT_ID');
 
   static const scopes = 'repo workflow notifications read:user user:email '
-      'read:org gist project security_events codespace delete_repo '
+      'admin:org gist project security_events codespace delete_repo '
       'admin:public_key admin:gpg_key read:packages';
 
   Future<DeviceCode> requestDeviceCode() async {

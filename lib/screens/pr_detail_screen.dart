@@ -453,6 +453,13 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
       context,
       GsGroup(
         children: [
+          if (readiness == MergeReadiness.conflicts)
+            GsRow(
+              glyph: GsGlyph.merge,
+              title: 'Resolve conflicts on GitHub',
+              subtitle: 'Opens the web conflict editor',
+              onTap: () => Navigator.pop(context, 'conflicts'),
+            ),
           if (readiness == MergeReadiness.behind)
             GsRow(
               glyph: GsGlyph.refresh,
@@ -480,6 +487,8 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
     final gh = widget.github;
     var ok = false;
     switch (choice) {
+      case 'conflicts':
+        await openUrl('${pull['html_url']}/conflicts');
       case 'update':
         ok = await runAction(
             context,
