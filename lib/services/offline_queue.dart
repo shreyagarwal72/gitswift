@@ -281,6 +281,19 @@ class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => flush());
   }
 
+  final Map<String, String> _drafts = {};
+
+  Future<String?> readDraft(String key) async => _drafts['$_account:$key'];
+
+  Future<void> writeDraft(String key, String text) async {
+    final k = '$_account:$key';
+    if (text.isEmpty) {
+      _drafts.remove(k);
+    } else {
+      _drafts[k] = text;
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && pendingCount > 0) {

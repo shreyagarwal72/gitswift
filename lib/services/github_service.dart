@@ -727,6 +727,40 @@ class GitHubService {
     return Map<String, dynamic>.from(res.data);
   }
 
+  Future<List<Map<String, dynamic>>> getTimeline(
+      String owner, String repo, int number) async {
+    final res = await _dio.get(
+      '/repos/$owner/$repo/issues/$number/timeline',
+      queryParameters: {'per_page': 100},
+      options: Options(headers: {'Accept': 'application/vnd.github.mockingbird-preview+json'}),
+    );
+    return (res.data as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getClosers(
+      String owner, String repo, int number) async {
+    final data = await _graphql(r'''
+      query($o: String!, $r: String!, $n: Int!) {
+        repository(owner: $o, name: $r) {
+          issue(number: $n) {
+            timelineItems(itemTypes: [CLOSED_EVENT], first: 10) {
+              nodes {
+                ... on ClosedEvent {
+                  createdAt
+                  closer {
+                    ... on PullRequest { number }
+                    ... on Commit { abbreviatedOid }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }''', vars: {'o': owner, 'r': repo, 'n': number});
+    final nodes = data['repository']?['issue']?['timelineItems']?['nodes'] as List? ?? const [];
+    return nodes.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
   Future<String> getPrHeadSha(String owner, String repo, int number) async {
     final res = await _dio.get('/repos/$owner/$repo/pulls/$number');
     return res.data['head']['sha'].toString();
