@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'tokens.dart';
 
 enum OctoMood { sleeping, searching, empty, broken, offline, cheering }
