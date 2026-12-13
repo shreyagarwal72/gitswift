@@ -107,3 +107,12 @@ Links wait in `main.dart` until the app is signed in and the navigator exists. G
 
 Settings: build failure alerts, reduce motion. App lock also sets FLAG_SECURE.
 | `WikiScreen` (read; editing opens the browser) | `lib/screens/wiki_screen.dart` | Repository tools, `/{owner}/{repo}/wiki` |
+
+## Phase 1: PR workflow
+| Piece | File | Notes |
+| :--- | :--- | :--- |
+| Checks, reviews, merge-readiness logic | `lib/utils/pr_checks.dart` | Pure Dart, covered by `test/pr_checks_test.dart` |
+| Check runs, reviewers, update-branch, auto-merge, draft | `lib/services/github_pr.dart` | `GitHubPr` extension on `GitHubService` |
+| Merge method, message and expected sha | `GitHubService.mergePullRequest` | Named optional args; old callers unchanged |
+| Status card, merge-method sheet, reviewer sheets | `lib/screens/pr_detail_screen.dart` | CI checks, reviewers and merge status rows |
+| CI colour on PR rows | `lib/screens/repo_detail_screen.dart` | One GraphQL call (`getOpenPrRollups`) per repo |

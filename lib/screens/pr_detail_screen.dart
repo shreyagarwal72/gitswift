@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
+import '../services/github_pr.dart';
 import '../services/github_service.dart';
+import '../services/github_tools.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
+import 'detail_screen.dart' show openUrl;
 import 'diff_screen.dart';
 import 'issue_screen.dart';
+import 'run_logs_screen.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/diff_parser.dart';
+import '../utils/pr_checks.dart';
 import '../widgets/common.dart';
 
 class PrDetailScreen extends StatefulWidget {
@@ -40,10 +45,20 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
   /// Head commit the shown diff belongs to.
   String? _headSha;
 
+  /// Pull request payload, CI checks and reviews for the status card.
+  Map<String, dynamic>? _pull;
+  PrChecks? _checks;
+  bool _checksFailed = false;
+  Map<String, String> _reviews = {};
+  bool _metaLoading = true;
+
+  static const _green = Color(0xFF22C55E);
+
   @override
   void initState() {
     super.initState();
     _filesFuture = _load();
+    _loadMeta();
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
@@ -53,13 +68,128 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
         .getPullRequestFiles(widget.owner, widget.repo, widget.number);
   }
 
+  /// Everything on the status card. Each part fails on its own, so a token
+  /// without checks access still gets the reviewers and merge state.
+  Future<void> _loadMeta() async {
+    final gh = widget.github;
+    Map<String, dynamic>? pull;
+    try {
+      pull = await gh.getPull(widget.owner, widget.repo, widget.number);
+    } catch (_) {}
+    if (pull == null) {
+      if (mounted) setState(() => _metaLoading = false);
+      return;
+    }
+    final sha = (pull['head']?['sha'] ?? _headSha)?.toString();
+    PrChecks? checks;
+    var checksFailed = false;
+    if (sha != null) {
+      try {
+        checks = await gh.getPrChecks(widget.owner, widget.repo, sha);
+      } catch (_) {
+        checksFailed = true;
+      }
+    }
+    var reviews = <String, String>{};
+    try {
+      reviews = reviewStates(
+          await gh.getPrReviews(widget.owner, widget.repo, widget.number));
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _pull = pull;
+      _checks = checks;
+      _checksFailed = checksFailed;
+      _reviews = reviews;
+      _metaLoading = false;
+    });
+  }
+
+  /// After the branch moved: new diff, new head, new checks.
+  void _reloadAll() {
+    setState(() {
+      _metaLoading = true;
+      _filesFuture = _load();
+    });
+    _loadMeta();
+  }
+
+  Map<String, dynamic>? get _baseRepo =>
+      _pull?['base']?['repo'] is Map
+          ? Map<String, dynamic>.from(_pull!['base']['repo'] as Map)
+          : null;
+
   Future<void> _mergePr() async {
     setState(() => _merging = true);
     try {
+      final pull = _pull ??
+          await widget.github.getPull(widget.owner, widget.repo, widget.number);
+      final readiness = mergeReadiness(pull);
+      if (readiness == MergeReadiness.draft) {
+        if (mounted) {
+          showGsToast(context, 'This is a draft. Mark it ready for review first.',
+              error: true);
+        }
+        return;
+      }
+      if (readiness == MergeReadiness.closed) {
+        if (mounted) showGsToast(context, 'This pull request is closed.', error: true);
+        return;
+      }
+      final overall = _checks?.overall ?? CheckOverall.none;
+      final warning = mergeWarning(readiness, overall);
+      final repo = _baseRepo;
+      final methods = allowedMergeMethods(repo);
+      // Auto-merge only makes sense while something still blocks the merge.
+      final canAuto = repo?['allow_auto_merge'] == true &&
+          warning != null &&
+          readiness != MergeReadiness.conflicts &&
+          pull['auto_merge'] == null &&
+          pull['node_id'] != null;
+      if (!mounted) return;
+      final choice = await showGsSheet<String>(
+        context,
+        GsGroup(
+          children: [
+            for (final m in methods)
+              GsRow(
+                glyph: GsGlyph.merge,
+                title: mergeMethodLabel(m),
+                onTap: () => Navigator.pop(context, m),
+              ),
+            if (canAuto)
+              for (final m in methods)
+                GsRow(
+                  glyph: GsGlyph.refresh,
+                  title: 'Auto-merge when ready: ${mergeMethodLabel(m)}',
+                  onTap: () => Navigator.pop(context, 'auto:$m'),
+                ),
+          ],
+        ),
+        title: 'Merge pull request',
+      );
+      if (choice == null || !mounted) return;
+      if (choice.startsWith('auto:')) {
+        final ok = await runAction(
+          context,
+          () => widget.github
+              .enableAutoMerge(pull['node_id'].toString(), choice.substring(5)),
+          success: 'Auto-merge enabled',
+        );
+        if (ok) _reloadAll();
+        return;
+      }
+      if (warning != null) {
+        final go = await gsConfirm(context, 'Merge anyway?',
+            message: warning, confirm: 'Merge');
+        if (!go || !mounted) return;
+      }
       await widget.github.mergePullRequest(
         widget.owner,
         widget.repo,
         widget.number,
+        method: choice,
+        sha: pull['head']?['sha']?.toString() ?? _headSha,
       );
       if (mounted) {
         showGsToast(context, 'Pull Request merged!');
@@ -72,6 +202,355 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
     } finally {
       if (mounted) setState(() => _merging = false);
     }
+  }
+
+  // ---- Status card --------------------------------------------------------
+
+  Color _checkColor(CheckState s) => switch (s) {
+        CheckState.success => _green,
+        CheckState.failure => Gs.danger,
+        CheckState.pending => Gs.accent,
+        CheckState.neutral => Gs.of(context).muted,
+      };
+
+  GsGlyph _checkGlyph(CheckState s) => switch (s) {
+        CheckState.success => GsGlyph.check,
+        CheckState.failure => GsGlyph.close,
+        CheckState.pending => GsGlyph.refresh,
+        CheckState.neutral => GsGlyph.check,
+      };
+
+  Future<void> _showChecks() async {
+    final checks = _checks;
+    if (checks == null || checks.items.isEmpty) return;
+    final picked = await showGsSheet<CheckItem>(
+      context,
+      ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.6),
+        child: SingleChildScrollView(
+          child: GsGroup(
+            children: [
+              for (final c in checks.items)
+                GsRow(
+                  glyph: _checkGlyph(c.state),
+                  iconColor: _checkColor(c.state),
+                  title: c.name,
+                  subtitle: switch (c.state) {
+                    CheckState.success => 'Passed',
+                    CheckState.failure => 'Failed',
+                    CheckState.pending => 'In progress',
+                    CheckState.neutral => 'Skipped',
+                  },
+                  onTap: () => Navigator.pop(context, c),
+                ),
+            ],
+          ),
+        ),
+      ),
+      title: 'Checks',
+    );
+    if (picked == null || !mounted) return;
+    final runId = picked.actionsRunId;
+    if (runId != null) {
+      try {
+        final res = await widget.github.http
+            .get('/repos/${widget.owner}/${widget.repo}/actions/runs/$runId');
+        if (!mounted) return;
+        await Navigator.push(
+          context,
+          gsRoute(RunLogsScreen(
+            github: widget.github,
+            owner: widget.owner,
+            repo: widget.repo,
+            run: Map<String, dynamic>.from(res.data as Map),
+          )),
+        );
+        return;
+      } catch (_) {
+        // Fall through to the browser.
+      }
+    }
+    final url = picked.url;
+    if (url != null) await openUrl(url);
+  }
+
+  String get _reviewerSummary {
+    final requested = _requested;
+    final approved = _reviews.values.where((v) => v == 'APPROVED').length;
+    final changes =
+        _reviews.values.where((v) => v == 'CHANGES_REQUESTED').length;
+    final parts = <String>[
+      if (approved > 0) '$approved approved',
+      if (changes > 0) '$changes requested changes',
+      if (requested.isNotEmpty) '${requested.length} awaiting review',
+    ];
+    return parts.isEmpty ? 'No reviewers yet' : parts.join(', ');
+  }
+
+  List<String> get _requested => [
+        for (final u in (_pull?['requested_reviewers'] as List? ?? const []))
+          if (u is Map && u['login'] != null) u['login'].toString(),
+      ];
+
+  Future<void> _manageReviewers() async {
+    final requested = _requested;
+    final others = {
+      for (final e in _reviews.entries)
+        if (!requested.contains(e.key)) e.key: e.value,
+    };
+    final choice = await showGsSheet<String>(
+      context,
+      ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.6),
+        child: SingleChildScrollView(
+          child: GsGroup(
+            children: [
+              for (final u in requested)
+                GsRow(
+                  glyph: GsGlyph.person,
+                  title: u,
+                  subtitle: 'Review requested. Tap to remove',
+                  onTap: () => Navigator.pop(context, 'remove:$u'),
+                ),
+              for (final e in others.entries)
+                GsRow(
+                  glyph: GsGlyph.person,
+                  iconColor: e.value == 'APPROVED'
+                      ? _green
+                      : e.value == 'CHANGES_REQUESTED'
+                          ? Gs.danger
+                          : null,
+                  title: e.key,
+                  subtitle: '${switch (e.value) {
+                    'APPROVED' => 'Approved',
+                    'CHANGES_REQUESTED' => 'Requested changes',
+                    'DISMISSED' => 'Review dismissed',
+                    _ => 'Commented',
+                  }}. Tap to ask again',
+                  onTap: () => Navigator.pop(context, 'again:${e.key}'),
+                ),
+              GsRow(
+                glyph: GsGlyph.userAdd,
+                title: 'Request a reviewer',
+                onTap: () => Navigator.pop(context, 'add'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      title: 'Reviewers',
+    );
+    if (choice == null || !mounted) return;
+    final gh = widget.github;
+    if (choice.startsWith('remove:')) {
+      final ok = await runAction(
+          context,
+          () => gh.removeReviewers(widget.owner, widget.repo, widget.number,
+              [choice.substring(7)]),
+          success: 'Review request removed');
+      if (ok) _loadMeta();
+    } else if (choice.startsWith('again:')) {
+      final ok = await runAction(
+          context,
+          () => gh.requestReviewers(widget.owner, widget.repo, widget.number,
+              [choice.substring(6)]),
+          success: 'Review requested');
+      if (ok) _loadMeta();
+    } else if (choice == 'add') {
+      await _addReviewer();
+    }
+  }
+
+  Future<void> _addReviewer() async {
+    final gh = widget.github;
+    final author = (_pull?['user']?['login'] ?? '').toString();
+    var people = <String>[];
+    var listed = false;
+    try {
+      final all = await gh.getCollaborators(widget.owner, widget.repo);
+      people = [
+        for (final c in all)
+          if (c['login'] != null &&
+              c['login'] != author &&
+              !_requested.contains(c['login']))
+            c['login'].toString(),
+      ];
+      listed = true;
+    } catch (_) {
+      // Listing collaborators needs push access; ask for a name instead.
+    }
+    if (!mounted) return;
+    String? login;
+    if (listed && people.isNotEmpty) {
+      login = await showGsSheet<String>(
+        context,
+        ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.6),
+          child: SingleChildScrollView(
+            child: GsGroup(
+              children: [
+                for (final u in people)
+                  GsRow(
+                    glyph: GsGlyph.person,
+                    title: u,
+                    onTap: () => Navigator.pop(context, u),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        title: 'Request a reviewer',
+      );
+    } else {
+      var typed = '';
+      final ok = await showGsDialog<bool>(
+        context,
+        title: 'Request a reviewer',
+        content: GsInput(
+            hint: 'GitHub username', onChanged: (v) => typed = v),
+        actions: (ctx) => [
+          GsButton('Request', onTap: () => Navigator.pop(ctx, true)),
+          GsButton('Cancel', primary: false, onTap: () => Navigator.pop(ctx)),
+        ],
+      );
+      if (ok == true) login = typed.trim().replaceFirst('@', '');
+    }
+    if (login == null || login.isEmpty || !mounted) return;
+    final who = login;
+    final ok = await runAction(
+        context,
+        () => gh.requestReviewers(
+            widget.owner, widget.repo, widget.number, [who]),
+        success: 'Review requested from $who');
+    if (ok) _loadMeta();
+  }
+
+  String _readinessText(MergeReadiness r) => switch (r) {
+        MergeReadiness.ready => 'Ready to merge',
+        MergeReadiness.blocked => 'Merging is blocked',
+        MergeReadiness.behind => 'Branch is behind the base branch',
+        MergeReadiness.conflicts => 'Has merge conflicts',
+        MergeReadiness.draft => 'Draft pull request',
+        MergeReadiness.closed =>
+          _pull?['merged'] == true ? 'Merged' : 'Closed',
+        MergeReadiness.unknown => 'Checking mergeability',
+      };
+
+  Future<void> _mergeActions() async {
+    final pull = _pull;
+    if (pull == null) return;
+    final readiness = mergeReadiness(pull);
+    if (readiness == MergeReadiness.closed) return;
+    final nodeId = pull['node_id']?.toString();
+    final isDraft = pull['draft'] == true;
+    final autoOn = pull['auto_merge'] != null;
+    final choice = await showGsSheet<String>(
+      context,
+      GsGroup(
+        children: [
+          if (readiness == MergeReadiness.behind)
+            GsRow(
+              glyph: GsGlyph.refresh,
+              title: 'Update branch',
+              subtitle: 'Merge the base branch into this one',
+              onTap: () => Navigator.pop(context, 'update'),
+            ),
+          if (nodeId != null)
+            GsRow(
+              glyph: isDraft ? GsGlyph.check : GsGlyph.edit,
+              title: isDraft ? 'Ready for review' : 'Convert to draft',
+              onTap: () => Navigator.pop(context, isDraft ? 'ready' : 'draft'),
+            ),
+          if (autoOn && nodeId != null)
+            GsRow(
+              glyph: GsGlyph.close,
+              title: 'Disable auto-merge',
+              onTap: () => Navigator.pop(context, 'noauto'),
+            ),
+        ],
+      ),
+      title: 'Pull request',
+    );
+    if (choice == null || !mounted) return;
+    final gh = widget.github;
+    var ok = false;
+    switch (choice) {
+      case 'update':
+        ok = await runAction(
+            context,
+            () => gh.updatePrBranch(widget.owner, widget.repo, widget.number,
+                expectedHeadSha: pull['head']?['sha']?.toString()),
+            success: 'Updating branch. This can take a moment');
+      case 'ready':
+        ok = await runAction(
+            context, () => gh.setPrDraft(nodeId!, draft: false),
+            success: 'Marked ready for review');
+      case 'draft':
+        ok = await runAction(context, () => gh.setPrDraft(nodeId!, draft: true),
+            success: 'Converted to draft');
+      case 'noauto':
+        ok = await runAction(context, () => gh.disableAutoMerge(nodeId!),
+            success: 'Auto-merge disabled');
+    }
+    if (ok) _reloadAll();
+  }
+
+  Widget _statusCard() {
+    final pull = _pull;
+    if (pull == null) {
+      return _metaLoading
+          ? const Padding(
+              padding: EdgeInsets.fromLTRB(Gs.l, 0, Gs.l, Gs.m),
+              child: GsSkeleton(height: 90),
+            )
+          : const SizedBox.shrink();
+    }
+    final readiness = mergeReadiness(pull);
+    final checks = _checks;
+    final overall = checks?.overall ?? CheckOverall.none;
+    final checkColor = switch (overall) {
+      CheckOverall.success => _green,
+      CheckOverall.failure => Gs.danger,
+      CheckOverall.pending => Gs.accent,
+      CheckOverall.none => Gs.of(context).muted,
+    };
+    final readyColor = switch (readiness) {
+      MergeReadiness.ready => _green,
+      MergeReadiness.conflicts || MergeReadiness.blocked => Gs.danger,
+      MergeReadiness.behind => Gs.accent,
+      _ => Gs.of(context).muted,
+    };
+    final auto = pull['auto_merge'] != null ? ' • auto-merge on' : '';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gs.l, 0, Gs.l, Gs.m),
+      child: GsGroup(
+        children: [
+          GsRow(
+            glyph: GsGlyph.checkAll,
+            iconColor: checkColor,
+            title: _checksFailed ? 'Checks unavailable' : (checks?.summary ?? 'No checks'),
+            subtitle: 'CI checks',
+            onTap: checks == null || checks.items.isEmpty ? null : _showChecks,
+          ),
+          GsRow(
+            glyph: GsGlyph.person,
+            title: _reviewerSummary,
+            subtitle: 'Reviewers',
+            onTap: readiness == MergeReadiness.closed ? null : _manageReviewers,
+          ),
+          GsRow(
+            glyph: GsGlyph.merge,
+            iconColor: readyColor,
+            title: _readinessText(readiness),
+            subtitle: 'Merge status$auto',
+            onTap: readiness == MergeReadiness.closed ? null : _mergeActions,
+          ),
+        ],
+      ),
+    );
   }
 
   static String _key(String path, int line, String side) => '$side:$line:$path';
@@ -221,6 +700,7 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
               child: GsCard(child: Text(widget.title, style: g.heading)),
             ),
           ),
+          _statusCard(),
           Expanded(
             child: FutureBuilder<List<Map<String, dynamic>>>(
               future: _filesFuture,

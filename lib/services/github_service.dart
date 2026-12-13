@@ -268,8 +268,25 @@ class GitHubService {
         return files;
       });
 
-  Future<void> mergePullRequest(String owner, String repo, int number) async {
-    await _dio.put('/repos/$owner/$repo/pulls/$number/merge');
+  /// [method] is `merge`, `squash` or `rebase`; null uses GitHub's default.
+  /// [sha] makes GitHub refuse the merge if the head moved since it was seen.
+  Future<void> mergePullRequest(
+    String owner,
+    String repo,
+    int number, {
+    String? method,
+    String? title,
+    String? message,
+    String? sha,
+  }) async {
+    final data = <String, dynamic>{
+      if (method != null) 'merge_method': method,
+      if (title != null) 'commit_title': title,
+      if (message != null) 'commit_message': message,
+      if (sha != null) 'sha': sha,
+    };
+    await _dio.put('/repos/$owner/$repo/pulls/$number/merge',
+        data: data.isEmpty ? null : data);
   }
 
   Future<List<Map<String, dynamic>>> getIssues(

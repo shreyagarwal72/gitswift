@@ -3,6 +3,7 @@ import 'repo_tools_screen.dart';
 import 'package:flutter/material.dart';
 import '../ui/readme_view.dart';
 import '../models/github_models.dart';
+import '../services/github_pr.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
 import 'link_list_screen.dart';
@@ -55,6 +56,9 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   late Future<List<Map<String, dynamic>>> _commits;
   late Future<List<Map<String, dynamic>>> _releases;
 
+  /// CI state per open PR number, filled in after the list shows.
+  Map<int, String> _rollups = {};
+
   String get _owner => widget.repo.owner;
   String get _name => widget.repo.name;
 
@@ -64,6 +68,15 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     _issues = _gh.getIssues(_owner, _name)..ignore();
     _commits = _gh.getCommits(_owner, _name, sha: _branch)..ignore();
     _releases = _gh.getReleases(_owner, _name)..ignore();
+    _loadRollups();
+  }
+
+  /// Best effort: the list works without CI dots (no token, no checks).
+  Future<void> _loadRollups() async {
+    try {
+      final r = await _gh.getOpenPrRollups(_owner, _name);
+      if (mounted) setState(() => _rollups = r);
+    } catch (_) {}
   }
 
   void _openPath(String path) {
@@ -552,6 +565,18 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   Widget _errorView(Object? error) =>
       ErrorView(error: error, onRetry: () => setState(_loadAll));
 
+  static Color _ciColor(String? s) => switch (s) {
+        'SUCCESS' => const Color(0xFF22C55E),
+        'FAILURE' || 'ERROR' => Gs.danger,
+        _ => Gs.accent,
+      };
+
+  static String _ciLabel(String s) => switch (s) {
+        'SUCCESS' => 'checks passing',
+        'FAILURE' || 'ERROR' => 'checks failing',
+        _ => 'checks running',
+      };
+
   Widget _buildIssuesPrsTab() {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _issues,
@@ -580,12 +605,14 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
           itemBuilder: (context, index) {
             final item = items[index];
             final isPr = item['pull_request'] != null;
+            final ci = isPr ? _rollups[item['number']] : null;
             return GsRow(
               card: true,
               glyph: isPr ? GsGlyph.pr : GsGlyph.issue,
-              iconColor: isPr ? Gs.accent : const Color(0xFF8B5CF6),
+              iconColor: isPr ? _ciColor(ci) : const Color(0xFF8B5CF6),
               title: (item['title'] ?? '').toString(),
-              subtitle: '#${item['number']} • ${item['state']}',
+              subtitle: '#${item['number']} • ${item['state']}'
+                  '${ci == null ? '' : ' • ${_ciLabel(ci)}'}',
               onTap: isPr
                   ? () async {
                       await Navigator.push(
