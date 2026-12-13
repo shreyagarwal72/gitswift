@@ -138,7 +138,7 @@ class GsToggleRow extends StatelessWidget {
             Expanded(
               child: Text(title,
                   style: g.body
-                      .copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
+                      .copyWith(fontSize: Gs.fsHeading, fontWeight: FontWeight.w600)),
             ),
             GsToggle(value: value, onChanged: onChanged, semanticLabel: title),
           ],
@@ -209,7 +209,7 @@ class GsSegmented extends StatelessWidget {
                         child: AnimatedDefaultTextStyle(
                           duration: const Duration(milliseconds: 200),
                           style: TextStyle(
-                            fontSize: 15,
+                            fontSize: Gs.fsLead,
                             fontWeight: FontWeight.w600,
                             color: i == selectedIndex
                                 ? (g.dark ? Gs.onAccent : Colors.white)
@@ -342,7 +342,7 @@ class _GsSliderState extends State<GsSlider> {
                         child: Text(label,
                             style: TextStyle(
                                 color: g.bg,
-                                fontSize: 11,
+                                fontSize: Gs.fsTiny,
                                 fontWeight: FontWeight.w700)),
                       ),
                     ),
@@ -387,7 +387,7 @@ class GsSliderField extends StatelessWidget {
           children: [
             Text(label,
                 style:
-                    g.body.copyWith(fontSize: 16, fontWeight: FontWeight.w700)),
+                    g.body.copyWith(fontSize: Gs.fsHeading, fontWeight: FontWeight.w700)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Container(
@@ -397,7 +397,7 @@ class GsSliderField extends StatelessWidget {
                     BoxDecoration(color: g.muted, shape: BoxShape.circle),
               ),
             ),
-            Text(format(value), style: g.body.copyWith(fontSize: 16)),
+            Text(format(value), style: g.body.copyWith(fontSize: Gs.fsHeading)),
           ],
         ),
         const SizedBox(height: Gs.s),

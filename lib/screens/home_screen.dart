@@ -13,7 +13,6 @@ import '../widgets/home_feed.dart';
 import 'api_list_screen.dart';
 import 'home_lists.dart';
 import 'my_work_screen.dart';
-import 'notifications_screen.dart';
 import 'palette.dart';
 import 'repo_detail_screen.dart';
 import 'review_screen.dart';
@@ -36,13 +35,11 @@ class _HomeScreenState extends State<HomeScreen> {
   late Future<Map<String, dynamic>> _userFuture;
   late Future<List<Json>> _reposFuture;
   late Future<NeedsYou> _needsFuture;
-  late Future<List<Map<String, dynamic>>> _notifsFuture;
 
   @override
   void initState() {
     super.initState();
     _userFuture = widget.github.getAuthenticatedUser();
-    _notifsFuture = widget.github.getNotifications()..ignore();
     _reposFuture = Future.value(const []);
     _needsFuture = Future.value(const NeedsYou(0, 0, []));
     loadHomeLayout(widget.github).then((layout) {
@@ -73,12 +70,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _refresh() async {
     setState(() {
       _userFuture = widget.github.getAuthenticatedUser(refresh: true);
-      _notifsFuture = widget.github.getNotifications(refresh: true)..ignore();
       _loadWork(refresh: true);
     });
     final feed = _feed.currentState?.refresh();
     try {
-      await Future.wait<Object>([_reposFuture, _needsFuture, _notifsFuture]);
+      await Future.wait<Object>([_reposFuture, _needsFuture]);
     } catch (_) {
       // Each section shows its own error.
     }
@@ -136,41 +132,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       gsRoute(SearchScreen(github: widget.github)),
                     ),
                   ),
-                  const SizedBox(width: Gs.s),
-                  FutureBuilder<List<Map<String, dynamic>>>(
-                    future: _notifsFuture,
-                    builder: (context, nSnap) {
-                      final hasUnread = (nSnap.data ?? const []).any(
-                        (n) => n['unread'] == true,
-                      );
-                      return Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          GsIconButton(
-                            GsGlyph.bell,
-                            label: 'Notifications',
-                            onTap: () => Navigator.push(
-                              context,
-                              gsRoute(NotificationsScreen(github: widget.github)),
-                            ),
-                          ),
-                          if (hasUnread)
-                            Positioned(
-                              right: 10,
-                              top: 10,
-                              child: Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: Gs.accent,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
                 ],
               ),
             ),
@@ -221,9 +182,9 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Text(
               action,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: Gs.fsSub,
                 fontWeight: FontWeight.w600,
-                color: g.dark ? Gs.accent : const Color(0xFFC2410C),
+                color: g.accentText,
               ),
             ),
           ),
@@ -291,7 +252,8 @@ class _HomeScreenState extends State<HomeScreen> {
         () => _open(ApiListScreen(
           title: 'Starred repositories',
           empty: 'No starred repositories yet',
-          load: () => widget.github.getStarred(),
+          loadPage: (page) => widget.github.getStarred(page: page),
+          pageSize: 50,
           row: (context, r) => (
             title: (r['full_name'] ?? r['name'] ?? '').toString(),
             subtitle: (r['description'] ?? 'No description').toString(),

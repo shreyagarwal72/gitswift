@@ -177,7 +177,7 @@ class GsTabs extends StatelessWidget {
                 ),
                 child: Text(labels[i],
                     style: TextStyle(
-                        fontSize: 15,
+                        fontSize: Gs.fsLead,
                         fontWeight: FontWeight.w600,
                         color: i == selected
                             ? (g.dark ? Gs.onAccent : Colors.white)
@@ -358,7 +358,7 @@ Future<T?> showGsSheet<T>(BuildContext context, Widget child,
                           Text(title,
                               style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 20,
+                                  fontSize: Gs.fsLarge,
                                   fontWeight: FontWeight.w800)),
                           const SizedBox(height: Gs.m),
                           child,
@@ -546,11 +546,15 @@ class GsDock extends StatelessWidget {
   final int selected;
   final ValueChanged<int> onChanged;
   final VoidCallback onAdd;
+
+  /// Shows a dot on Inbox.
+  final bool unread;
   const GsDock({
     super.key,
     required this.selected,
     required this.onChanged,
     required this.onAdd,
+    this.unread = false,
   });
 
   @override
@@ -582,14 +586,19 @@ class GsDock extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                GsIcon(items[i].$1,
-                    size: 24, color: on ? Gs.onAccent : Colors.white70),
+                Badge(
+                  isLabelVisible: unread && i == 2 && !on,
+                  smallSize: 8,
+                  backgroundColor: Gs.accent,
+                  child: GsIcon(items[i].$1,
+                      size: 24, color: on ? Gs.onAccent : Colors.white70),
+                ),
                 if (on) ...[
                   const SizedBox(width: 6),
                   Text(items[i].$2,
                       style: const TextStyle(
                           color: Gs.onAccent,
-                          fontSize: 13,
+                          fontSize: Gs.fsSub,
                           fontWeight: FontWeight.w700)),
                 ],
               ],

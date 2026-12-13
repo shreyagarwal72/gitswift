@@ -9,6 +9,12 @@ class PaginationHelper<T> {
   bool isLoading = false;
   String? error;
 
+  /// The exception behind [error], for a more exact message on screen.
+  Object? cause;
+
+  /// Raised by [loadInitial] so a slower, older page is thrown away.
+  int _generation = 0;
+
   PaginationHelper({
     required this.fetcher,
     this.pageSize = 30,
@@ -18,7 +24,10 @@ class PaginationHelper<T> {
     _page = 1;
     hasMore = true;
     error = null;
+    cause = null;
     items.clear();
+    _generation++;
+    isLoading = false;
     await loadMore();
   }
 
@@ -26,12 +35,17 @@ class PaginationHelper<T> {
     if (isLoading || !hasMore) return;
     isLoading = true;
     error = null;
+    cause = null;
+    final generation = _generation;
     try {
       final next = await fetcher(_page, pageSize);
+      if (generation != _generation) return;
       items.addAll(next);
       hasMore = next.length >= pageSize;
       _page++;
     } catch (e) {
+      if (generation != _generation) return;
+      cause = e;
       final msg = e.toString();
       if (msg.contains('403') || msg.contains('rate limit')) {
         error = 'GitHub API rate limit reached. Try again shortly.';
@@ -39,7 +53,7 @@ class PaginationHelper<T> {
         error = 'Failed to load data.';
       }
     } finally {
-      isLoading = false;
+      if (generation == _generation) isLoading = false;
     }
   }
 }

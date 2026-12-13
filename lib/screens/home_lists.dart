@@ -8,6 +8,7 @@ import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/paged_list.dart';
 import 'api_list_screen.dart';
 import 'repo_detail_screen.dart';
 import 'review_screen.dart' show repoOfItem;
@@ -28,7 +29,7 @@ Widget issueList(GitHubService github,
         required GsGlyph glyph}) =>
     ApiListScreen(
       title: title,
-      load: () => github.searchIssues(query),
+      loadPage: (page) => github.searchIssues(query, page: page),
       row: (context, item) => (
         title: (item['title'] ?? '').toString(),
         subtitle: '${repoOfItem(item)} #${item['number']}',
@@ -60,7 +61,6 @@ class MyReposScreen extends StatefulWidget {
 }
 
 class _MyReposScreenState extends State<MyReposScreen> {
-  late Future<List<Json>> _repos = widget.github.getUserRepos(perPage: 100);
   HomeLayout _layout = const HomeLayout();
   bool _ready = false;
 
@@ -91,37 +91,17 @@ class _MyReposScreenState extends State<MyReposScreen> {
   @override
   Widget build(BuildContext context) => GsScaffold(
         title: 'Your repositories',
-        body: FutureBuilder<List<Json>>(
-          future: _repos,
-          builder: (context, snap) {
-            const pad = EdgeInsets.fromLTRB(Gs.l, 0, Gs.l, 40);
-            if (snap.connectionState == ConnectionState.waiting) {
-              return ListView(
-                  padding: pad, children: const [GsSkeleton(height: 64)]);
-            }
-            if (snap.hasError) {
-              return ListView(padding: pad, children: [
-                GsState(friendlyError(snap.error),
-                    onRetry: () => setState(() => _repos = widget.github
-                        .getUserRepos(perPage: 100, refresh: true))),
-              ]);
-            }
-            final repos = snap.data ?? [];
-            if (repos.isEmpty) {
-              return ListView(
-                  padding: pad,
-                  children: const [GsState('No repositories yet')]);
-            }
-            return ListView.builder(
-              padding: pad,
-              itemCount: repos.length,
-              itemBuilder: (context, i) {
-                final raw = repos[i];
+        body: PagedList<Json>(
+          pageSize: 50,
+          fetch: (page, refresh) => widget.github
+              .getUserRepos(perPage: 50, page: page, refresh: refresh),
+          empty: 'No repositories yet',
+          padding: const EdgeInsets.fromLTRB(Gs.l, 0, Gs.l, 40),
+          spacing: Gs.s,
+          itemBuilder: (context, raw) {
                 final full = raw['full_name'].toString();
                 final pinned = _layout.pins.contains(full);
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: Gs.s),
-                  child: Row(
+                return Row(
                     children: [
                       Expanded(
                         child: GsRow(
@@ -141,10 +121,7 @@ class _MyReposScreenState extends State<MyReposScreen> {
                         child: Text(pinned ? 'Unpin' : 'Pin'),
                       ),
                     ],
-                  ),
-                );
-              },
-            );
+                  );
           },
         ),
       );

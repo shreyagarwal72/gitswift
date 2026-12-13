@@ -200,7 +200,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: g.heading.copyWith(fontSize: 16)),
+              Text(title, style: g.heading.copyWith(fontSize: Gs.fsHeading)),
               const SizedBox(height: Gs.m),
               child,
             ],

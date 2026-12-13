@@ -82,7 +82,7 @@ class _DiffScreenState extends State<DiffScreen> {
                   ? TextStyle(backgroundColor: color.withValues(alpha: 0.3))
                   : null),
       ]),
-      style: g.code.copyWith(fontSize: 11.5, color: changed ? color : null),
+      style: g.code.copyWith(fontSize: Gs.fsCode, color: changed ? color : null),
     );
   }
 
@@ -93,7 +93,7 @@ class _DiffScreenState extends State<DiffScreen> {
         MediaQuery.of(context).orientation == Orientation.landscape;
     final file = widget.files[_index];
     final rows = _rows((file['patch'] ?? '').toString());
-    const green = Color(0xFF22C55E);
+    const green = Gs.success;
     return GsScaffold(
       title: '${_index + 1} of ${widget.files.length}',
       actions: [

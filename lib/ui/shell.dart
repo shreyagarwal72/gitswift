@@ -197,7 +197,7 @@ void showGsToast(BuildContext context, String message, {bool error = false}) {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 14,
+                      fontSize: Gs.fsBody,
                       fontWeight: FontWeight.w600,
                       color: error ? Colors.white : g.bg)),
             ),
