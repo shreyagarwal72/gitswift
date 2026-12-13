@@ -1,5 +1,9 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import '../install/data/download_manager.dart';
+import '../install/platform/installer_channel.dart';
 import '../services/downloads.dart';
 import '../services/github_service.dart';
 import '../services/link_router.dart';
@@ -36,6 +40,38 @@ class ReleaseScreen extends StatefulWidget {
 }
 
 class _ReleaseScreenState extends State<ReleaseScreen> {
+  Future<void> _installApk(Map<String, dynamic> asset) async {
+    final name = (asset['name'] ?? 'app.apk').toString();
+    final url = (asset['browser_download_url'] ?? '').toString();
+    if (url.isEmpty) return;
+    gsToast(context, 'Downloading $name...');
+    try {
+      final dir = await getTemporaryDirectory();
+      final savePath = '${dir.path}/$name';
+      final task = DownloadTask(
+        id: name,
+        url: url,
+        savePath: savePath,
+        expectedDigest: asset['digest']?.toString(),
+      );
+      await DownloadManager().start(task);
+      if (task.stage == DownloadStage.failed) {
+        if (mounted) gsToast(context, task.error ?? 'Download failed', error: true);
+        return;
+      }
+      if (!mounted) return;
+      gsToast(context, 'Installing $name...');
+      final outcome = await InstallerChannel().installApk(savePath);
+      if (!mounted) return;
+      if (outcome == InstallOutcome.success) {
+        gsToast(context, 'Installed $name');
+      } else if (outcome != InstallOutcome.cancelled) {
+        gsToast(context, 'Install: ${outcome.name}', error: true);
+      }
+    } catch (e) {
+      if (mounted) gsToast(context, 'Install failed: $e', error: true);
+    }
+  }
   late Future<Map<String, dynamic>> _future = _load();
 
   Future<Map<String, dynamic>> _load() =>
@@ -116,6 +152,23 @@ class _ReleaseScreenState extends State<ReleaseScreen> {
                     DownloadRequest.zip(widget.github.apiBase, widget.owner,
                         widget.repo, r['tag_name']?.toString())),
               ),
+              if (assets.any((a) =>
+                  (a['name'] ?? '').toString().toLowerCase().endsWith('.apk'))) ...[
+                const SizedBox(height: Gs.m),
+                GsButton(
+                  label: 'Install APK',
+                  glyph: GsGlyph.upload,
+                  onTap: () {
+                    final apk = assets.firstWhere(
+                      (a) => (a['name'] ?? '')
+                          .toString()
+                          .toLowerCase()
+                          .endsWith('.apk'),
+                    );
+                    _installApk(apk);
+                  },
+                ),
+              ],
               const SizedBox(height: Gs.m),
               if (assets.isEmpty)
                 const GsState('No files attached')
@@ -127,8 +180,14 @@ class _ReleaseScreenState extends State<ReleaseScreen> {
                       title: (a['name'] ?? '').toString(),
                       subtitle:
                           '${_size((a['size'] ?? 0) as num)} · ${a['download_count'] ?? 0} downloads',
-                      onTap: () =>
-                          openUrl((a['browser_download_url'] ?? '').toString()),
+                      onTap: () {
+                        final name = (a['name'] ?? '').toString().toLowerCase();
+                        if (name.endsWith('.apk')) {
+                          _installApk(a);
+                        } else {
+                          openUrl((a['browser_download_url'] ?? '').toString());
+                        }
+                      },
                     ),
                 ]),
             ],

@@ -7,6 +7,7 @@ import '../ui/header.dart';
 import '../ui/icons.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import 'release_screen.dart';
 import 'repo_detail_screen.dart';
 import 'search_screen.dart';
 import '../ui/shell.dart';
@@ -25,8 +26,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
   late GitHubService _gh;
   late Future<List<Map<String, dynamic>>> _reposFuture;
   int _selectedFilter = 0;
-  final List<String> _filters = ['stars:>5000', 'language:dart', 'language:rust', 'topic:android'];
-  final List<String> _filterLabels = ['Trending', 'Dart', 'Rust', 'Android'];
+  final List<String> _filters = [
+    'topic:android-app stars:>500',
+    'stars:>5000',
+    'topic:privacy topic:android',
+    'topic:media topic:android',
+    'topic:utilities topic:android',
+  ];
+  final List<String> _filterLabels = [
+    'Apps',
+    'Trending',
+    'Privacy',
+    'Media',
+    'Utilities',
+  ];
 
   @override
   void initState() {
