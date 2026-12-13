@@ -119,7 +119,9 @@ class _HomeScreenState extends State<HomeScreen> {
           FutureBuilder<Map<String, dynamic>>(
             future: _userFuture,
             builder: (context, snap) => GsHeader(
-              title: 'Hello, ${snap.data?['login'] ?? 'Dev'}',
+              eyebrow: 'Hello,',
+              title: (snap.data?['login'] ?? 'Dev').toString(),
+              floatTitle: true,
               titleSize: 28,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
