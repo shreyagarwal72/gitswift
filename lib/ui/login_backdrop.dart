@@ -25,12 +25,13 @@ class LoginBackdrop extends CustomPainter {
     }
 
     // Kept to the edges so they never cross the form.
-    trace([Offset(0, h * 0.14), Offset(48, h * 0.14)]);
+    // Level with the mascot, well clear of the header.
+    trace([Offset(0, h * 0.30), Offset(26, h * 0.30)]);
     trace([
-      Offset(0, h * 0.165),
-      Offset(30, h * 0.165),
-      Offset(48, h * 0.185),
-      Offset(72, h * 0.185),
+      Offset(0, h * 0.325),
+      Offset(12, h * 0.325),
+      Offset(24, h * 0.34),
+      Offset(40, h * 0.34),
     ]);
     trace([
       Offset(w, h * 0.30),

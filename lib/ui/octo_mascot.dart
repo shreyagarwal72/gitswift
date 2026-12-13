@@ -14,11 +14,15 @@ class GsOctoMascot extends StatelessWidget {
   /// Soft orange halo behind the mascot.
   final bool glow;
 
+  /// Arms over the eyes, used while a hidden token is being entered.
+  final bool coverEyes;
+
   const GsOctoMascot({
     super.key,
     this.size = 76,
     this.style = OctoStyle.onDark,
     this.glow = false,
+    this.coverEyes = false,
   });
 
   @override
@@ -34,6 +38,7 @@ class GsOctoMascot extends StatelessWidget {
             painter: _OctoPainter(
               outlined: style == OctoStyle.onLight,
               glow: glow,
+              coverEyes: coverEyes,
             ),
           ),
         ),
@@ -45,7 +50,11 @@ class GsOctoMascot extends StatelessWidget {
 class _OctoPainter extends CustomPainter {
   final bool outlined;
   final bool glow;
-  _OctoPainter({required this.outlined, required this.glow});
+  final bool coverEyes;
+  _OctoPainter(
+      {required this.outlined,
+      required this.glow,
+      required this.coverEyes});
 
   static const _ink = Color(0xFF2B2B2B);
   static Color get _orange => Gs.accent;
@@ -193,6 +202,29 @@ class _OctoPainter extends CustomPainter {
         ..strokeWidth = 1.5,
     );
 
+    if (coverEyes) {
+      final edge = Paint()
+        ..color = _ink
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 8.6;
+      final arm = Paint()
+        ..color = bodyColor
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 7;
+      for (final mirror in const [false, true]) {
+        final p = _tentacle(const [
+          Offset(30, 58),
+          Offset(22, 46),
+          Offset(30, 40),
+          Offset(43, 40),
+        ], mirror: mirror);
+        canvas.drawPath(p, edge);
+        canvas.drawPath(p, arm);
+      }
+    }
+
     // Laptop held in the right tentacles (coder variant).
     if (outlined) {
       canvas.save();
@@ -221,5 +253,7 @@ class _OctoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _OctoPainter old) =>
-      old.outlined != outlined || old.glow != glow;
+      old.outlined != outlined ||
+      old.glow != glow ||
+      old.coverEyes != coverEyes;
 }

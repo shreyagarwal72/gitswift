@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -32,6 +33,54 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _showToken = false;
   DeviceCode? _device;
   int _attempt = 0;
+  bool _useToken = false;
+  List<AuthAccount> _accounts = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _tokenController.addListener(_onTokenChanged);
+    _loadAccounts();
+  }
+
+  String _lastToken = '';
+
+  void _onTokenChanged() {
+    if (_tokenController.text == _lastToken) return;
+    _lastToken = _tokenController.text;
+    setState(() => _error = null);
+  }
+
+  Future<void> _loadAccounts() async {
+    try {
+      final accounts = await _auth.getAccounts();
+      if (mounted) setState(() => _accounts = accounts);
+    } catch (_) {
+      // The list is only a reminder; sign-in works without it.
+    }
+  }
+
+  Future<void> _paste() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (!mounted) return;
+    if (text.isEmpty) {
+      showGsToast(context, 'The clipboard is empty.');
+      return;
+    }
+    _tokenController.text = text;
+  }
+
+  /// A hint only: other servers may use other token shapes.
+  String? get _tokenWarning {
+    final t = _tokenController.text.trim();
+    if (t.isEmpty || _serverController.text.trim().isNotEmpty) return null;
+    final known = RegExp(r'^(gh[pousr]_|github_pat_|[0-9a-f]{40}$)');
+    return known.hasMatch(t)
+        ? null
+        : 'This does not look like a GitHub token. '
+            'It usually starts with ghp_ or github_pat_.';
+  }
 
   @override
   void dispose() {
@@ -86,8 +135,16 @@ class _LoginScreenState extends State<LoginScreen> {
           apiBase: apiBase);
       if (mounted) widget.onAuthenticated(token, user);
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
+      if (mounted) setState(() => _error = _signInError(e));
     }
+  }
+
+  String _signInError(Object e) {
+    if (e is DioException && e.response?.statusCode == 401) {
+      return 'GitHub rejected this token. It may be expired or copied '
+          'only partly. Create a new one and paste it here.';
+    }
+    return friendlyError(e);
   }
 
   Future<void> _signInWithBrowser() async {
@@ -257,135 +314,244 @@ class _LoginScreenState extends State<LoginScreen> {
     final browser = AuthService.clientId.isNotEmpty;
     final media = MediaQuery.of(context);
     final mascot = (media.size.height * 0.22).clamp(130.0, 200.0).toDouble();
+    final adding = Navigator.canPop(context);
+    // With no browser sign-in the token box is the only way in.
+    final tokenOpen = !browser || _useToken;
     return Scaffold(
       backgroundColor: LoginBackdrop.background,
       body: CustomPaint(
         painter: LoginBackdrop(),
         child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: Gs.l, vertical: Gs.m),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _brandBar(context, g),
-                    const SizedBox(height: Gs.s),
-                    SizedBox(
-                      height: mascot + 12,
-                      child: CustomPaint(
-                        painter: MascotStage(),
-                        child: GsOctoMascot(size: mascot, glow: true),
-                      ),
-                    ),
-                    Text.rich(
-                      const TextSpan(text: 'Welcome ', children: [
-                        TextSpan(
-                            text: 'back.',
-                            style: TextStyle(color: LoginBackdrop.orange)),
-                      ]),
-                      textAlign: TextAlign.center,
-                      style: g.title.copyWith(fontSize: 34, letterSpacing: -1),
-                    ),
-                    const SizedBox(height: 4),
-                    Text('Your GitHub workflow, all in one place.',
-                        textAlign: TextAlign.center,
-                        style: g.body.copyWith(color: g.muted)),
-                    const SizedBox(height: Gs.l),
-                    if (browser) ...[
-                      _buildBrowserSignIn(context),
-                      _divider(g),
-                    ],
-                    if (_showServer) ...[
-                      _field(g,
-                          label: 'Enterprise server URL',
-                          hint: 'https://github.company.com',
-                          icon: GsGlyph.apps,
-                          controller: _serverController),
-                      const SizedBox(height: Gs.s),
-                    ],
-                    _field(g,
-                        label: 'Personal Access Token',
-                        hint: 'ghp_••••••••••••••••',
-                        icon: GsGlyph.key,
-                        controller: _tokenController,
-                        secret: true),
-                    if (_error != null) ...[
-                      const SizedBox(height: Gs.s),
-                      Text(_error!,
-                          textAlign: TextAlign.center,
-                          style: g.caption.copyWith(
-                              color: const Color(0xFFFF8A80),
-                              fontWeight: FontWeight.w600)),
-                    ],
-                    const SizedBox(height: Gs.s),
-                    _bigButton('Sign in with token',
-                        filled: !browser,
-                        busy: _loading && _device == null,
-                        onTap: _loading ? null : _signInWithPat),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      children: [
-                        _link('How to get a token', _showBeginnerGuide),
-                        _link(
-                            _showServer ? 'Use github.com' : 'Enterprise server',
-                            () {
-                          setState(() {
-                            _showServer = !_showServer;
-                            // A hidden address must not be used.
-                            if (!_showServer) _serverController.clear();
-                          });
-                        }),
-                      ],
-                    ),
-                    if (!Navigator.canPop(context))
-                      _link(
-                          'Browse without signing in',
-                          () => Navigator.push(
-                              context, gsRoute(const GuestScreen())),
-                          color: g.text),
-                    const SizedBox(height: Gs.s),
-                    Text('Your token is stored encrypted on this device.',
-                        textAlign: TextAlign.center, style: g.caption),
-                  ],
+          // The header stays at the top; only the form below it is centred.
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Gs.l, Gs.m, Gs.l, 0),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: _brandBar(context, g),
                 ),
               ),
-            ),
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: Gs.l, vertical: Gs.s),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                            height: mascot + 12,
+                            child: CustomPaint(
+                              painter: MascotStage(),
+                              child: _entry(
+                                  media,
+                                  GsOctoMascot(
+                                    size: mascot,
+                                    glow: true,
+                                    coverEyes: tokenOpen &&
+                                        !_showToken &&
+                                        _tokenController.text.isNotEmpty,
+                                  )),
+                            ),
+                          ),
+                          // Shrinks to stay on one line on narrow phones.
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text.rich(
+                              TextSpan(
+                                  text: adding ? 'Add ' : 'Welcome to ',
+                                  children: [
+                                    TextSpan(
+                                        text: adding ? 'account.' : 'GitSwift.',
+                                        style: const TextStyle(
+                                            color: LoginBackdrop.orange)),
+                                  ]),
+                              style: g.title
+                                  .copyWith(fontSize: 34, letterSpacing: -1),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text('Your GitHub workflow, all in one place.',
+                              textAlign: TextAlign.center,
+                              style: g.body.copyWith(color: g.muted)),
+                          if (adding && _accounts.isNotEmpty) ...[
+                            const SizedBox(height: Gs.m),
+                            _accountStrip(g),
+                          ],
+                          const SizedBox(height: Gs.l),
+                          _entry(
+                              media,
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: _actions(g, browser, adding, tokenOpen),
+                              )),
+                          const SizedBox(height: Gs.s),
+                          Text('Your token is stored encrypted on this device.',
+                              textAlign: TextAlign.center, style: g.caption),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
+  /// Fades and lifts [child] in once, unless motion is reduced.
+  Widget _entry(MediaQueryData media, Widget child) =>
+      TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: media.disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 500),
+        curve: Curves.easeOutCubic,
+        child: child,
+        builder: (_, t, child) => Opacity(
+          opacity: t,
+          child: Transform.translate(
+              offset: Offset(0, 16 * (1 - t)), child: child),
+        ),
+      );
+
+  Widget _accountStrip(Gs g) => Column(children: [
+        Text('Already added', style: g.caption),
+        const SizedBox(height: Gs.s),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: Gs.m,
+          runSpacing: Gs.s,
+          children: [
+            for (final a in _accounts)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                CircleAvatar(
+                  radius: 12,
+                  backgroundColor: g.surface,
+                  foregroundImage:
+                      a.avatarUrl.isEmpty ? null : NetworkImage(a.avatarUrl),
+                  child: GsIcon(GsGlyph.person, size: 14, color: g.muted),
+                ),
+                const SizedBox(width: 6),
+                Flexible(child: Text(a.username, style: g.caption)),
+              ]),
+          ],
+        ),
+      ]);
+
+  List<Widget> _actions(Gs g, bool browser, bool adding, bool tokenOpen) => [
+        if (browser) _buildBrowserSignIn(context),
+        // Without the token box, browser errors still need a place.
+        if (!tokenOpen) ...[
+          if (_error != null) _errorText(g, _error!),
+          _link('Use a token instead', () {
+            setState(() {
+              _useToken = true;
+              _error = null;
+            });
+          }),
+        ] else ...[
+          if (browser) _divider(g),
+          if (_showServer) ...[
+            _field(g,
+                label: 'Enterprise server URL',
+                hint: 'https://github.company.com',
+                icon: GsGlyph.apps,
+                controller: _serverController),
+            const SizedBox(height: Gs.s),
+          ],
+          _field(g,
+              label: 'Personal Access Token',
+              hint: 'ghp_••••••••••••••••',
+              icon: GsGlyph.key,
+              controller: _tokenController,
+              secret: true),
+          if (_error != null)
+            _errorText(g, _error!)
+          else if (_tokenWarning != null)
+            _errorText(g, _tokenWarning!),
+          const SizedBox(height: Gs.s),
+          _bigButton('Sign in with token',
+              filled: !browser,
+              busy: _loading && _device == null,
+              onTap: _loading ? null : _signInWithPat),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              _link('How to get a token', _showBeginnerGuide),
+              _link(_showServer ? 'Use github.com' : 'Enterprise server', () {
+                setState(() {
+                  _showServer = !_showServer;
+                  // A hidden address must not be used.
+                  if (!_showServer) _serverController.clear();
+                });
+              }),
+            ],
+          ),
+        ],
+        if (!adding) ...[
+          const SizedBox(height: Gs.s),
+          Pressable(
+            onTap: () =>
+                Navigator.push(context, gsRoute(const GuestScreen())),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 50),
+              padding: const EdgeInsets.all(12),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                border: Border.all(color: g.line, width: 1.5),
+                borderRadius: BorderRadius.circular(Gs.pill),
+              ),
+              child: Text('Browse without signing in',
+                  textAlign: TextAlign.center,
+                  style: g.body.copyWith(fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ],
+      ];
+
+  Widget _errorText(Gs g, String text) => Padding(
+        padding: const EdgeInsets.only(top: Gs.s),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(text,
+              textAlign: TextAlign.center,
+              style: g.caption.copyWith(
+                  color: const Color(0xFFFF8A80),
+                  fontWeight: FontWeight.w600)),
+        ),
+      );
+
   Widget _brandBar(BuildContext context, Gs g) {
-    const green = Color(0xFF2FD07A);
     return Row(
       children: [
         if (Navigator.canPop(context))
-          BackButton(color: g.text, onPressed: () => Navigator.pop(context)),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: IconButton(
+              tooltip: 'Back',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              alignment: Alignment.centerLeft,
+              icon: Icon(Icons.arrow_back, color: g.text),
+              onPressed: () => Navigator.pop(context),
+            ),
+          ),
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: Image.asset('assets/icon.png', width: 40, height: 40),
         ),
         const SizedBox(width: 10),
-        Text('GitSwift', style: g.title.copyWith(fontSize: 20)),
-        const Spacer(),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: g.surface,
-            borderRadius: BorderRadius.circular(Gs.pill),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GsIcon(GsGlyph.checkCircle, size: 16, color: green),
-              const SizedBox(width: 6),
-              Text('Secure', style: g.caption.copyWith(color: green)),
-            ],
-          ),
+        Expanded(
+          child: Text('GitSwift',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: g.title.copyWith(fontSize: 20)),
         ),
       ],
     );
@@ -449,6 +615,13 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
           if (secret)
+            TextButton(
+              onPressed: _paste,
+              style: TextButton.styleFrom(
+                  foregroundColor: LoginBackdrop.orange),
+              child: const Text('Paste'),
+            ),
+          if (secret)
             GsIconButton(GsGlyph.eye,
                 label: _showToken ? 'Hide token' : 'Show token',
                 color: _showToken ? LoginBackdrop.orange : g.muted,
@@ -507,16 +680,16 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _link(String text, VoidCallback onTap,
-          {Color color = LoginBackdrop.orange}) =>
-      Pressable(
+  Widget _link(String text, VoidCallback onTap) => Pressable(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 13),
           child: Text(text,
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w700, color: color)),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: LoginBackdrop.orange)),
         ),
       );
 }
