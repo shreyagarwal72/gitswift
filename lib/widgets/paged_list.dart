@@ -20,6 +20,12 @@ class PagedList<T> extends StatefulWidget {
   /// Narrows the loaded items without fetching again.
   final bool Function(T item)? where;
 
+  /// Items side by side; more than one makes a grid.
+  final int columns;
+
+  /// Fetches the next page on reaching the end, without a button press.
+  final bool endless;
+
   const PagedList({
     super.key,
     required this.fetch,
@@ -30,6 +36,8 @@ class PagedList<T> extends StatefulWidget {
     this.padding = const EdgeInsets.all(Gs.l),
     this.spacing = 10,
     this.where,
+    this.columns = 1,
+    this.endless = false,
   });
 
   @override
@@ -87,18 +95,50 @@ class PagedListState<T> extends State<PagedList<T>>
       footer = const SizedBox.shrink();
     }
     final head = widget.header.length;
-    return ListView.builder(
+    final columns = widget.columns;
+    final rows = (items.length + columns - 1) ~/ columns;
+    final list = ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: widget.padding,
-      itemCount: head + items.length + 1,
+      itemCount: head + rows + 1,
       itemBuilder: (context, i) {
         if (i < head) return widget.header[i];
-        if (i - head == items.length) return footer;
+        if (i - head == rows) return footer;
+        final first = (i - head) * columns;
         return Padding(
           padding: EdgeInsets.only(bottom: widget.spacing),
-          child: widget.itemBuilder(context, items[i - head]),
+          child: columns == 1
+              ? widget.itemBuilder(context, items[first])
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var c = 0; c < columns; c++) ...[
+                      if (c > 0) SizedBox(width: widget.spacing),
+                      Expanded(
+                        child: first + c < items.length
+                            ? widget.itemBuilder(context, items[first + c])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
         );
       },
+    );
+    if (!widget.endless) return list;
+    return NotificationListener<ScrollEndNotification>(
+      onNotification: (n) {
+        // Errors wait for Retry, so a rate limit is not hammered.
+        if (n.metrics.axis == Axis.vertical &&
+            n.metrics.extentAfter < 400 &&
+            _pages.error == null &&
+            !_pages.isLoading &&
+            _pages.hasMore) {
+          _run(_pages.loadMore());
+        }
+        return false;
+      },
+      child: list,
     );
   }
 }

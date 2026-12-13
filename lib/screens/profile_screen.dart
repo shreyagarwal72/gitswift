@@ -136,7 +136,7 @@ class ProfileScreen extends StatelessWidget {
                   onTap: () {
                     Navigator.push(
                       context,
-                      gsRoute(const LibraryScreen()),
+                      gsRoute(LibraryScreen(github: github)),
                     );
                   },
                 ),

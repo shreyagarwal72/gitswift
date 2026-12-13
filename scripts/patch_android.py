@@ -28,7 +28,7 @@ if os.path.exists(manifest):
             '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application',
             1,
         )
-    for perm in ("USE_BIOMETRIC", "REQUEST_INSTALL_PACKAGES"):
+    for perm in ("USE_BIOMETRIC", "REQUEST_INSTALL_PACKAGES", "QUERY_ALL_PACKAGES"):
         if perm not in s:
             s = s.replace(
                 "<application",
@@ -169,6 +169,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var pending: MethodChannel.Result? = null
     private var receiverRegistered = false
     private var incoming: Incoming? = null
+    private var apkTools: ApkTools? = null
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -212,6 +213,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         incoming = Incoming(this, flutterEngine.dartExecutor.binaryMessenger)
+        apkTools = ApkTools(this, flutterEngine.dartExecutor.binaryMessenger)
         val filter = IntentFilter(resultAction)
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -319,6 +321,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        apkTools?.dispose()
         if (receiverRegistered) {
             unregisterReceiver(receiver)
             receiverRegistered = false
@@ -588,3 +591,48 @@ for folder in ("values-v31", "values-night-v31"):
         '    </style>\n'
         '</resources>\n'
     )
+
+# --- APK details and the Shizuku installer (sources live in native/) ---------
+SHIZUKU = "13.1.5"
+
+for kt in glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True):
+    pkg = re.search(r"^package\s+([\w.]+)", open(kt).read(), re.M).group(1)
+    aidl_dir = os.path.join("android/app/src/main/aidl", *pkg.split("."))
+    os.makedirs(aidl_dir, exist_ok=True)
+    for name, folder in (
+        ("ApkTools.kt", os.path.dirname(kt)),
+        ("ShizukuInstallerService.kt", os.path.dirname(kt)),
+        ("IShizukuInstaller.aidl", aidl_dir),
+    ):
+        body = open(os.path.join("native", name)).read().replace("__PKG__", pkg)
+        open(os.path.join(folder, name), "w").write(body)
+    keep = "\n-keep class %s.** { *; }\n" % pkg
+    existing = open(proguard).read() if os.path.exists(proguard) else ""
+    if keep not in existing:
+        open(proguard, "w").write(existing + keep)
+
+if os.path.exists(gradle):
+    g = open(gradle).read()
+    if "dev.rikka.shizuku" not in g:
+        assert "android {" in g, "android block not found"
+        g = g.replace("android {", "android {\n    buildFeatures {\n        aidl = true\n    }", 1)
+        g += (
+            '\ndependencies {\n'
+            '    implementation("dev.rikka.shizuku:api:%s")\n'
+            '    implementation("dev.rikka.shizuku:provider:%s")\n'
+            '}\n' % (SHIZUKU, SHIZUKU)
+        )
+        open(gradle, "w").write(g)
+
+if os.path.exists(manifest):
+    s = open(manifest).read()
+    if "ShizukuProvider" not in s:
+        provider = (
+            '<provider android:name="rikka.shizuku.ShizukuProvider" '
+            'android:authorities="${applicationId}.shizuku" '
+            'android:multiprocess="false" android:enabled="true" android:exported="true" '
+            'android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>'
+        )
+        assert "</application>" in s, "application not found"
+        s = s.replace("</application>", "    " + provider + "\n    </application>", 1)
+        open(manifest, "w").write(s)

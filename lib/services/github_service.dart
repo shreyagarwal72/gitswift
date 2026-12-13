@@ -194,6 +194,19 @@ class GitHubService {
     return data;
   }
 
+  /// One page of a repository search, for endless lists.
+  Future<List<Map<String, dynamic>>> searchReposPage(
+    String query, {
+    String sort = 'stars',
+    int page = 1,
+  }) async {
+    final res = await _dio.get(
+      '/search/repositories',
+      queryParameters: {'q': query, 'sort': sort, 'per_page': 20, 'page': page},
+    );
+    return List<Map<String, dynamic>>.from(res.data['items'] ?? []);
+  }
+
   Future<List<Map<String, dynamic>>> getNotifications({
     bool participating = false,
     bool all = false,
