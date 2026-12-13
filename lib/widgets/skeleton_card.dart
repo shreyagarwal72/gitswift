@@ -66,8 +66,6 @@ class EmptyStateCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            GsIcon(glyph, size: 40),
-            const SizedBox(height: Gs.m),
             GsState(message, onRetry: onRetry),
           ],
         ),

@@ -1,3 +1,4 @@
+import '../theme/app_theme.dart';
 import 'package:flutter/widgets.dart';
 import 'colors.dart';
 import 'package:flutter/services.dart';
@@ -214,6 +215,7 @@ class GsSegmented extends StatelessWidget {
                         child: AnimatedDefaultTextStyle(
                           duration: const Duration(milliseconds: 200),
                           style: TextStyle(
+                            fontFamily: AppTheme.uiFont,
                             fontSize: Gs.fsLead,
                             fontWeight: FontWeight.w600,
                             color: i == selectedIndex

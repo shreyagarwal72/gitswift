@@ -1,3 +1,4 @@
+import '../ui/octo_state.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../ui/motion.dart';
@@ -9,7 +10,6 @@ import '../ui/components.dart';
 import '../ui/controls.dart';
 import '../ui/header.dart';
 import '../ui/icons.dart';
-import '../ui/octo_mascot.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
@@ -384,11 +384,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const GsOctoMascot(
-                    size: 190,
-                    style: OctoStyle.onLight,
-                    glow: true,
-                  ),
+                  const GsOctoState(OctoMood.sleeping, size: 190),
                   const SizedBox(height: Gs.l),
                   Text('All caught up!', style: g.title.copyWith(fontSize: Gs.fsHero)),
                   const SizedBox(height: Gs.s),

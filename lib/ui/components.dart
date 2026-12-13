@@ -1,3 +1,4 @@
+import 'octo_state.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -371,6 +372,8 @@ class GsState extends StatelessWidget {
   Widget build(BuildContext context) => GsCard(
         child: Column(
           children: [
+            GsOctoState(octoMoodFor(message)),
+            const SizedBox(height: Gs.s),
             Text(message,
                 textAlign: TextAlign.center, style: Gs.of(context).caption),
             if (onRetry != null) ...[
@@ -628,8 +631,8 @@ class GsDock extends StatelessWidget {
   Widget build(BuildContext context) {
     const items = [
       (GsGlyph.home, 'Home'),
-      (GsGlyph.search, 'Explore'),
-      (GsGlyph.bell, 'Inbox'),
+      (GsGlyph.explore, 'Explore'),
+      (GsGlyph.inbox, 'Inbox'),
       (GsGlyph.person, 'Profile'),
     ];
     // The active tab stretches into an orange pill with its label.
