@@ -33,7 +33,7 @@ class TimelineEntryView extends StatelessWidget {
 
   Widget _row(Gs g, TimelineIcon icon, String text,
           {String? url, DateTime? at, bool mono = false}) =>
-      InkWell(
+      Pressable(
         onTap: url == null || onOpen == null ? null : () => onOpen!(url),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: Gs.s, vertical: 4),

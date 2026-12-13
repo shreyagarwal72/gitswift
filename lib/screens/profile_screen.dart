@@ -68,9 +68,13 @@ class ProfileScreen extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          CircleAvatar(
-                            radius: 28,
-                            backgroundColor: Gs.accent,
+                          Container(
+                            width: 56,
+                            height: 56,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                                color: Gs.accent,
+                                borderRadius: BorderRadius.circular(18)),
                             child: Text(
                               login.isNotEmpty ? login[0].toUpperCase() : 'D',
                               style: const TextStyle(
@@ -229,6 +233,7 @@ class ProfileScreen extends StatelessWidget {
                       const AppLockToggle(),
                       const AppPinRow(),
                       const ReduceMotionToggle(),
+                      const PullStyleToggle(),
                       const SyncStatusRow(),
                       const OfflineCacheRow(),
                       UpdateRow(github: github),

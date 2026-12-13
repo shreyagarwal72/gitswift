@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui/motion.dart';
 import 'package:flutter/services.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
@@ -127,6 +128,15 @@ class _RunLogsScreenState extends State<RunLogsScreen> {
   }
 }
 
+GsStepState _stepState(Map<String, dynamic> step) {
+  if (step['status'] == 'in_progress') return GsStepState.running;
+  return switch (step['conclusion']) {
+    'success' => GsStepState.done,
+    'failure' => GsStepState.failed,
+    _ => GsStepState.queued,
+  };
+}
+
 class _JobCard extends StatelessWidget {
   final Map<String, dynamic> job;
   final VoidCallback onOpen;
@@ -164,6 +174,13 @@ class _JobCard extends StatelessWidget {
                     style: g.caption),
               ],
             ),
+            if (steps.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              GsBranchProgress(steps: [
+                for (final s in steps)
+                  ((s['name'] ?? 'Step').toString(), _stepState(s)),
+              ]),
+            ],
             for (final s in failedSteps) ...[
               const SizedBox(height: 8),
               Text('Failed: ${s['name']}',
@@ -227,7 +244,7 @@ class _JobLogScreenState extends State<JobLogScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return Center(child: CircularProgressIndicator(color: Gs.accent));
+            return Center(child: const GsSpinner(size: 36));
           }
           if (snap.hasError) {
             return ErrorView(

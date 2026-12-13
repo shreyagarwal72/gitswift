@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui/motion.dart';
 import '../services/github_more.dart';
 import '../services/github_service.dart';
 import '../services/github_tools.dart';
@@ -54,18 +55,13 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
   void _reload() =>
       setState(() => _future = widget.github.getReviewRequests());
 
-  Future<bool> _swipe(Json item, DismissDirection direction) async {
-    if (direction == DismissDirection.endToStart) {
-      openLink(item['html_url'].toString());
-      return false;
-    }
+  Future<void> _swipeApprove(Json item) async {
     final yes = await gsConfirm(context, 'Approve #${item['number']}?',
         confirm: 'Approve');
-    if (!yes || !mounted) return false;
+    if (!yes || !mounted) return;
     final ok = await runAction(context, () => _approve(widget.github, item),
         success: 'Approved');
     if (ok && mounted) _reload();
-    return false;
   }
 
   @override
@@ -94,11 +90,12 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
                 for (final entry in groups.entries) ...[
                   GsGroup(label: entry.key, children: [
                     for (final item in entry.value)
-                      Dismissible(
+                      GsSwipeRow(
                         key: ValueKey(item['id']),
-                        confirmDismiss: (d) => _swipe(item, d),
-                        background: const _SwipeHint('Approve', true),
-                        secondaryBackground: const _SwipeHint('Open', false),
+                        rightLabel: 'Approve',
+                        onSwipeRight: () => _swipeApprove(item),
+                        leftLabel: 'Open',
+                        onSwipeLeft: () => openLink(item['html_url'].toString()),
                         child: GsRow(
                           glyph: GsGlyph.pr,
                           title: item['title'].toString(),
@@ -117,21 +114,6 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
       );
 }
 
-class _SwipeHint extends StatelessWidget {
-  final String text;
-  final bool left;
-  const _SwipeHint(this.text, this.left);
-
-  @override
-  Widget build(BuildContext context) => Container(
-        color: Gs.accent,
-        padding: const EdgeInsets.symmetric(horizontal: Gs.l),
-        alignment: left ? Alignment.centerLeft : Alignment.centerRight,
-        child: Text(text, style: const TextStyle(color: Colors.white)),
-      );
-}
-
-/// Open Dependabot pull requests across my repositories, merged in batches.
 class DependabotScreen extends StatefulWidget {
   final GitHubService github;
   const DependabotScreen({super.key, required this.github});

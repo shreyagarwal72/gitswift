@@ -69,6 +69,10 @@ class _GsToggleState extends State<GsToggle> {
                       offset: Offset(0, 2)),
                 ],
               ),
+              child: widget.value
+                  ? Center(
+                      child: GsIcon(GsGlyph.check, size: 16, color: Gs.accent))
+                  : null,
             ),
           ),
         ),
@@ -96,7 +100,7 @@ class GsGroupCard extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, color: g.line),
+            if (i > 0) Container(height: 1, color: g.line),
             children[i],
           ],
         ],
@@ -280,7 +284,13 @@ class _GsSliderState extends State<GsSlider> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          void update(double dx) => widget.onChanged(_snap(dx / width));
+          void update(double dx) {
+            final next = _snap(dx / width);
+            if (widget.divisions != null && next != widget.value) {
+              HapticFeedback.selectionClick();
+            }
+            widget.onChanged(next);
+          }
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onHorizontalDragStart: (_) => setState(() => _dragging = true),
@@ -294,23 +304,20 @@ class _GsSliderState extends State<GsSlider> {
                 alignment: Alignment.centerLeft,
                 clipBehavior: Clip.none,
                 children: [
-                  Container(
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: g.sunken,
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-                  Container(
-                    width: width * ratio,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: Gs.accent,
-                      borderRadius: BorderRadius.circular(5),
+                  Positioned.fill(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(end: _dragging ? 12.0 : 0.0),
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutBack,
+                      builder: (_, bend, __) => CustomPaint(
+                        painter: _ElasticTrack(
+                            ratio, bend, Gs.accent, g.sunken),
+                      ),
                     ),
                   ),
                   Positioned(
                     left: (width * ratio - knob / 2).clamp(0.0, width - knob).toDouble(),
+                    top: (52 - knob) / 2 + (_dragging ? 9 : 0),
                     child: Container(
                       width: knob,
                       height: knob,
@@ -354,6 +361,40 @@ class _GsSliderState extends State<GsSlider> {
       ),
     );
   }
+}
+
+class _ElasticTrack extends CustomPainter {
+  final double ratio, bend;
+  final Color on, off;
+  _ElasticTrack(this.ratio, this.bend, this.on, this.off);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2;
+    final x = size.width * ratio;
+    Paint stroke(Color c) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 10;
+    canvas.drawPath(
+        Path()
+          ..moveTo(x, y + bend)
+          ..quadraticBezierTo((x + size.width) / 2, y, size.width - 5, y),
+        stroke(off));
+    canvas.drawPath(
+        Path()
+          ..moveTo(5, y)
+          ..quadraticBezierTo(x / 2, y, x, y + bend),
+        stroke(on));
+  }
+
+  @override
+  bool shouldRepaint(_ElasticTrack old) =>
+      old.ratio != ratio ||
+      old.bend != bend ||
+      old.on != on ||
+      old.off != off;
 }
 
 /// "Sync Interval • 30m" heading above a [GsSlider].

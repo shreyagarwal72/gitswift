@@ -430,12 +430,15 @@ class _LoginScreenState extends State<LoginScreen> {
           children: [
             for (final a in _accounts)
               Row(mainAxisSize: MainAxisSize.min, children: [
-                CircleAvatar(
-                  radius: 12,
-                  backgroundColor: g.surface,
-                  foregroundImage:
-                      a.avatarUrl.isEmpty ? null : NetworkImage(a.avatarUrl),
-                  child: GsIcon(GsGlyph.person, size: 14, color: g.muted),
+                Container(
+                  width: 24,
+                  height: 24,
+                  clipBehavior: Clip.antiAlias,
+                  decoration:
+                      BoxDecoration(color: g.surface, shape: BoxShape.circle),
+                  child: a.avatarUrl.isEmpty
+                      ? GsIcon(GsGlyph.person, size: 14, color: g.muted)
+                      : Image.network(a.avatarUrl, fit: BoxFit.cover),
                 ),
                 const SizedBox(width: 6),
                 Flexible(child: Text(a.username, style: g.caption)),
@@ -533,13 +536,10 @@ class _LoginScreenState extends State<LoginScreen> {
         if (Navigator.canPop(context))
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: IconButton(
-              tooltip: 'Back',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              alignment: Alignment.centerLeft,
-              icon: Icon(Icons.arrow_back, color: g.text),
-              onPressed: () => Navigator.pop(context),
+            child: GsIconButton(GsGlyph.back,
+              label: 'Back',
+              color: g.text,
+              onTap: () => Navigator.pop(context),
             ),
           ),
         ClipRRect(
@@ -561,12 +561,12 @@ class _LoginScreenState extends State<LoginScreen> {
         padding: const EdgeInsets.symmetric(vertical: Gs.m),
         child: Row(
           children: [
-            Expanded(child: Divider(color: g.line)),
+            Expanded(child: Container(height: 1, color: g.line)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Gs.m),
               child: Text('OR', style: g.caption),
             ),
-            Expanded(child: Divider(color: g.line)),
+            Expanded(child: Container(height: 1, color: g.line)),
           ],
         ),
       );
@@ -615,11 +615,10 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
           if (secret)
-            TextButton(
-              onPressed: _paste,
-              style: TextButton.styleFrom(
-                  foregroundColor: LoginBackdrop.orange),
-              child: const Text('Paste'),
+            GsTextButton('Paste',
+              onTap: _paste,
+              style: const TextStyle(
+                  color: LoginBackdrop.orange, fontWeight: FontWeight.w700),
             ),
           if (secret)
             GsIconButton(GsGlyph.eye,

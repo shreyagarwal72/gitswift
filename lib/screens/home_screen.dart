@@ -161,10 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           },
                         ),
                     Center(
-                      child: TextButton(
-                        onPressed: _edit,
-                        child: Text('Edit home page', style: g.caption),
-                      ),
+                      child: GsTextButton('Edit home page', onTap: _edit, style: g.caption),
                     ),
                   ],
                 ],
@@ -179,16 +176,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _title(Gs g, String text, String action, VoidCallback onTap) => Row(
         children: [
           Expanded(child: Text(text, style: g.heading)),
-          TextButton(
-            onPressed: onTap,
-            child: Text(
-              action,
-              style: TextStyle(
+          GsTextButton(action,
+            onTap: onTap,
+            style: TextStyle(
                 fontSize: Gs.fsSub,
                 fontWeight: FontWeight.w600,
-                color: g.accentText,
-              ),
-            ),
+                color: g.accentText),
           ),
         ],
       );

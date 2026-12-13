@@ -301,7 +301,10 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
                       const SizedBox(height: Gs.s),
                       _md((c['body'] ?? '').toString()),
                       for (final r in (c['replies']['nodes'] as List)) ...[
-                        const Divider(height: Gs.l),
+                        Container(
+                            height: 1,
+                            margin: const EdgeInsets.symmetric(vertical: 10),
+                            color: g.line),
                         Text('${r['author']?['login'] ?? 'ghost'} replied',
                             style: g.caption),
                         const SizedBox(height: 4),

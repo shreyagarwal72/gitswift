@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../utils/lang_colors.dart';
+import '../ui/motion.dart';
 import '../services/github_service.dart';
 import '../services/github_tools.dart';
 import '../ui/components.dart';
@@ -115,13 +117,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   'Languages',
                   totalBytes == 0
                       ? Text('No code detected', style: g.caption)
-                      : Column(children: [
+                      : GsLanguageBar(parts: [
                           for (final e in langs.take(8))
-                            _Meter(
-                                label: e.key,
-                                fraction: e.value / totalBytes,
-                                trailing:
-                                    '${(100 * e.value / totalBytes).toStringAsFixed(1)}%'),
+                            (e.key, e.value / totalBytes, colorForLanguage(e.key)),
                         ])),
               _section(
                   g,
@@ -291,15 +289,7 @@ class _Meter extends StatelessWidget {
             Text(trailing, style: g.caption),
           ]),
           const SizedBox(height: 4),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: fraction.clamp(0.0, 1.0),
-              minHeight: 6,
-              color: Gs.accent,
-              backgroundColor: g.sunken,
-            ),
-          ),
+          GsProgress(value: fraction.clamp(0.0, 1.0)),
         ],
       ),
     );

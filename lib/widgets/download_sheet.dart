@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../ui/motion.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path_provider/path_provider.dart';
 import '../install/data/download_manager.dart';
@@ -146,7 +147,7 @@ class _DownloadSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            LinearProgressIndicator(value: s.progress, color: Gs.accent),
+            GsGridProgress(value: s.progress),
             const SizedBox(height: Gs.s),
             Text(s.text, style: Gs.of(context).caption),
             const SizedBox(height: Gs.m),

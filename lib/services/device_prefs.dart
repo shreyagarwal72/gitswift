@@ -7,9 +7,19 @@ const _motionKey = 'gitswift_reduce_motion';
 
 final reduceMotion = ValueNotifier<bool>(false);
 
+/// Pull-to-refresh style: false is Octo Pull, true is Commit Line.
+final commitLinePull = ValueNotifier<bool>(false);
+const _pullKey = 'gitswift_commit_line_pull';
+
+Future<void> setCommitLinePull(bool on) async {
+  commitLinePull.value = on;
+  await _storage.write(key: _pullKey, value: '$on');
+}
+
 Future<void> loadReduceMotion() async {
   try {
     reduceMotion.value = await _storage.read(key: _motionKey) == 'true';
+    commitLinePull.value = await _storage.read(key: _pullKey) == 'true';
   } catch (_) {}
 }
 

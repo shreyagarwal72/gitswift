@@ -255,7 +255,7 @@ class _GsMarkdownEditorState extends State<GsMarkdownEditor> {
           if (_options.isNotEmpty)
             GsGroup(children: [
               for (final o in _options)
-                InkWell(
+                Pressable(
                   onTap: () => _pick(o),
                   child: Padding(
                     padding: const EdgeInsets.all(Gs.m),

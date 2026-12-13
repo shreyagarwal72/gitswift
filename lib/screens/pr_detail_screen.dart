@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui/motion.dart';
 import '../services/github_pr.dart';
 import '../services/github_service.dart';
 import '../services/github_tools.dart';
@@ -181,11 +182,27 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
         if (ok) _reloadAll();
         return;
       }
-      if (warning != null) {
-        final go = await gsConfirm(context, 'Merge anyway?',
-            message: warning, confirm: 'Merge');
-        if (!go || !mounted) return;
-      }
+      final go = await showGsSheet<bool>(
+        context,
+        Builder(
+          builder: (sheet) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (warning != null) ...[
+                Text(warning,
+                    style: Gs.of(context).body.copyWith(color: Colors.white)),
+                const SizedBox(height: Gs.m),
+              ],
+              GsHoldButton(
+                  warning == null ? 'Hold to merge' : 'Hold to merge anyway',
+                  onConfirmed: () => Navigator.pop(sheet, true)),
+            ],
+          ),
+        ),
+        title: mergeMethodLabel(choice),
+      );
+      if (go != true || !mounted) return;
       await widget.github.mergePullRequest(
         widget.owner,
         widget.repo,

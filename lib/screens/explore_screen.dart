@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui/motion.dart';
 import '../explore/explore_query.dart';
 import '../explore/hidden_repos.dart';
 import '../install/presentation/install_sheet.dart';
@@ -243,6 +244,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
     } catch (_) {}
   }
 
+  void _star(Map<String, dynamic> raw) {
+    final repo = _repoOf(raw);
+    runQueued(
+      context,
+      'star',
+      {'owner': repo.owner, 'repo': repo.name, 'star': true},
+      () => _gh.starRepo(repo.owner, repo.name),
+      success: 'Starred ${repo.fullName}',
+    );
+  }
+
   void _longPress(Map<String, dynamic> raw) {
     final repo = _repoOf(raw);
     final url = GitHubUrls(_gh.apiBase).repo(repo.owner, repo.name);
@@ -395,8 +407,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
       final name = _fullName(raw);
       return Padding(
         padding: const EdgeInsets.only(bottom: Gs.s),
-        child: GestureDetector(
-          onLongPress: () => _longPress(raw),
+        child: GsRadialMenu(
+          actions: [
+            ('Star', () => _star(raw)),
+            ('Share', () {
+              final repo = _repoOf(raw);
+              showShareSheet(
+                  context, GitHubUrls(_gh.apiBase).repo(repo.owner, repo.name));
+            }),
+            ('More', () => _longPress(raw)),
+          ],
           child: _RepoCard(
             raw: raw,
             brief: _briefs[name],

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../ui/motion.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../services/auth_service.dart';
@@ -247,7 +248,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               color: Gs.accent,
               onTap: () => _markAllRead(unread),
             ),
-      children: [for (final item in items) _tile(g, item)],
+      children: [
+        for (final item in items)
+          if (!_pendingRead.contains(item['id'].toString())) _tile(g, item),
+      ],
     );
   }
 
@@ -295,32 +299,44 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (ok && mounted) setState(() => _load(refresh: true));
   }
 
+  /// Rows swiped as read, hidden while they can still be undone.
+  final Set<String> _pendingRead = {};
+
+  void _markReadWithUndo(String id) {
+    final github = widget.github;
+    setState(() => _pendingRead.add(id));
+    showGsToast(
+      context,
+      'Marked as read',
+      onUndo: () {
+        if (mounted) setState(() => _pendingRead.remove(id));
+      },
+      onExpire: () async {
+        try {
+          await github.markNotificationRead(id);
+          if (mounted) setState(() => _load(refresh: true));
+        } catch (e) {
+          if (mounted) {
+            setState(() => _pendingRead.remove(id));
+            showGsToast(context, friendlyError(e), error: true);
+          }
+        }
+      },
+    );
+  }
+
   Widget _tile(Gs g, Map<String, dynamic> item) {
     final subject = item['subject'] ?? {};
     final unread = item['unread'] == true;
     final id = item['id'].toString();
     return GestureDetector(
       onLongPress: () => _threadMenu(item),
-      child: Dismissible(
+      child: GsSwipeRow(
       key: ValueKey(id),
-      direction: unread ? DismissDirection.endToStart : DismissDirection.none,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: Gs.l),
-        decoration: BoxDecoration(color: Gs.accent),
-        child: const GsIcon(GsGlyph.checkAll, color: Gs.onAccent),
-      ),
-      confirmDismiss: (_) async {
-        final ok = await runAction(
-          context,
-          () => widget.github.markNotificationRead(id),
-        );
-        if (ok && mounted) {
-          setState(() => _load(refresh: true));
-        }
-        // The reload removes the row.
-        return false;
-      },
+      rightLabel: _saved.containsKey(id) ? 'Unsave' : 'Save',
+      onSwipeRight: () => _toggleSaved(item),
+      leftLabel: 'Read',
+      onSwipeLeft: unread ? () => _markReadWithUndo(id) : null,
       child: Row(children: [
         Expanded(
           child: GsRow(

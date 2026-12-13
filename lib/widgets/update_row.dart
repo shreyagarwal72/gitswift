@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui/motion.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../install/data/download_manager.dart';
 import '../install/platform/installer_channel.dart';
@@ -159,9 +160,8 @@ class _UpdateSheetState extends State<_UpdateSheet> {
           ],
           if (status != null) ...[
             const SizedBox(height: Gs.m),
-            LinearProgressIndicator(
+            GsGridProgress(
               value: stage == DownloadStage.downloading ? task?.progress : null,
-              color: Gs.accent,
             ),
             const SizedBox(height: Gs.s),
             Text(status, style: g.caption),

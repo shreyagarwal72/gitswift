@@ -229,6 +229,21 @@ class ReduceMotionToggle extends StatelessWidget {
       );
 }
 
+class PullStyleToggle extends StatelessWidget {
+  const PullStyleToggle({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: commitLinePull,
+        builder: (_, on, __) => GsToggleRow(
+          glyph: GsGlyph.merge,
+          title: 'Commit Line pull to refresh',
+          value: on,
+          onChanged: setCommitLinePull,
+        ),
+      );
+}
+
 /// Backup PIN for the app lock.
 class AppPinRow extends StatelessWidget {
   const AppPinRow({super.key});

@@ -116,10 +116,8 @@ class _MyReposScreenState extends State<MyReposScreen> {
                           ),
                         ),
                       ),
-                      TextButton(
-                        onPressed: _ready ? () => _togglePin(full) : null,
-                        child: Text(pinned ? 'Unpin' : 'Pin'),
-                      ),
+                      GsTextButton(pinned ? 'Unpin' : 'Pin',
+                        onTap: _ready ? () => _togglePin(full) : null),
                     ],
                   );
           },

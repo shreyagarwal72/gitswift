@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'icons.dart';
@@ -57,6 +58,31 @@ class GsCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(Gs.radius),
           ),
           child: child,
+        ),
+      );
+}
+
+/// Small text-only button.
+class GsTextButton extends StatelessWidget {
+  final String text;
+  final VoidCallback? onTap;
+  final TextStyle? style;
+  const GsTextButton(this.text, {super.key, this.onTap, this.style});
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        child: Opacity(
+          opacity: onTap == null ? 0.5 : 1,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            child: Text(text,
+                style: style ??
+                    TextStyle(
+                        fontSize: Gs.fsSub,
+                        fontWeight: FontWeight.w700,
+                        color: Gs.of(context).accentText)),
+          ),
         ),
       );
 }
@@ -175,13 +201,24 @@ class GsTabs extends StatelessWidget {
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(Gs.pill),
                 ),
-                child: Text(labels[i],
-                    style: TextStyle(
-                        fontSize: Gs.fsLead,
-                        fontWeight: FontWeight.w600,
-                        color: i == selected
-                            ? (g.dark ? Gs.onAccent : Colors.white)
-                            : g.text)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: i == selected ? 7 : 0,
+                    height: 7,
+                    margin: EdgeInsets.only(right: i == selected ? 6 : 0),
+                    decoration: BoxDecoration(
+                        color: g.dark ? Gs.onAccent : Gs.accent,
+                        shape: BoxShape.circle),
+                  ),
+                  Text(labels[i],
+                      style: TextStyle(
+                          fontSize: Gs.fsLead,
+                          fontWeight: FontWeight.w600,
+                          color: i == selected
+                              ? (g.dark ? Gs.onAccent : Colors.white)
+                              : g.text)),
+                ]),
               ),
             ),
         ],
@@ -277,20 +314,52 @@ class GsSkeleton extends StatelessWidget {
   final double height;
   const GsSkeleton({super.key, this.height = 80});
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0.3, end: 1),
-        duration: const Duration(milliseconds: 700),
-        builder: (context, v, _) => Opacity(
-          opacity: v,
-          child: Container(
-            height: height,
-            decoration: BoxDecoration(
-              color: Gs.of(context).sunken,
-              borderRadius: BorderRadius.circular(Gs.radius),
-            ),
+  Widget build(BuildContext context) => _Pulse(height: height);
+}
+
+class _Pulse extends StatefulWidget {
+  final double height;
+  const _Pulse({required this.height});
+
+  @override
+  State<_Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1300));
+
+  @override
+  void initState() {
+    super.initState();
+    // One sweep, then rest, so the screen can settle.
+    _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, __) => Container(
+        height: widget.height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(Gs.radius),
+          gradient: LinearGradient(
+            begin: Alignment(-3 + 4 * _c.value, 0),
+            end: Alignment(-1 + 4 * _c.value, 0),
+            colors: [g.sunken, g.line, g.sunken],
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 class GsState extends StatelessWidget {
@@ -371,7 +440,7 @@ Future<T?> showGsSheet<T>(BuildContext context, Widget child,
       ),
     );
 
-/// Rotating arc spinner in the accent colour (replaces the Material
+/// Rotating commit-dot spinner in the accent colour (replaces the Material
 /// CircularProgressIndicator).
 class GsSpinner extends StatefulWidget {
   final double size;
@@ -414,18 +483,16 @@ class _SpinnerPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width * 0.11;
-    canvas.drawArc(
-      Rect.fromLTWH(w / 2, w / 2, size.width - w, size.height - w),
-      0,
-      4.4,
-      false,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = w,
-    );
+    final dot = size.width * 0.1;
+    final r = size.width / 2 - dot;
+    for (var i = 0; i < 6; i++) {
+      final a = i * 1.0472;
+      canvas.drawCircle(
+        size.center(Offset.zero) + Offset(math.cos(a), math.sin(a)) * r,
+        dot * (0.4 + i * 0.12),
+        Paint()..color = color.withValues(alpha: 0.25 + i * 0.15),
+      );
+    }
   }
 
   @override
@@ -586,12 +653,23 @@ class GsDock extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Badge(
-                  isLabelVisible: unread && i == 2 && !on,
-                  smallSize: 8,
-                  backgroundColor: Gs.accent,
-                  child: GsIcon(items[i].$1,
-                      size: 24, color: on ? Gs.onAccent : Colors.white70),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    GsIcon(items[i].$1,
+                        size: 24, color: on ? Gs.onAccent : Colors.white70),
+                    if (unread && i == 2 && !on)
+                      Positioned(
+                        right: -2,
+                        top: -2,
+                        child: Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                              color: Gs.accent, shape: BoxShape.circle),
+                        ),
+                      ),
+                  ],
                 ),
                 if (on) ...[
                   const SizedBox(width: 6),
@@ -631,10 +709,14 @@ class GsDock extends StatelessWidget {
             Pressable(
               label: 'Create',
               onTap: onAdd,
-              child: const CircleAvatar(
-                radius: 24,
-                backgroundColor: Colors.white,
-                child: GsIcon(GsGlyph.add, size: 26, color: Gs.obsidian),
+              child: Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16)),
+                child: const GsIcon(GsGlyph.add, size: 26, color: Gs.obsidian),
               ),
             ),
             const SizedBox(width: 4),

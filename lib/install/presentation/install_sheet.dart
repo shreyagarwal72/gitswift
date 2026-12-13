@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../ui/motion.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../services/downloads.dart';
 import '../../services/error_log.dart';
@@ -354,7 +355,7 @@ class _InstallSheet extends StatelessWidget {
             Text(job.asset.name, style: g.caption),
             const SizedBox(height: Gs.m),
             if (s.phase == InstallPhase.downloading) ...[
-              GsProgress(value: s.progress),
+              GsGridProgress(value: s.progress),
               const SizedBox(height: Gs.s),
               Text(s.text, style: g.caption),
               const SizedBox(height: Gs.l),

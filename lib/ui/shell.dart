@@ -6,6 +6,8 @@ import 'header.dart';
 import 'tokens.dart';
 import 'icons.dart';
 
+export 'motion.dart' show GsRefresh;
+
 /// Screen frame: background, safe area, top bar, body.
 class GsScaffold extends StatelessWidget {
   final String title;
@@ -53,21 +55,6 @@ class GsScaffold extends StatelessWidget {
             ),
           ],
         ),
-      );
-}
-
-/// Pull-to-refresh with the accent colour.
-class GsRefresh extends StatelessWidget {
-  final Future<void> Function() onRefresh;
-  final Widget child;
-  const GsRefresh({super.key, required this.onRefresh, required this.child});
-
-  @override
-  Widget build(BuildContext context) => RefreshIndicator(
-        color: Gs.accent,
-        backgroundColor: Gs.of(context).surface,
-        onRefresh: onRefresh,
-        child: child,
       );
 }
 
@@ -155,51 +142,110 @@ Future<bool> gsConfirm(
 
 OverlayEntry? _toast;
 Timer? _toastTimer;
+VoidCallback? _toastExpire;
 
-/// Floating toast that replaces SnackBars.
-void showGsToast(BuildContext context, String message, {bool error = false}) {
+/// Snackbar pill under the header. With [onUndo] it shows a countdown, and
+/// [onExpire] runs once the chance to undo has passed.
+void showGsToast(BuildContext context, String message,
+    {bool error = false, VoidCallback? onUndo, VoidCallback? onExpire}) {
   var overlay = Overlay.maybeOf(context, rootOverlay: true);
   // The navigator's own context (shortcuts, shares) has no Overlay above it.
   if (overlay == null && context is StatefulElement) {
     final state = context.state;
     if (state is NavigatorState) overlay = state.overlay;
   }
-  if (overlay == null) return;
+  if (overlay == null) {
+    onExpire?.call();
+    return;
+  }
   HapticFeedback.lightImpact();
   _toastTimer?.cancel();
   _toast?.remove();
-  final entry = OverlayEntry(
+  _toast = null;
+  // A replaced toast can no longer be undone.
+  final previous = _toastExpire;
+  _toastExpire = onExpire;
+  previous?.call();
+
+  final life = Duration(seconds: onUndo == null ? 3 : 4);
+  late final OverlayEntry entry;
+  void close() {
+    _toastTimer?.cancel();
+    entry.remove();
+    if (_toast == entry) _toast = null;
+  }
+
+  entry = OverlayEntry(
     builder: (ctx) {
       final g = Gs.of(ctx);
+      final fg = error ? Colors.white : g.bg;
       return Positioned(
         left: Gs.l,
         right: Gs.l,
-        bottom: MediaQuery.of(ctx).padding.bottom + 96,
-        child: Semantics(
-          liveRegion: true,
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: Gs.l, vertical: Gs.m),
-              decoration: BoxDecoration(
-                color: error ? Gs.danger : g.text,
-                borderRadius: BorderRadius.circular(Gs.pill),
-                boxShadow: const [
-                  BoxShadow(
-                      color: Color(0x33000000),
-                      blurRadius: 20,
-                      offset: Offset(0, 6)),
-                ],
+        top: MediaQuery.of(ctx).padding.top + 72,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutBack,
+          builder: (_, v, child) => Transform.translate(
+              offset: Offset(0, -24 * (1 - v)), child: child),
+          child: Semantics(
+            liveRegion: true,
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: Gs.l, vertical: Gs.s),
+                constraints: const BoxConstraints(minHeight: 52),
+                decoration: BoxDecoration(
+                  color: error ? Gs.danger : g.text,
+                  borderRadius: BorderRadius.circular(Gs.pill),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Color(0x33000000),
+                        blurRadius: 20,
+                        offset: Offset(0, 6)),
+                  ],
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(message,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: Gs.fsBody,
+                            fontWeight: FontWeight.w600,
+                            color: fg)),
+                  ),
+                  if (onUndo != null)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        _toastExpire = null;
+                        close();
+                        onUndo();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(Gs.s),
+                        child: Row(children: [
+                          SizedBox.square(
+                            dimension: 20,
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 1, end: 0),
+                              duration: life,
+                              builder: (_, v, __) => CustomPaint(
+                                  painter: _CountdownPainter(v, fg)),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text('Undo',
+                              style: TextStyle(
+                                  color: fg, fontWeight: FontWeight.w800)),
+                        ]),
+                      ),
+                    ),
+                ]),
               ),
-              child: Text(message,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: Gs.fsBody,
-                      fontWeight: FontWeight.w600,
-                      color: error ? Colors.white : g.bg)),
             ),
           ),
         ),
@@ -208,10 +254,35 @@ void showGsToast(BuildContext context, String message, {bool error = false}) {
   );
   _toast = entry;
   overlay.insert(entry);
-  _toastTimer = Timer(const Duration(seconds: 3), () {
-    entry.remove();
-    if (_toast == entry) _toast = null;
+  _toastTimer = Timer(life, () {
+    close();
+    final expire = _toastExpire;
+    _toastExpire = null;
+    expire?.call();
   });
+}
+
+class _CountdownPainter extends CustomPainter {
+  final double left;
+  final Color color;
+  _CountdownPainter(this.left, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawArc(
+      (Offset.zero & size).deflate(2),
+      -1.5708,
+      6.2832 * left,
+      false,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CountdownPainter old) => old.left != left;
 }
 
 /// Fade + slight slide page route used for all navigation.
