@@ -181,3 +181,33 @@ class _OfflineCacheRowState extends State<OfflineCacheRow> {
         },
       );
 }
+
+class BuildAlertsToggle extends StatefulWidget {
+  const BuildAlertsToggle({super.key});
+
+  @override
+  State<BuildAlertsToggle> createState() => _BuildAlertsToggleState();
+}
+
+class _BuildAlertsToggleState extends State<BuildAlertsToggle> {
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AlertsService.buildAlerts().then((v) {
+      if (mounted) setState(() => _on = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => GsToggleRow(
+        glyph: GsGlyph.error,
+        title: 'Build failure alerts (needs background alerts)',
+        value: _on,
+        onChanged: (v) => runAction(context, () async {
+          await AlertsService.setBuildAlerts(v);
+          if (mounted) setState(() => _on = v);
+        }),
+      );
+}

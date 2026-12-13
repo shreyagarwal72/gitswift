@@ -79,7 +79,7 @@ class OfflineQueue {
       {String? account}) async {
     // A later star, state or label change replaces the earlier one for the
     // same target. Comments are all kept.
-    if (type != 'comment') {
+    if (type != 'comment' && type != 'issue') {
       _pending.removeWhere((a) =>
           a.type == type &&
           a.account == account &&
@@ -201,6 +201,10 @@ class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
         } else {
           await gh.unstarRepo(owner, repo);
         }
+        break;
+      case 'issue':
+        await gh.createIssue(p['owner'] as String, p['repo'] as String,
+            p['title'] as String, p['body'] as String);
         break;
       case 'comment':
         await gh.addIssueComment(p['owner'] as String, p['repo'] as String,

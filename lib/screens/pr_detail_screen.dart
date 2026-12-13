@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
+import 'diff_screen.dart';
 import 'issue_screen.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
@@ -184,6 +185,19 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
       child: GsScaffold(
       title: 'PR #${widget.number}',
       actions: [
+        GsIconButton(
+          GsGlyph.file,
+          label: 'Diff viewer',
+          onTap: () async {
+            try {
+              final files = await _filesFuture;
+              if (!context.mounted || files.isEmpty) return;
+              await Navigator.push(context, gsRoute(DiffScreen(files: files)));
+            } catch (_) {
+              // The list below already shows the error.
+            }
+          },
+        ),
         GsIconButton(
           GsGlyph.addComment,
           label: 'Conversation',

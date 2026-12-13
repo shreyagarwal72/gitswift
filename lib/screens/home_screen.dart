@@ -7,6 +7,8 @@ import '../ui/controls.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import 'my_work_screen.dart';
+import 'palette.dart';
+import 'review_screen.dart';
 import 'notifications_screen.dart';
 import 'open_notification.dart';
 import 'repo_detail_screen.dart';
@@ -201,6 +203,19 @@ class _HomeScreenState extends State<HomeScreen> {
           gsRoute(SearchScreen(github: widget.github)),
         ),
       ),
+      (
+        label: 'Needs review',
+        glyph: GsGlyph.eye,
+        onTap: () => Navigator.push(
+          context,
+          gsRoute(ReviewInboxScreen(github: widget.github)),
+        ),
+      ),
+      (
+        label: 'Jump to',
+        glyph: GsGlyph.external,
+        onTap: () => showCommandPalette(context, widget.github),
+      ),
     ];
 
     Widget tile(({String label, GsGlyph glyph, VoidCallback onTap}) item) {
@@ -240,6 +255,14 @@ class _HomeScreenState extends State<HomeScreen> {
             tile(items[2]),
             const SizedBox(width: Gs.m),
             tile(items[3]),
+          ],
+        ),
+        const SizedBox(height: Gs.m),
+        Row(
+          children: [
+            tile(items[4]),
+            const SizedBox(width: Gs.m),
+            tile(items[5]),
           ],
         ),
       ],

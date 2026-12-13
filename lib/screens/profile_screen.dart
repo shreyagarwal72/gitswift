@@ -202,6 +202,7 @@ class ProfileScreen extends StatelessWidget {
                         ),
                       ),
                       const AlertsToggle(),
+                      const BuildAlertsToggle(),
                       const AppLockToggle(),
                       const SyncStatusRow(),
                       const OfflineCacheRow(),

@@ -71,11 +71,13 @@ class GitHubService {
     try {
       final value = await fetch();
       DiskCache.instance.write(diskKey, value);
+      offlineNow.value = false;
       return value;
     } catch (e) {
       if (!isOfflineError(e)) rethrow;
       final saved = await DiskCache.instance.read(diskKey);
       if (saved == null) rethrow;
+      offlineNow.value = true;
       return decode(saved);
     }
   }
@@ -239,30 +241,32 @@ class GitHubService {
     String owner,
     String repo, {
     String state = 'open',
-  }) async {
-    final res = await _dio.get(
-      '/repos/$owner/$repo/pulls',
-      queryParameters: {'state': state, 'per_page': 25},
-    );
-    return List<Map<String, dynamic>>.from(res.data);
-  }
+  }) =>
+      _listWithDisk('pulls_${owner}_${repo}_$state', () async {
+        final res = await _dio.get(
+          '/repos/$owner/$repo/pulls',
+          queryParameters: {'state': state, 'per_page': 25},
+        );
+        return List<Map<String, dynamic>>.from(res.data);
+      });
 
   Future<List<Map<String, dynamic>>> getPullRequestFiles(
     String owner,
     String repo,
     int number,
-  ) async {
-    final files = <Map<String, dynamic>>[];
-    // GitHub lists at most 3000 files, 100 per page.
-    for (var page = 1; page <= 30; page++) {
-      final res = await _dio.get('/repos/$owner/$repo/pulls/$number/files',
-          queryParameters: {'per_page': 100, 'page': page});
-      final batch = List<Map<String, dynamic>>.from(res.data);
-      files.addAll(batch);
-      if (batch.length < 100) break;
-    }
-    return files;
-  }
+  ) =>
+      _listWithDisk('pr_files_${owner}_${repo}_$number', () async {
+        final files = <Map<String, dynamic>>[];
+        // GitHub lists at most 3000 files, 100 per page.
+        for (var page = 1; page <= 30; page++) {
+          final res = await _dio.get('/repos/$owner/$repo/pulls/$number/files',
+              queryParameters: {'per_page': 100, 'page': page});
+          final batch = List<Map<String, dynamic>>.from(res.data);
+          files.addAll(batch);
+          if (batch.length < 100) break;
+        }
+        return files;
+      });
 
   Future<void> mergePullRequest(String owner, String repo, int number) async {
     await _dio.put('/repos/$owner/$repo/pulls/$number/merge');
@@ -702,10 +706,11 @@ class GitHubService {
     return res.data['head']['sha'].toString();
   }
 
-  Future<Map<String, dynamic>> getRepo(String owner, String repo) async {
-    final res = await _dio.get('/repos/$owner/$repo');
-    return Map<String, dynamic>.from(res.data);
-  }
+  Future<Map<String, dynamic>> getRepo(String owner, String repo) =>
+      _withDisk<Map<String, dynamic>>('repo_${owner}_$repo', () async {
+        final res = await _dio.get('/repos/$owner/$repo');
+        return Map<String, dynamic>.from(res.data);
+      }, (raw) => Map<String, dynamic>.from(raw as Map));
 
   /// A user or an organisation.
   Future<Map<String, dynamic>> getUser(String login) async {

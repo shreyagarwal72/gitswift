@@ -8,6 +8,7 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/my_work_screen.dart';
 import 'screens/notifications_screen.dart';
+import 'screens/palette.dart';
 import 'screens/profile_screen.dart';
 import 'services/auth_service.dart';
 import 'services/alerts_service.dart';
@@ -19,6 +20,7 @@ import 'services/error_log.dart';
 import 'services/offline_queue.dart';
 import 'services/update_service.dart';
 import 'widgets/lock_gate.dart';
+import 'widgets/offline_banner.dart';
 import 'services/github_service.dart';
 import 'theme/app_theme.dart';
 import 'ui/components.dart';
@@ -374,6 +376,8 @@ class _MainShellState extends State<MainShell> {
             ),
           ),
           ),
+          const Positioned(
+              left: 20, right: 20, top: 0, child: OfflineBanner()),
           Positioned(
             left: 20,
             right: 20,
@@ -392,13 +396,16 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildFloatingBottomBar() {
-    return GsDock(
-      selected: _currentIndex,
-      onChanged: (i) => setState(() {
-        _currentIndex = i;
-        _dockVisible = true;
-      }),
-      onAdd: _showQuickCreate,
+    return GestureDetector(
+      onLongPress: () => showCommandPalette(context, widget.github),
+      child: GsDock(
+        selected: _currentIndex,
+        onChanged: (i) => setState(() {
+          _currentIndex = i;
+          _dockVisible = true;
+        }),
+        onAdd: _showQuickCreate,
+      ),
     );
   }
 

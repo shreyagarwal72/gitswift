@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/github_more.dart';
 import '../services/github_service.dart';
 import '../services/github_tools.dart';
 import '../services/link_router.dart';
@@ -7,6 +8,7 @@ import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import 'admin_screens.dart';
 import 'api_list_screen.dart';
 
 /// Your Projects (v2).
@@ -17,6 +19,13 @@ class ProjectsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ApiListScreen(
+        onAdd: (c) async {
+          final v =
+              await askFields(c, 'New project', ['Title'], action: 'Create');
+          if (v == null || v[0].isEmpty || !c.mounted) return;
+          await runAction(c, () => github.createProject(v[0]),
+              success: 'Project created');
+        },
         title: 'Projects',
         empty: 'No projects',
         load: github.getProjectList,
@@ -96,9 +105,75 @@ class _ProjectScreenState extends State<ProjectScreen> {
     if (ok && mounted) _reload();
   }
 
+  Future<void> _add() async {
+    final v = await askFields(context, 'Add to project',
+        ['Draft title, or owner/repo#123 for an issue'],
+        action: 'Add');
+    if (v == null || v[0].isEmpty || !mounted) return;
+    final m = RegExp(r'^([\w.-]+)/([\w.-]+)#(\d+)$').firstMatch(v[0]);
+    final ok = await runAction(
+        context,
+        () => m == null
+            ? widget.github.addDraftItem(widget.id, v[0])
+            : widget.github
+                .addIssueToProject(widget.id, m[1]!, m[2]!, int.parse(m[3]!)),
+        success: 'Added');
+    if (ok && mounted) _reload();
+  }
+
+  /// Edits any text, number, date or single select field of one item.
+  Future<void> _editField(String itemId) async {
+    List<Map<String, dynamic>> fields;
+    try {
+      fields = await widget.github.getProjectFields(widget.id);
+    } catch (e) {
+      if (mounted) showGsToast(context, friendlyError(e), error: true);
+      return;
+    }
+    if (!mounted) return;
+    final name = await pickOne(context, 'Edit field',
+        [for (final f in fields) f['name'].toString()]);
+    if (name == null || !mounted) return;
+    final field = fields.firstWhere((f) => f['name'] == name);
+    final Map<String, dynamic> value;
+    if (field['dataType'] == 'SINGLE_SELECT') {
+      final options = field['options'] as List;
+      final pick = await pickOne(
+          context, name, [for (final o in options) o['name'].toString()]);
+      if (pick == null) return;
+      value = {
+        'singleSelectOptionId':
+            options.firstWhere((o) => o['name'] == pick)['id']
+      };
+    } else {
+      final type = field['dataType'];
+      final v = await askFields(
+          context, name, [type == 'DATE' ? 'YYYY-MM-DD' : 'Value']);
+      if (v == null || v[0].isEmpty || !mounted) return;
+      if (type == 'NUMBER') {
+        final n = num.tryParse(v[0]);
+        if (n == null) {
+          showGsToast(context, 'Enter a number.', error: true);
+          return;
+        }
+        value = {'number': n};
+      } else {
+        value = {type == 'DATE' ? 'date' : 'text': v[0]};
+      }
+    }
+    if (!mounted) return;
+    final ok = await runAction(context,
+        () => widget.github.setProjectField(widget.id, itemId, field['id'], value),
+        success: 'Saved');
+    if (ok && mounted) _reload();
+  }
+
   @override
   Widget build(BuildContext context) => GsScaffold(
         title: 'Project',
+        actions: [
+          GsIconButton(GsGlyph.add, label: 'Add item', onTap: _add),
+        ],
         body: GsRefresh(
           onRefresh: () async => _reload(),
           child: FutureBuilder<Map<String, dynamic>>(
@@ -137,10 +212,14 @@ class _ProjectScreenState extends State<ProjectScreen> {
                 ),
                 for (final e in groups.entries)
                   if (e.value.isNotEmpty) ...[
+                    Text('Hold an item to edit its fields',
+                        style: Gs.of(context).caption),
                     GsGroup(label: '${e.key} (${e.value.length})', children: [
                       for (final i in e.value)
-                        GsRow(
-                          glyph: GsGlyph.issue,
+                        GestureDetector(
+                          onLongPress: () => _editField(i['id'].toString()),
+                          child: GsRow(
+                            glyph: GsGlyph.issue,
                           title: (i['content']?['title'] ?? 'Untitled').toString(),
                           subtitle: [
                             if (i['content']?['repository'] != null)
@@ -149,6 +228,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
                               '#${i['content']['number']}',
                           ].join(' '),
                           onTap: () => _move(p, i),
+                          ),
                         ),
                     ]),
                     const SizedBox(height: Gs.l),

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:path_provider/path_provider.dart';
 import 'app_lock_service.dart';
 import 'error_log.dart';
+import 'github_more.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:workmanager/workmanager.dart';
@@ -14,6 +15,8 @@ import '../utils/github_link.dart';
 
 const _enabledKey = 'gitswift_alerts';
 const _seenKey = 'gitswift_alerts_seen';
+const _runsKey = 'gitswift_alerts_runs';
+const _runsSeenKey = 'gitswift_alerts_runs_seen';
 const _task = 'gitswift_check_notifications';
 const _storage = FlutterSecureStorage();
 
@@ -43,16 +46,42 @@ String alertPayload(Map<String, dynamic> n) =>
 void alertAction(NotificationResponse response) async {
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
-  final thread = readAlertPayload(response.payload).thread;
-  if (thread == null) return;
+  final data = readAlertPayload(response.payload);
+  final thread = data.thread;
   try {
     final auth = AuthService();
     final token = await auth.getToken();
     if (token == null) return;
     final github =
         GitHubService(token: token, apiBase: await auth.getApiBase());
-    if (response.actionId == 'done') await github.markThreadDone(thread);
-    if (response.actionId == 'mute') await github.muteThread(thread);
+    final action = response.actionId;
+    if (action == 'done' && thread != null) {
+      await github.markThreadDone(thread);
+    }
+    if (action == 'mute' && thread != null) await github.muteThread(thread);
+    final url = Uri.tryParse(data.url ?? '');
+    if (url == null) return;
+    final target = parseGithubUrl(url, extraHosts: {url.host});
+    if (target == null) return;
+    final o = target.owner, r = target.repo, n = target.number;
+    if (action == 'rerun' && target.kind == GhKind.run) {
+      await github.rerunFailedJobs(o, r, int.parse(target.id!));
+    }
+    if (n == null) return;
+    if (action == 'approve') {
+      await github.submitPrReview(
+          owner: o, repo: r, prNumber: n, event: 'APPROVE');
+    }
+    if (action == 'merge') {
+      final pull = await github.getPull(o, r, n);
+      if (pull['mergeable'] == true) {
+        await github.mergePullRequest(o, r, n);
+      }
+    }
+    final reply = response.input?.trim() ?? '';
+    if (action == 'reply' && reply.isNotEmpty) {
+      await github.addIssueComment(o, r, n, reply);
+    }
   } catch (e, stack) {
     ErrorLog.add(e, stack);
   }
@@ -140,6 +169,10 @@ void alertsDispatcher() {
           (await _storage.read(key: _seenKey) ?? '').split(',').toSet();
       final fresh = items.where((n) => !seen.contains(mark(n))).toList();
       final plugin = await _plugin();
+      // One channel per account, so each can be silenced on its own.
+      final login = await auth.getUsername() ?? 'default';
+      final channel = 'github_$login';
+      final channelName = 'GitHub alerts ($login)';
       for (final n in fresh.take(5)) {
         final repo = (n['repository']?['full_name'] ?? 'GitHub').toString();
         await plugin.show(
@@ -147,12 +180,8 @@ void alertsDispatcher() {
           repo,
           (n['subject']?['title'] ?? 'New notification').toString(),
           NotificationDetails(
-            android: AndroidNotificationDetails('github', 'GitHub alerts',
-                groupKey: repo,
-                actions: const [
-                  AndroidNotificationAction('done', 'Mark as done'),
-                  AndroidNotificationAction('mute', 'Mute'),
-                ]),
+            android: AndroidNotificationDetails(channel, channelName,
+                groupKey: repo, actions: _actionsFor(n)),
           ),
           payload: alertPayload(n),
         );
@@ -161,13 +190,18 @@ void alertsDispatcher() {
           repo,
           'GitHub alerts',
           NotificationDetails(
-            android: AndroidNotificationDetails('github', 'GitHub alerts',
+            android: AndroidNotificationDetails(channel, channelName,
                 groupKey: repo, setAsGroupSummary: true),
           ),
           payload: jsonEncode({'url': 'https://github.com/notifications'}),
         );
       }
       await _storage.write(key: _seenKey, value: items.map(mark).join(','));
+      try {
+        await _failedRuns(github, plugin);
+      } catch (e, stack) {
+        ErrorLog.add(e, stack);
+      }
       try {
         await _weeklyDigest(github, plugin);
       } catch (e, stack) {
@@ -178,6 +212,73 @@ void alertsDispatcher() {
       return false;
     }
   });
+}
+
+/// Android shows at most three buttons.
+List<AndroidNotificationAction> _actionsFor(Map<String, dynamic> n) {
+  final type = n['subject']?['type'];
+  const reply = AndroidNotificationAction('reply', 'Reply',
+      inputs: [AndroidNotificationActionInput(label: 'Reply')]);
+  if (type == 'PullRequest') {
+    return const [
+      AndroidNotificationAction('approve', 'Approve'),
+      AndroidNotificationAction('merge', 'Merge'),
+      reply,
+    ];
+  }
+  return [
+    if (type == 'Issue') reply,
+    const AndroidNotificationAction('done', 'Mark as done'),
+    const AndroidNotificationAction('mute', 'Mute'),
+  ];
+}
+
+/// Tells me about new failures of runs I started.
+Future<void> _failedRuns(
+    GitHubService github, FlutterLocalNotificationsPlugin plugin) async {
+  if (await _storage.read(key: _runsKey) != 'true') return;
+  final me = (await github.getAuthenticatedUser())['login'];
+  // Capped to protect the rate limit.
+  final repos = <String>{
+    for (final r in (await github.getUserRepos(perPage: 10)))
+      r['full_name'].toString(),
+    for (final r in (await github.getStarred()).take(5))
+      r['full_name'].toString(),
+  };
+  final stored = await _storage.read(key: _runsSeenKey);
+  final seen = (stored ?? '').split(',').toSet();
+  final failed = <String>[];
+  for (final full in repos) {
+    final parts = full.split('/');
+    final List<Map<String, dynamic>> runs;
+    try {
+      runs = await github.getWorkflowRuns(parts[0], parts[1]);
+    } catch (_) {
+      continue;
+    }
+    for (final run in runs) {
+      if (run['conclusion'] != 'failure' || run['actor']?['login'] != me) {
+        continue;
+      }
+      final mark = '${run['id']}@${run['run_attempt']}';
+      failed.add(mark);
+      // The first pass only records what already failed.
+      if (stored == null || seen.contains(mark)) continue;
+      await plugin.show(
+        run['id'].hashCode & 0x7fffffff,
+        'Build failed: $full',
+        (run['display_title'] ?? run['name'] ?? '').toString(),
+        const NotificationDetails(
+          android: AndroidNotificationDetails('builds', 'Build failures',
+              actions: [
+                AndroidNotificationAction('rerun', 'Re-run failed jobs')
+              ]),
+        ),
+        payload: jsonEncode({'url': run['html_url']}),
+      );
+    }
+  }
+  await _storage.write(key: _runsSeenKey, value: failed.join(','));
 }
 
 Future<FlutterLocalNotificationsPlugin> _plugin() async {
@@ -226,6 +327,12 @@ class AlertsService {
 
   static Future<bool> isEnabled() async =>
       await _storage.read(key: _enabledKey) == 'true';
+
+  static Future<bool> buildAlerts() async =>
+      await _storage.read(key: _runsKey) == 'true';
+
+  static Future<void> setBuildAlerts(bool on) =>
+      _storage.write(key: _runsKey, value: '$on');
 
   /// Returns the resulting state: false if permission was refused.
   static Future<bool> setEnabled(bool on) async {

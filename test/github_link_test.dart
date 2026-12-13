@@ -108,4 +108,15 @@ void parserTests() {
           'https://github.com/a/b');
     });
   });
+
+  test('review inbox and code search links', () {
+    expect(
+        parseGithubUrl(Uri.parse('https://github.com/pulls/review-requested'))!
+            .kind,
+        GhKind.reviews);
+    final t = parseGithubUrl(
+        Uri.parse('https://github.com/search?type=code&q=main'))!;
+    expect(t.kind, GhKind.codeSearch);
+    expect(t.query, 'main');
+  });
 }
