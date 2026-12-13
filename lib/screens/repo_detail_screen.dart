@@ -23,7 +23,6 @@ import '../widgets/download_sheet.dart';
 import '../widgets/file_menu.dart';
 import '../widgets/share_actions.dart';
 import '../widgets/dialogs.dart';
-import 'detail_screen.dart';
 import 'issue_screen.dart';
 import 'actions_screen.dart';
 import 'code_viewer_screen.dart';
