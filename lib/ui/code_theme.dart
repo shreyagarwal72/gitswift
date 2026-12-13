@@ -76,7 +76,7 @@ class CodeColors {
   );
 
   static CodeColors of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.light
+      MediaQuery.platformBrightnessOf(context) == Brightness.light
           ? light
           : (AppTheme.amoled.value ? amoled : dark);
 }
