@@ -718,6 +718,12 @@ class GitHubService {
     });
   }
 
+  Future<Map<String, dynamic>> getPull(
+      String owner, String repo, int number) async {
+    final res = await _dio.get('/repos/$owner/$repo/pulls/$number');
+    return Map<String, dynamic>.from(res.data);
+  }
+
   Future<String> getPrHeadSha(String owner, String repo, int number) async {
     final res = await _dio.get('/repos/$owner/$repo/pulls/$number');
     return res.data['head']['sha'].toString();
