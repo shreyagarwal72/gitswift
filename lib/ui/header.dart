@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 import 'tokens.dart';
+import 'floating_text.dart';
 
 /// Unified obsidian rounded header (#121212, 28px bottom radius)
 /// with consistent height and spacing across all main screens.
@@ -13,6 +14,12 @@ class GsHeader extends StatelessWidget {
   final Widget? bottom;
   final double titleSize;
 
+  /// Small line above the title.
+  final String? eyebrow;
+
+  /// A title that is too long moves instead of being cut off.
+  final bool floatTitle;
+
   const GsHeader({
     super.key,
     this.leading,
@@ -21,7 +28,15 @@ class GsHeader extends StatelessWidget {
     this.trailing,
     this.bottom,
     this.titleSize = 20,
+    this.eyebrow,
+    this.floatTitle = false,
   });
+
+  TextStyle get _titleStyle => TextStyle(
+        color: Colors.white,
+        fontSize: titleSize,
+        fontWeight: FontWeight.w800,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -55,16 +70,23 @@ class GsHeader extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: titleSize,
-                        fontWeight: FontWeight.w800,
+                    if (eyebrow != null)
+                      Text(
+                        eyebrow!,
+                        style: const TextStyle(
+                          color: Color(0xFF9CA3AF),
+                          fontSize: Gs.fsBody,
+                        ),
                       ),
-                    ),
+                    if (floatTitle)
+                      FloatingText(title, style: _titleStyle)
+                    else
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _titleStyle,
+                      ),
                     if (subtitle != null)
                       Text(
                         subtitle!,
