@@ -42,6 +42,18 @@ class AppTheme {
 
   static final ValueNotifier<int> accent = ValueNotifier(0);
 
+  /// True uses the device's fonts instead of Octobolt.
+  static final ValueNotifier<bool> systemFont = ValueNotifier(false);
+
+  static String? get uiFont => systemFont.value ? null : 'Octobolt';
+  static String get monoFont =>
+      systemFont.value ? 'monospace' : 'OctoboltMono';
+
+  static Future<void> setSystemFont(bool on) async {
+    systemFont.value = on;
+    await _storage.write(key: 'gitswift_system_font', value: '$on');
+  }
+
   static Future<void> setAccent(int index) async {
     accent.value = index;
     await _storage.write(key: 'gitswift_accent', value: '$index');
@@ -58,6 +70,8 @@ class AppTheme {
           int.tryParse(await _storage.read(key: 'gitswift_accent') ?? '') ?? 0;
       accent.value = saved.clamp(0, 3);
       amoled.value = await _storage.read(key: 'gitswift_amoled') == 'true';
+      systemFont.value =
+          await _storage.read(key: 'gitswift_system_font') == 'true';
       final mode = await _storage.read(key: _key);
       themeMode.value = ThemeMode.values.firstWhere((m) => m.name == mode,
           orElse: () => ThemeMode.light);
@@ -84,7 +98,8 @@ class AppTheme {
         secondary: AppColors.obsidian,
         surface: AppColors.white,
       ),
-      fontFamily: 'Roboto',
+      fontFamily: uiFont,
+      fontFamilyFallback: const ['Roboto'],
     );
   }
 
@@ -100,7 +115,8 @@ class AppTheme {
         primary: Gs.accent,
         surface: AppColors.obsidianSurface,
       ),
-      fontFamily: 'Roboto',
+      fontFamily: uiFont,
+      fontFamilyFallback: const ['Roboto'],
     );
   }
 }

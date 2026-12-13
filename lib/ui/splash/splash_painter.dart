@@ -1,3 +1,4 @@
+import '../../theme/app_theme.dart';
 import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import '../colors.dart';
@@ -238,7 +239,7 @@ class SplashPainter extends CustomPainter {
       text: TextSpan(
         text: 'GitSwift',
         style: TextStyle(
-          fontFamily: 'Roboto',
+          fontFamily: AppTheme.uiFont,
           fontSize: 112 * unit,
           fontWeight: FontWeight.w900,
           color: Colors.white.withOpacity(show),

@@ -1,0 +1,9 @@
+Octobolt Font License
+Copyright (c) 2026 shreyagarwal72. All rights reserved.
+
+This font is proprietary. No person or organization may use, copy, modify,
+embed, sell or distribute it, in whole or in part, without prior written
+permission from the copyright holder.
+
+Its inclusion in the GitSwift repository grants no license to the font,
+regardless of the license covering the rest of the repository.

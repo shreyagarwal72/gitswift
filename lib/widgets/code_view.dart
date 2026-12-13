@@ -1,3 +1,4 @@
+import '../theme/app_theme.dart';
 import 'package:flutter/widgets.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
@@ -95,7 +96,7 @@ class _CodeViewState extends State<CodeView> {
     final strut = StrutStyle(
         fontSize: _size,
         height: 1.5,
-        fontFamily: 'monospace',
+        fontFamily: AppTheme.monoFont,
         forceStrutHeight: true);
     final painter = TextPainter(
       text: TextSpan(text: '0' * 100, style: style),

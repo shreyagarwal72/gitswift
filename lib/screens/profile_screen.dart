@@ -228,6 +228,15 @@ class ProfileScreen extends StatelessWidget {
                           onChanged: AppTheme.setAmoled,
                         ),
                       ),
+                      ValueListenableBuilder<bool>(
+                        valueListenable: AppTheme.systemFont,
+                        builder: (_, on, __) => GsToggleRow(
+                          glyph: GsGlyph.code,
+                          title: 'Use system font',
+                          value: on,
+                          onChanged: AppTheme.setSystemFont,
+                        ),
+                      ),
                       const AlertsToggle(),
                       const BuildAlertsToggle(),
                       const AppLockToggle(),

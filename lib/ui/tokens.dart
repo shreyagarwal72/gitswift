@@ -66,5 +66,5 @@ class Gs {
   TextStyle get body => TextStyle(fontSize: fsBody, color: text);
   TextStyle get caption => TextStyle(fontSize: fsSmall, color: muted);
   TextStyle get code =>
-      TextStyle(fontSize: fsMono, fontFamily: 'monospace', color: text);
+      TextStyle(fontSize: fsMono, fontFamily: AppTheme.monoFont, color: text);
 }

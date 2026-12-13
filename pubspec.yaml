@@ -45,3 +45,14 @@ flutter:
   assets:
     - assets/icon.png
     - assets/brand/
+  fonts:
+    - family: Octobolt
+      fonts:
+        - asset: assets/fonts/Octobolt-Regular.ttf
+        - asset: assets/fonts/Octobolt-Bold.ttf
+          weight: 700
+    - family: OctoboltMono
+      fonts:
+        - asset: assets/fonts/OctoboltMono-Regular.ttf
+        - asset: assets/fonts/OctoboltMono-Bold.ttf
+          weight: 700

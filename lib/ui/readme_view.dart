@@ -1,3 +1,4 @@
+import '../theme/app_theme.dart';
 import '../services/link_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -208,7 +209,7 @@ class ReadmeView extends StatelessWidget {
         }
         if (element.localName == 'code' || element.localName == 'pre') {
           return {
-            'font-family': 'monospace',
+            'font-family': AppTheme.monoFont,
             'font-size': '13px',
             'background-color': codeBg,
             'color': textColor,

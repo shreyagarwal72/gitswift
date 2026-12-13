@@ -321,6 +321,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
         AppTheme.themeMode,
         AppTheme.amoled,
         AppTheme.accent,
+        AppTheme.systemFont,
         reduceMotion
       ]),
       builder: (_, __) {
