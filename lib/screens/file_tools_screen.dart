@@ -84,7 +84,7 @@ class _FileToolsScreenState extends State<FileToolsScreen> {
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
-    final style = g.code.copyWith(fontSize: 12);
+    final style = g.code.copyWith(fontSize: Gs.fsSmall);
     final scaler = MediaQuery.textScalerOf(context);
     _rowHeight = scaler.scale(12) * 1.7;
     final longest =
@@ -234,9 +234,9 @@ class _DiffScreenState extends State<_DiffScreen> {
       (context, l) => Text(
         l.text,
         style: g.code.copyWith(
-          fontSize: 11.5,
+          fontSize: Gs.fsCode,
           color: l.text.startsWith('+')
-              ? const Color(0xFF22C55E)
+              ? Gs.success
               : l.text.startsWith('-')
                   ? Gs.danger
                   : g.muted,

@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import '../ui/icons.dart';
 import '../widgets/file_menu.dart';
 import 'file_tools_screen.dart';
+import '../widgets/code_view.dart';
 
 class CodeViewerScreen extends StatefulWidget {
   final String fileName;
@@ -199,7 +200,7 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
               autocorrect: false,
               enableSuggestions: false,
               cursorColor: Gs.accent,
-              style: g.code.copyWith(fontSize: 13, height: 1.5),
+              style: g.code.copyWith(fontSize: Gs.fsSub, height: 1.5),
               decoration: const InputDecoration(
                 border: InputBorder.none,
                 contentPadding: EdgeInsets.all(16),
@@ -243,7 +244,6 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
   Widget build(BuildContext context) {
     final currentText = _editorController.text;
     final lines = currentText.split('\n');
-    final g = Gs.of(context);
 
     return PopScope(
       canPop: !_editing || _editorController.text == _saved,
@@ -336,40 +336,11 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
                       branch: widget.branch ?? 'main',
                     ),
                   )
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: List.generate(lines.length, (i) {
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => _pickLine(i + 1),
-                                child: Container(
-                                  width: 40,
-                                  color: _picked(i + 1)
-                                      ? Gs.accent.withValues(alpha: 0.25)
-                                      : null,
-                                  child: Text(
-                                    '${i + 1}',
-                                    style: g.code.copyWith(
-                                        fontSize: 12, color: g.muted),
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                lines[i],
-                                style: g.code.copyWith(height: 1.5),
-                              ),
-                            ],
-                          );
-                        }),
-                      ),
-                    ),
+                : CodeView(
+                    key: ValueKey(currentText),
+                    lines: lines,
+                    picked: _picked,
+                    onPickLine: _pickLine,
                   ),
       ),
     );

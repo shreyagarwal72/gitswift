@@ -29,6 +29,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _showRead = false;
   bool _compact = false;
   bool _savedOnly = false;
+  int _pageCount = 1;
+  bool _hasMore = false;
+  bool _loadingMore = false;
   final _storage = const FlutterSecureStorage();
   // Kept on this device: GitHub's API has no saved notifications.
   Map<String, dynamic> _saved = {};
@@ -55,13 +58,44 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     await _storage.write(key: await _savedKey, value: jsonEncode(_saved));
   }
 
-  void _load({bool refresh = false}) {
-    _future = widget.github.getNotifications(
-      participating: _tab == 1,
-      all: _showRead,
-      refresh: refresh,
-    );
+  void _load({bool refresh = false, bool more = false}) {
+    if (more) {
+      _pageCount++;
+    } else {
+      _pageCount = 1;
+    }
+    _loadingMore = more;
+    _future = _fetch(
+        pages: _pageCount,
+        participating: _tab == 1,
+        all: _showRead,
+        refresh: refresh);
   }
+
+  Future<List<Map<String, dynamic>>> _fetch({
+    required int pages,
+    required bool participating,
+    required bool all,
+    required bool refresh,
+  }) async {
+    final items = <Map<String, dynamic>>[];
+    var hasMore = false;
+    for (var page = 1; page <= pages; page++) {
+      final batch = await widget.github.getNotifications(
+          participating: participating,
+          all: all,
+          refresh: refresh,
+          page: page);
+      items.addAll(batch);
+      hasMore = batch.length >= 30;
+      if (!hasMore) break;
+    }
+    _hasMore = hasMore;
+    return items;
+  }
+
+  Widget _moreButton() => GsButton('Load more',
+      primary: false, onTap: () => setState(() => _load(more: true)));
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +157,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 future: _future,
                 builder: (context, snapshot) {
                   const pad = EdgeInsets.fromLTRB(Gs.l, Gs.l, Gs.l, 120);
-                  if (snapshot.connectionState == ConnectionState.waiting) {
+                  if (snapshot.connectionState == ConnectionState.waiting &&
+                      !(_loadingMore && snapshot.hasData)) {
                     return ListView(
                       padding: pad,
                       children: [
@@ -161,7 +196,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         )
                         .toList();
                   }
-                  if (items.isEmpty) return _emptyState(g);
+                  if (items.isEmpty) {
+                    if (!_savedOnly && _hasMore) {
+                      return ListView(padding: pad, children: [
+                        const GsState('Nothing here in the pages loaded so far'),
+                        const SizedBox(height: Gs.m),
+                        _moreButton(),
+                      ]);
+                    }
+                    return _emptyState(g);
+                  }
                   final byRepo = <String, List<Map<String, dynamic>>>{};
                   for (final n in items) {
                     final name = (n['repository']?['full_name'] ?? 'Other')
@@ -175,6 +219,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         _repoStack(g, entry.key, entry.value),
                         const SizedBox(height: Gs.l),
                       ],
+                      if (!_savedOnly && _hasMore) _moreButton(),
                     ],
                   );
                 },
@@ -276,7 +321,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         // The reload removes the row.
         return false;
       },
-      child: GsRow(
+      child: Row(children: [
+        Expanded(
+          child: GsRow(
         glyph: GsGlyph.bell,
         iconColor: unread ? Gs.accent : g.muted,
         title: (subject['title'] ?? 'Notification').toString(),
@@ -293,6 +340,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           }
         },
       ),
+        ),
+        GsIconButton(
+          GsGlyph.more,
+          label: 'Notification actions',
+          color: g.muted,
+          onTap: () => _threadMenu(item),
+        ),
+      ]),
     ),
     );
   }
@@ -319,9 +374,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     glow: true,
                   ),
                   const SizedBox(height: Gs.l),
-                  Text('All caught up!', style: g.title.copyWith(fontSize: 24)),
+                  Text('All caught up!', style: g.title.copyWith(fontSize: Gs.fsHero)),
                   const SizedBox(height: Gs.s),
-                  Text(message, style: g.caption.copyWith(fontSize: 16)),
+                  Text(message, style: g.caption.copyWith(fontSize: Gs.fsHeading)),
                 ],
               ),
             ),

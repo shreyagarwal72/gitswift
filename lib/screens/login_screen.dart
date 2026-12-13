@@ -214,7 +214,7 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: Gs.s),
           SelectableText(
             device.userCode,
-            style: g.title.copyWith(fontSize: 30, letterSpacing: 3),
+            style: g.title.copyWith(fontSize: Gs.fsBrand, letterSpacing: 3),
           ),
           const SizedBox(height: Gs.m),
           SizedBox(
@@ -286,9 +286,9 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: g.heading.copyWith(fontSize: 14)),
+              Text(title, style: g.heading.copyWith(fontSize: Gs.fsBody)),
               const SizedBox(height: 2),
-              Text(desc, style: g.caption.copyWith(fontSize: 12.5)),
+              Text(desc, style: g.caption.copyWith(fontSize: Gs.fsMono)),
             ],
           ),
         ),
@@ -370,7 +370,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             color: LoginBackdrop.orange)),
                                   ]),
                               style: g.title
-                                  .copyWith(fontSize: 34, letterSpacing: -1),
+                                  .copyWith(fontSize: Gs.fsDisplay, letterSpacing: -1),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -551,7 +551,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Text('GitSwift',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: g.title.copyWith(fontSize: 20)),
+              style: g.title.copyWith(fontSize: Gs.fsLarge)),
         ),
       ],
     );
@@ -605,11 +605,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   onSubmitted: (_) {
                     if (!_loading) _signInWithPat();
                   },
-                  style: g.body.copyWith(fontSize: 16),
+                  style: g.body.copyWith(fontSize: Gs.fsHeading),
                   cursorColor: LoginBackdrop.orange,
                   decoration: InputDecoration.collapsed(
                       hintText: hint,
-                      hintStyle: g.caption.copyWith(fontSize: 16)),
+                      hintStyle: g.caption.copyWith(fontSize: Gs.fsHeading)),
                 ),
               ],
             ),
@@ -670,7 +670,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     Text(text,
                         style: TextStyle(
-                            fontSize: 16,
+                            fontSize: Gs.fsHeading,
                             fontWeight: FontWeight.w800,
                             color: color)),
                   ],
@@ -687,7 +687,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Text(text,
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 13,
+                  fontSize: Gs.fsSub,
                   fontWeight: FontWeight.w700,
                   color: LoginBackdrop.orange)),
         ),

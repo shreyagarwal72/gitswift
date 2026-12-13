@@ -58,18 +58,21 @@ class AppTheme {
           int.tryParse(await _storage.read(key: 'gitswift_accent') ?? '') ?? 0;
       accent.value = saved.clamp(0, 3);
       amoled.value = await _storage.read(key: 'gitswift_amoled') == 'true';
-      if (await _storage.read(key: _key) == 'dark') {
-        themeMode.value = ThemeMode.dark;
-      }
+      final mode = await _storage.read(key: _key);
+      themeMode.value = ThemeMode.values.firstWhere((m) => m.name == mode,
+          orElse: () => ThemeMode.light);
     } catch (_) {
       // Keep the default theme.
     }
   }
 
-  static Future<void> setDark(bool dark) async {
-    themeMode.value = dark ? ThemeMode.dark : ThemeMode.light;
-    await _storage.write(key: _key, value: dark ? 'dark' : 'light');
+  static Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode.value = mode;
+    await _storage.write(key: _key, value: mode.name);
   }
+
+  static Future<void> setDark(bool dark) =>
+      setThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
 
   static ThemeData get lightTheme {
     return ThemeData(

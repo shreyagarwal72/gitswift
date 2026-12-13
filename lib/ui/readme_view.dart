@@ -199,7 +199,7 @@ class ReadmeView extends StatelessWidget {
       factoryBuilder: () => _AuthWidgetFactory(token),
       textStyle: TextStyle(
         color: isDark ? Colors.white : Gs.obsidian,
-        fontSize: 14,
+        fontSize: Gs.fsBody,
         height: 1.5,
       ),
       customStylesBuilder: (element) {

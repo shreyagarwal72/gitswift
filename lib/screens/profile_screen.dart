@@ -74,7 +74,7 @@ class ProfileScreen extends StatelessWidget {
                               login.isNotEmpty ? login[0].toUpperCase() : 'D',
                               style: const TextStyle(
                                 color: Gs.onAccent,
-                                fontSize: 22,
+                                fontSize: Gs.fsTitle,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -186,11 +186,22 @@ class ProfileScreen extends StatelessWidget {
                     children: [
                       ValueListenableBuilder<ThemeMode>(
                         valueListenable: AppTheme.themeMode,
-                        builder: (_, mode, __) => GsToggleRow(
-                          glyph: GsGlyph.moon,
-                          title: 'Obsidian Dark Mode',
-                          value: mode == ThemeMode.dark,
-                          onChanged: AppTheme.setDark,
+                        builder: (_, mode, __) => Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: Gs.m, vertical: Gs.s),
+                          child: GsSegmented(
+                            options: const ['Light', 'Dark', 'System'],
+                            selectedIndex: const [
+                              ThemeMode.light,
+                              ThemeMode.dark,
+                              ThemeMode.system,
+                            ].indexOf(mode),
+                            onChanged: (i) => AppTheme.setThemeMode(const [
+                              ThemeMode.light,
+                              ThemeMode.dark,
+                              ThemeMode.system,
+                            ][i]),
+                          ),
                         ),
                       ),
                       ValueListenableBuilder<bool>(
@@ -241,7 +252,7 @@ class ProfileScreen extends StatelessWidget {
   Widget _stat(Gs g, String label, String value) {
     return Column(
       children: [
-        Text(value, style: g.title.copyWith(fontSize: 18)),
+        Text(value, style: g.title.copyWith(fontSize: Gs.fsStat)),
         Text(label, style: g.caption),
       ],
     );

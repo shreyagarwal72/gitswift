@@ -7,7 +7,7 @@ import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 
-const _green = Color(0xFF22C55E);
+const _green = Gs.success;
 
 Color _colorFor(String? conclusion, String? status) {
   switch (conclusion ?? status) {

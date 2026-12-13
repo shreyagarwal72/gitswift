@@ -106,6 +106,9 @@ class GitHubService {
     );
   }
 
+  /// Page 1 keeps the plain cache key, so saved offline copies still load.
+  static String _suffix(int page) => page == 1 ? '' : '_p$page';
+
   static String _encodePath(String path) =>
       path.split('/').map(Uri.encodeComponent).join('/');
 
@@ -150,9 +153,10 @@ class GitHubService {
 
   Future<List<Map<String, dynamic>>> getUserRepos({
     int perPage = 25,
+    int page = 1,
     bool refresh = false,
   }) async {
-    final key = 'user_repos_$perPage';
+    final key = 'user_repos_$perPage${_suffix(page)}';
     if (!refresh) {
       final cached = _cache.get<List<Map<String, dynamic>>>(key);
       if (cached != null) return cached;
@@ -160,7 +164,11 @@ class GitHubService {
     final data = await _listWithDisk(key, () async {
       final res = await _dio.get(
         '/user/repos',
-        queryParameters: {'sort': 'updated', 'per_page': perPage},
+        queryParameters: {
+          'sort': 'updated',
+          'per_page': perPage,
+          'page': page
+        },
       );
       return List<Map<String, dynamic>>.from(res.data);
     });
@@ -190,8 +198,9 @@ class GitHubService {
     bool participating = false,
     bool all = false,
     bool refresh = false,
+    int page = 1,
   }) async {
-    final key = 'notifications_${participating}_$all';
+    final key = 'notifications_${participating}_$all${_suffix(page)}';
     if (!refresh) {
       final cached = _cache.get<List<Map<String, dynamic>>>(key);
       if (cached != null) return cached;
@@ -202,7 +211,8 @@ class GitHubService {
         queryParameters: {
           'all': all,
           'participating': participating,
-          'per_page': 30
+          'per_page': 30,
+          'page': page
         },
       );
       return List<Map<String, dynamic>>.from(res.data);
@@ -339,11 +349,12 @@ class GitHubService {
     String owner,
     String repo, {
     String state = 'open',
+    int page = 1,
   }) =>
-      _listWithDisk('issues_${owner}_${repo}_$state', () async {
+      _listWithDisk('issues_${owner}_${repo}_$state${_suffix(page)}', () async {
         final res = await _dio.get(
           '/repos/$owner/$repo/issues',
-          queryParameters: {'state': state, 'per_page': 25},
+          queryParameters: {'state': state, 'per_page': 30, 'page': page},
         );
         return List<Map<String, dynamic>>.from(res.data);
       });
@@ -362,11 +373,12 @@ class GitHubService {
 
   Future<List<Map<String, dynamic>>> getWorkflowRuns(
     String owner,
-    String repo,
-  ) async {
+    String repo, {
+    int page = 1,
+  }) async {
     final res = await _dio.get(
       '/repos/$owner/$repo/actions/runs',
-      queryParameters: {'per_page': 15},
+      queryParameters: {'per_page': 30, 'page': page},
     );
     return List<Map<String, dynamic>>.from(res.data['workflow_runs'] ?? []);
   }
@@ -433,10 +445,15 @@ class GitHubService {
     String owner,
     String repo, {
     String? sha,
+    int page = 1,
   }) async {
     final res = await _dio.get(
       '/repos/$owner/$repo/commits',
-      queryParameters: {if (sha != null) 'sha': sha, 'per_page': 20},
+      queryParameters: {
+        if (sha != null) 'sha': sha,
+        'per_page': 30,
+        'page': page
+      },
     );
     return List<Map<String, dynamic>>.from(res.data);
   }
@@ -482,19 +499,20 @@ class GitHubService {
     return _decodeList(data['repository']?['object']?['blame']?['ranges'] ?? []);
   }
 
-  Future<List<Map<String, dynamic>>> getStarred() async {
+  Future<List<Map<String, dynamic>>> getStarred({int page = 1}) async {
     final res = await _dio.get('/user/starred',
-        queryParameters: {'sort': 'updated', 'per_page': 50});
+        queryParameters: {'sort': 'updated', 'per_page': 50, 'page': page});
     return List<Map<String, dynamic>>.from(res.data);
   }
 
   Future<List<Map<String, dynamic>>> getReleases(
     String owner,
-    String repo,
-  ) async {
+    String repo, {
+    int page = 1,
+  }) async {
     final res = await _dio.get(
       '/repos/$owner/$repo/releases',
-      queryParameters: {'per_page': 15},
+      queryParameters: {'per_page': 30, 'page': page},
     );
     return List<Map<String, dynamic>>.from(res.data);
   }
@@ -540,10 +558,11 @@ class GitHubService {
     return List<Map<String, dynamic>>.from(res.data['items'] ?? []);
   }
 
-  Future<List<Map<String, dynamic>>> searchIssues(String query) async {
+  Future<List<Map<String, dynamic>>> searchIssues(String query,
+      {int page = 1}) async {
     final res = await _dio.get(
       '/search/issues',
-      queryParameters: {'q': query, 'per_page': 20},
+      queryParameters: {'q': query, 'per_page': 30, 'page': page},
     );
     return List<Map<String, dynamic>>.from(res.data['items'] ?? []);
   }

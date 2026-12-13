@@ -72,7 +72,7 @@ class GsHeader extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Color(0xFF9CA3AF),
-                          fontSize: 12,
+                          fontSize: Gs.fsSmall,
                         ),
                       ),
                   ],

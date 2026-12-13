@@ -4,6 +4,7 @@ import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/paged_list.dart';
 
 typedef ApiRow = ({
   String title,
@@ -17,7 +18,11 @@ typedef ApiRow = ({
 /// tools.
 class ApiListScreen extends StatefulWidget {
   final String title;
-  final Future<List<Map<String, dynamic>>> Function() load;
+  final Future<List<Map<String, dynamic>>> Function()? load;
+
+  /// Used instead of [load] for lists GitHub returns page by page.
+  final Future<List<Map<String, dynamic>>> Function(int page)? loadPage;
+  final int pageSize;
   final ApiRow Function(BuildContext context, Map<String, dynamic> item) row;
 
   /// Runs when a row is held and the person confirms.
@@ -31,22 +36,32 @@ class ApiListScreen extends StatefulWidget {
   const ApiListScreen({
     super.key,
     required this.title,
-    required this.load,
+    this.load,
+    this.loadPage,
+    this.pageSize = 30,
     required this.row,
     this.onDelete,
     this.deleteWord = 'Delete',
     this.onAdd,
     this.empty = 'Nothing here yet',
-  });
+  }) : assert(load != null || loadPage != null);
 
   @override
   State<ApiListScreen> createState() => _ApiListScreenState();
 }
 
 class _ApiListScreenState extends State<ApiListScreen> {
-  late Future<List<Map<String, dynamic>>> _future = widget.load();
+  final _paged = GlobalKey<PagedListState<Map<String, dynamic>>>();
+  late Future<List<Map<String, dynamic>>> _future =
+      widget.load?.call() ?? Future.value(const []);
 
-  void _reload() => setState(() => _future = widget.load());
+  void _reload() {
+    if (widget.loadPage != null) {
+      _paged.currentState?.reload();
+    } else {
+      setState(() => _future = widget.load!());
+    }
+  }
 
   Future<void> _confirmDelete(
       BuildContext context, Map<String, dynamic> item, String name) async {
@@ -70,7 +85,18 @@ class _ApiListScreenState extends State<ApiListScreen> {
         ],
         body: GsRefresh(
           onRefresh: () async => _reload(),
-          child: FutureBuilder<List<Map<String, dynamic>>>(
+          child: widget.loadPage != null
+              ? PagedList<Map<String, dynamic>>(
+                  key: _paged,
+                  pageSize: widget.pageSize,
+                  fetch: (page, _) => widget.loadPage!(page),
+                  empty: widget.empty,
+                  padding: const EdgeInsets.fromLTRB(Gs.l, 0, Gs.l, 40),
+                  spacing: Gs.s,
+                  itemBuilder: (context, item) =>
+                      GsGroup(children: [_row(context, item)]),
+                )
+              : FutureBuilder<List<Map<String, dynamic>>>(
             future: _future,
             builder: (context, snapshot) {
               const pad = EdgeInsets.fromLTRB(Gs.l, 0, Gs.l, 40);

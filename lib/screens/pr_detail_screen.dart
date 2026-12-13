@@ -54,7 +54,7 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
   Map<String, String> _reviews = {};
   bool _metaLoading = true;
 
-  static const _green = Color(0xFF22C55E);
+  static const _green = Gs.success;
 
   @override
   void initState() {
@@ -827,9 +827,9 @@ class _DiffFileState extends State<_DiffFile>
             child: Text(
               l.text,
               style: g.code.copyWith(
-                fontSize: 11.5,
+                fontSize: Gs.fsCode,
                 color: l.text.startsWith('+')
-                    ? const Color(0xFF22C55E)
+                    ? Gs.success
                     : l.text.startsWith('-')
                         ? Gs.danger
                         : g.muted,

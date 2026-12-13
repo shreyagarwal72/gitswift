@@ -395,6 +395,17 @@ class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
   int _reloads = 0;
   bool _dockVisible = true;
+  bool _unread = false;
+
+  Future<void> _checkUnread() async {
+    try {
+      final items = await widget.github.getNotifications();
+      final unread = items.any((n) => n['unread'] == true);
+      if (mounted) setState(() => _unread = unread);
+    } catch (_) {
+      // The Inbox tab shows its own errors.
+    }
+  }
 
   @override
   void initState() {
@@ -408,6 +419,7 @@ class _MainShellState extends State<MainShell> {
       }
     };
     _quietUpdateCheck();
+    _checkUnread();
   }
 
   @override
@@ -502,10 +514,14 @@ class _MainShellState extends State<MainShell> {
       onLongPress: () => showCommandPalette(context, widget.github),
       child: GsDock(
         selected: _currentIndex,
-        onChanged: (i) => setState(() {
-          _currentIndex = i;
-          _dockVisible = true;
-        }),
+        unread: _unread,
+        onChanged: (i) {
+          setState(() {
+            _currentIndex = i;
+            _dockVisible = true;
+          });
+          _checkUnread();
+        },
         onAdd: _showQuickCreate,
       ),
     );

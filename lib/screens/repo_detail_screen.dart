@@ -24,6 +24,10 @@ import 'actions_screen.dart';
 import 'code_viewer_screen.dart';
 import 'pr_detail_screen.dart';
 import 'upload_screen.dart';
+import 'commit_screen.dart';
+import '../ui/controls.dart';
+import '../utils/time_ago.dart';
+import '../widgets/paged_list.dart';
 
 class RepoDetailScreen extends StatefulWidget {
   final RepoItem repo;
@@ -57,9 +61,19 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   String _filter = '';
   late Future<List<Map<String, dynamic>>> _contents;
   late Future<String> _readme;
-  late Future<List<Map<String, dynamic>>> _issues;
-  late Future<List<Map<String, dynamic>>> _commits;
-  late Future<List<Map<String, dynamic>>> _releases;
+  /// Raised to make the paged tabs load again.
+  int _generation = 0;
+
+  /// 0 Files, 1 README.
+  int _codeView = 0;
+
+  /// 0 All, 1 pull requests, 2 issues.
+  int _kind = 0;
+
+  /// 0 Open, 1 closed.
+  int _state = 0;
+
+  String? _defaultBranch;
 
   /// CI state per open PR number, filled in after the list shows.
   Map<int, String> _rollups = {};
@@ -70,9 +84,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   void _loadAll() {
     _openPath(_currentPath);
     _readme = _gh.getRepoReadme(_owner, _name, ref: _branch)..ignore();
-    _issues = _gh.getIssues(_owner, _name)..ignore();
-    _commits = _gh.getCommits(_owner, _name, sha: _branch)..ignore();
-    _releases = _gh.getReleases(_owner, _name)..ignore();
+    _generation++;
     _loadRollups();
   }
 
@@ -105,6 +117,11 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
       });
     _gh = widget.github ?? GitHubService();
     _loadAll();
+    _gh.getRepo(_owner, _name).then((info) {
+      if (mounted) {
+        setState(() => _defaultBranch = info['default_branch']?.toString());
+      }
+    }).ignore();
     _gh.isStarred(_owner, _name).then((v) {
       if (mounted) setState(() => _starred = v);
     }).ignore();
@@ -183,8 +200,8 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     final head = _branch!;
     var base = 'main';
     final ok = await runAction(context, () async {
-      final branches = await _gh.getBranches(_owner, _name);
-      if (!branches.any((b) => b['name'] == 'main')) base = 'master';
+      base = _defaultBranch ??
+          (await _gh.getRepo(_owner, _name))['default_branch'].toString();
     });
     if (!ok || !mounted) return;
     final input = await askTitleBody(context, 'Merge $head into $base');
@@ -228,6 +245,14 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
               maxHeight: MediaQuery.of(context).size.height * 0.6),
           child: SingleChildScrollView(child: GsGroup(
         children: [
+          GsRow(
+            glyph: GsGlyph.upload,
+            title: 'Upload file',
+            onTap: () {
+              Navigator.pop(context);
+              _openUpload();
+            },
+          ),
           GsRow(
             glyph: GsGlyph.northEast,
             title: 'Share',
@@ -352,24 +377,20 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                   label: 'Back',
                   color: Colors.white,
                   onTap: () => Navigator.maybePop(context)),
-              bottom: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  GsIconButton(GsGlyph.upload,
-                      label: 'Upload file',
-                      color: Colors.white,
-                      onTap: _openUpload),
                   GsIconButton(GsGlyph.star,
                       label: _starred ? 'Unstar' : 'Star',
                       color: _starred ? Gs.accent : Colors.white,
                       onTap: _toggleStar),
-                  GsIconButton(GsGlyph.branch,
-                      label: 'Branch',
-                      color: Colors.white,
-                      onTap: _pickBranch),
                   GsIconButton(GsGlyph.more,
                       label: 'More', color: Colors.white, onTap: _showMenu),
                 ],
+              ),
+              bottom: Align(
+                alignment: Alignment.centerLeft,
+                child: _branchChip(),
               ),
             ),
             const SizedBox(height: Gs.s),
@@ -403,6 +424,36 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     );
   }
 
+  /// Shows the branch being read; tap to switch.
+  Widget _branchChip() => Pressable(
+        label: 'Switch branch',
+        onTap: _pickBranch,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: Gs.m, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(Gs.pill),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const GsIcon(GsGlyph.branch, size: 18, color: Colors.white),
+              const SizedBox(width: Gs.s),
+              Flexible(
+                child: Text(_branch ?? _defaultBranch ?? 'Default branch',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(width: 4),
+              const GsIcon(GsGlyph.chevronDown, size: 18, color: Colors.white),
+            ],
+          ),
+        ),
+      );
+
   Widget _buildCodeTab() {
     final g = Gs.of(context);
     return ListView(
@@ -410,10 +461,18 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
       children: [
         if (widget.repo.description.isNotEmpty)
           Text(widget.repo.description,
-              style: g.body.copyWith(fontSize: 15, height: 1.4)),
-        const SizedBox(height: Gs.l),
-        Text('Files', style: g.heading),
+              style: g.body.copyWith(fontSize: Gs.fsLead, height: 1.4)),
+        const SizedBox(height: Gs.m),
+        GsSegmented(
+          options: const ['Files', 'README'],
+          selectedIndex: _codeView,
+          onChanged: (i) => setState(() {
+            _codeView = i;
+            _filter = '';
+          }),
+        ),
         const SizedBox(height: Gs.s),
+        if (_codeView == 0) ...[
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -441,7 +500,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
           ),
         ),
         GsInput(
-          key: ValueKey('$_branch/$_currentPath'),
+          key: ValueKey('$_branch/$_currentPath/$_codeView'),
           hint: 'Filter this folder',
           onChanged: (v) => setState(() => _filter = v.toLowerCase()),
         ),
@@ -460,7 +519,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             }
             if (snapshot.hasError) {
               return GsState(friendlyError(snapshot.error),
-                  onRetry: () => setState(() => _openPath('')));
+                  onRetry: () => setState(() => _openPath(_currentPath)));
             }
             final files = snapshot.data ?? [];
             if (files.isEmpty) return const GsState('No files loaded.');
@@ -506,14 +565,17 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             );
           },
         ),
-        const SizedBox(height: Gs.l),
-        Text('README.md', style: g.heading),
-        const SizedBox(height: Gs.s + 2),
+        ] else
         FutureBuilder<String>(
           future: _readme,
           builder: (context, snapshot) {
-            final md = snapshot.data ??
-                '# ${widget.repo.name}\n\n${widget.repo.description}';
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const GsSkeleton(height: 160);
+            }
+            final md = snapshot.data ?? '';
+            if (snapshot.hasError || md.isEmpty) {
+              return const GsState('No README to show');
+            }
             return GsCard(
               child: ReadmeView(
                 markdown: md,
@@ -604,11 +666,8 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     if (mounted) setState(_loadAll);
   }
 
-  Widget _errorView(Object? error) =>
-      ErrorView(error: error, onRetry: () => setState(_loadAll));
-
   static Color _ciColor(String? s) => switch (s) {
-        'SUCCESS' => const Color(0xFF22C55E),
+        'SUCCESS' => Gs.success,
         'FAILURE' || 'ERROR' => Gs.danger,
         _ => Gs.accent,
       };
@@ -620,166 +679,112 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
       };
 
   Widget _buildIssuesPrsTab() {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _issues,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return ListView(
-            padding: const EdgeInsets.all(Gs.l),
-            children: const [
-              GsSkeleton(height: 64),
-              SizedBox(height: Gs.s + 2),
-              GsSkeleton(height: 64),
-              SizedBox(height: Gs.s + 2),
-              GsSkeleton(height: 64),
-            ],
-          );
-        }
-        if (snapshot.hasError) return _errorView(snapshot.error);
-        final items = snapshot.data ?? [];
-        if (items.isEmpty) {
-          return Padding(padding: const EdgeInsets.all(Gs.l), child: GsState('No open issues or PRs'));
-        }
-        return ListView.separated(
-          padding: const EdgeInsets.all(Gs.l),
-          itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
-          itemBuilder: (context, index) {
-            final item = items[index];
-            final isPr = item['pull_request'] != null;
-            final ci = isPr ? _rollups[item['number']] : null;
-            return GsRow(
-              card: true,
-              glyph: isPr ? GsGlyph.pr : GsGlyph.issue,
-              iconColor: isPr ? _ciColor(ci) : const Color(0xFF8B5CF6),
-              title: (item['title'] ?? '').toString(),
-              subtitle: '#${item['number']} • ${item['state']}'
-                  '${ci == null ? '' : ' • ${_ciLabel(ci)}'}',
-              onTap: isPr
-                  ? () async {
-                      await Navigator.push(
-                        context,
-                        gsRoute(PrDetailScreen(
-                            github: _gh,
-                            owner: widget.repo.owner,
-                            repo: widget.repo.name,
-                            number: item['number'] as int,
-                            title: (item['title'] ?? '').toString(),
-                          ),
-                        ),
-                      );
-                      if (mounted) setState(_loadAll);
-                    }
-                  : () async {
-                      await Navigator.push(
-                        context,
-                        gsRoute(IssueScreen(
-                            github: _gh,
-                            owner: _owner,
-                            repo: _name,
-                            number: item['number'] as int,
-                          ),
-                        ),
-                      );
-                      if (mounted) setState(_loadAll);
-                    },
-            );
-          },
+    final state = const ['open', 'closed'][_state];
+    return PagedList<Map<String, dynamic>>(
+      key: ValueKey('issues/$state/$_generation'),
+      pageSize: 30,
+      fetch: (page, _) =>
+          _gh.getIssues(_owner, _name, state: state, page: page),
+      where: (item) =>
+          _kind == 0 || (item['pull_request'] != null) == (_kind == 1),
+      empty: 'Nothing here',
+      header: [
+        GsSegmented(
+          options: const ['All', 'PRs', 'Issues'],
+          selectedIndex: _kind,
+          onChanged: (i) => setState(() => _kind = i),
+        ),
+        const SizedBox(height: Gs.s),
+        GsSegmented(
+          options: const ['Open', 'Closed'],
+          selectedIndex: _state,
+          onChanged: (i) => setState(() => _state = i),
+        ),
+        const SizedBox(height: Gs.m),
+      ],
+      itemBuilder: _issueRow,
+    );
+  }
+
+  Widget _issueRow(BuildContext context, Map<String, dynamic> item) {
+    final isPr = item['pull_request'] != null;
+    final number = item['number'] as int;
+    // CI results are only fetched for open pull requests.
+    final ci = isPr && _state == 0 ? _rollups[number] : null;
+    final author = (item['user']?['login'] ?? '').toString();
+    final age = timeAgo(item['created_at']);
+    return GsRow(
+      card: true,
+      glyph: isPr ? GsGlyph.pr : GsGlyph.issue,
+      iconColor: isPr ? _ciColor(ci) : Gs.purple,
+      title: (item['title'] ?? '').toString(),
+      subtitle: [
+        '#$number',
+        if (author.isNotEmpty) author,
+        if (age.isNotEmpty) age,
+        if (ci != null) _ciLabel(ci),
+      ].join(' • '),
+      onTap: () async {
+        await Navigator.push(
+          context,
+          gsRoute(isPr
+              ? PrDetailScreen(
+                  github: _gh,
+                  owner: _owner,
+                  repo: _name,
+                  number: number,
+                  title: (item['title'] ?? '').toString(),
+                )
+              : IssueScreen(
+                  github: _gh, owner: _owner, repo: _name, number: number)),
         );
+        if (mounted) setState(_loadAll);
       },
     );
   }
 
-  Widget _buildCommitsTab() {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _commits,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return ListView(
-            padding: const EdgeInsets.all(Gs.l),
-            children: const [
-              GsSkeleton(height: 64),
-              SizedBox(height: Gs.s + 2),
-              GsSkeleton(height: 64),
-              SizedBox(height: Gs.s + 2),
-              GsSkeleton(height: 64),
-            ],
+  Widget _buildCommitsTab() => PagedList<Map<String, dynamic>>(
+        key: ValueKey('commits/$_branch/$_generation'),
+        pageSize: 30,
+        fetch: (page, _) =>
+            _gh.getCommits(_owner, _name, sha: _branch, page: page),
+        empty: 'No commits found',
+        itemBuilder: (context, c) {
+          final msg =
+              (c['commit']?['message'] ?? '').toString().split('\n').first;
+          final sha = (c['sha'] ?? '').toString();
+          final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
+          return GsRow(
+            card: true,
+            glyph: GsGlyph.commit,
+            iconColor: Gs.accent,
+            title: msg,
+            subtitle: shortSha,
+            mono: true,
+            onTap: () => Navigator.push(
+              context,
+              gsRoute(CommitScreen(
+                  github: _gh, owner: _owner, repo: _name, sha: sha)),
+            ),
           );
-        }
-        if (snapshot.hasError) return _errorView(snapshot.error);
-        final commits = snapshot.data ?? [];
-        if (commits.isEmpty) {
-          return Padding(padding: const EdgeInsets.all(Gs.l), child: GsState('No commits found'));
-        }
-        return ListView.separated(
-          padding: const EdgeInsets.all(Gs.l),
-          itemCount: commits.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
-          itemBuilder: (context, index) {
-            final c = commits[index];
-            final msg =
-                (c['commit']?['message'] ?? '').toString().split('\n').first;
-            final sha = (c['sha'] ?? '').toString();
-            final shortSha = sha.length > 7 ? sha.substring(0, 7) : sha;
-            return GsRow(
-              card: true,
-              glyph: GsGlyph.commit,
-              iconColor: Gs.accent,
-              title: msg,
-              subtitle: shortSha,
-              mono: true,
-              onTap: () => _openDetail(
-                  shortSha,
-                  (c['commit']?['message'] ?? '').toString(),
-                  c['html_url']),
-            );
-          },
-        );
-      },
-    );
-  }
+        },
+      );
 
-  Widget _buildReleasesTab() {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _releases,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return ListView(
-            padding: const EdgeInsets.all(Gs.l),
-            children: const [
-              GsSkeleton(height: 64),
-              SizedBox(height: Gs.s + 2),
-              GsSkeleton(height: 64),
-              SizedBox(height: Gs.s + 2),
-              GsSkeleton(height: 64),
-            ],
-          );
-        }
-        if (snapshot.hasError) return _errorView(snapshot.error);
-        final releases = snapshot.data ?? [];
-        if (releases.isEmpty) {
-          return Padding(padding: const EdgeInsets.all(Gs.l), child: GsState('No releases published'));
-        }
-        return ListView.separated(
-          padding: const EdgeInsets.all(Gs.l),
-          itemCount: releases.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
-          itemBuilder: (context, index) {
-            final r = releases[index];
-            return GsRow(
-              card: true,
-              glyph: GsGlyph.release,
-              iconColor: const Color(0xFF22C55E),
-              title: (r['name'] ?? r['tag_name'] ?? 'Release').toString(),
-              subtitle: (r['tag_name'] ?? '').toString(),
-              onTap: () => _openDetail(
-                  (r['tag_name'] ?? 'Release').toString(),
-                  (r['body'] ?? 'No release notes').toString(),
-                  r['html_url']),
-            );
-          },
-        );
-      },
-    );
-  }
+  Widget _buildReleasesTab() => PagedList<Map<String, dynamic>>(
+        key: ValueKey('releases/$_generation'),
+        pageSize: 30,
+        fetch: (page, _) => _gh.getReleases(_owner, _name, page: page),
+        empty: 'No releases published',
+        itemBuilder: (context, r) => GsRow(
+          card: true,
+          glyph: GsGlyph.release,
+          iconColor: Gs.success,
+          title: (r['name'] ?? r['tag_name'] ?? 'Release').toString(),
+          subtitle: (r['tag_name'] ?? '').toString(),
+          onTap: () => _openDetail(
+              (r['tag_name'] ?? 'Release').toString(),
+              (r['body'] ?? 'No release notes').toString(),
+              r['html_url']),
+        ),
+      );
 }
