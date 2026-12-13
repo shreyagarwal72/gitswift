@@ -420,37 +420,52 @@ import android.content.Intent
 import android.widget.RemoteViews
 import java.io.File
 
-class GsWidget : AppWidgetProvider() {
+open class GsBaseWidget(
+    private val fileName: String,
+    private val screen: String,
+    private val request: Int
+) : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val file = File(context.filesDir, "gs_widget.txt")
+        val file = File(context.filesDir, fileName)
         val lines = if (file.isFile) file.readLines() else emptyList()
         val views = RemoteViews(context.packageName, R.layout.gs_widget)
-        views.setTextViewText(
-            R.id.gs_unread,
-            if (lines.isEmpty()) "Open GitSwift to load" else lines[0] + " unread"
-        )
+        views.setTextViewText(R.id.gs_unread, lines.firstOrNull() ?: "Open GitSwift to load")
         views.setTextViewText(R.id.gs_pinned, lines.drop(1).joinToString(separator = System.lineSeparator()))
-        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val open = Intent(context, MainActivity::class.java)
+            .setAction("gs." + screen)
+            .putExtra("gs_shortcut", screen)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         views.setOnClickPendingIntent(
             R.id.gs_root,
-            PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE)
+            PendingIntent.getActivity(
+                context, request, open,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
         )
         ids.forEach { manager.updateAppWidget(it, views) }
     }
+}
 
+class GsWidget : GsBaseWidget("gs_widget.txt", "notifications", 1) {
     companion object {
         fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, GsWidget::class.java))
-            if (ids.isEmpty()) return
-            context.sendBroadcast(
-                Intent(context, GsWidget::class.java)
-                    .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-            )
+            for (type in listOf(GsWidget::class.java, GsReviewWidget::class.java, GsCiWidget::class.java)) {
+                val ids = manager.getAppWidgetIds(ComponentName(context, type))
+                if (ids.isEmpty()) continue
+                context.sendBroadcast(
+                    Intent(context, type)
+                        .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                )
+            }
         }
     }
 }
+
+class GsReviewWidget : GsBaseWidget("gs_widget_reviews.txt", "reviews", 2)
+
+class GsCiWidget : GsBaseWidget("gs_widget_ci.txt", "ci", 3)
 """
 
 LAYOUT = """<?xml version="1.0" encoding="utf-8"?>
@@ -498,6 +513,14 @@ if os.path.exists(manifest):
         s = s.replace("</activity>", share + "\n        </activity>", 1)
         receivers = (
             '<receiver android:name=".GsWidget" android:exported="false">'
+            '<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>'
+            '<meta-data android:name="android.appwidget.provider" android:resource="@xml/gs_widget_info"/>'
+            '</receiver>\n        '
+            '<receiver android:name=".GsReviewWidget" android:exported="false" android:label="Reviews">'
+            '<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>'
+            '<meta-data android:name="android.appwidget.provider" android:resource="@xml/gs_widget_info"/>'
+            '</receiver>\n        '
+            '<receiver android:name=".GsCiWidget" android:exported="false" android:label="CI status">'
             '<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>'
             '<meta-data android:name="android.appwidget.provider" android:resource="@xml/gs_widget_info"/>'
             '</receiver>\n        '

@@ -24,6 +24,11 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   bool _checked = false;
   bool _authing = false;
   DateTime? _pausedAt;
+  bool _hasPin = false;
+  bool _pinPad = false;
+  String _pin = '';
+  int _wrong = 0;
+  DateTime? _blockedUntil;
 
   @override
   void initState() {
@@ -40,8 +45,10 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
 
   Future<void> _startup() async {
     final on = await AppLockService.isEnabled();
+    final hasPin = await AppLockService.hasPin();
     if (!mounted) return;
     setState(() {
+      _hasPin = hasPin;
       _locked = on;
       _checked = true;
     });
@@ -59,6 +66,56 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
     if (ok && mounted) setState(() => _locked = false);
   }
 
+  Future<void> _digit(String d) async {
+    final until = _blockedUntil;
+    if (until != null && DateTime.now().isBefore(until)) return;
+    if (d == '<') {
+      if (_pin.isNotEmpty) {
+        setState(() => _pin = _pin.substring(0, _pin.length - 1));
+      }
+      return;
+    }
+    if (d != 'OK') {
+      if (_pin.length < 12) setState(() => _pin += d);
+      return;
+    }
+    final ok = await AppLockService.checkPin(_pin);
+    if (!mounted) return;
+    setState(() {
+      _pin = '';
+      if (ok) {
+        _locked = false;
+        _pinPad = false;
+        _wrong = 0;
+      } else if (++_wrong >= 5) {
+        _wrong = 0;
+        _blockedUntil = DateTime.now().add(const Duration(seconds: 30));
+      }
+    });
+  }
+
+  Widget _pad(Gs g) => Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(
+            _blockedUntil != null && DateTime.now().isBefore(_blockedUntil!)
+                ? 'Too many tries. Wait 30 seconds.'
+                : _pin.isEmpty
+                    ? 'Enter PIN'
+                    : '•' * _pin.length,
+            style: g.heading.copyWith(decoration: TextDecoration.none)),
+        const SizedBox(height: Gs.m),
+        SizedBox(
+          width: 240,
+          child: Wrap(spacing: Gs.s, runSpacing: Gs.s, children: [
+            for (final d in const [
+              '1', '2', '3', '4', '5', '6', '7', '8', '9', '<', '0', 'OK'
+            ])
+              SizedBox(
+                  width: 74,
+                  child: GsButton(d, primary: false, onTap: () => _digit(d))),
+          ]),
+        ),
+      ]);
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
@@ -68,9 +125,15 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
       _pausedAt = null;
       if (since == null || _locked || _authing) return;
       if (DateTime.now().difference(since) < AppLockService.relockAfter) return;
-      AppLockService.isEnabled().then((on) {
+      AppLockService.isEnabled().then((on) async {
+        final hasPin = await AppLockService.hasPin();
         if (!on || !mounted) return;
-        setState(() => _locked = true);
+        setState(() {
+          _locked = true;
+          _hasPin = hasPin;
+          _pinPad = false;
+          _pin = '';
+        });
         _unlock();
       });
     }
@@ -89,7 +152,8 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
               child: Center(
                 child: !_checked
                   ? const SizedBox.shrink()
-                  : Column(
+                  : SingleChildScrollView(
+                      child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         GsIcon(GsGlyph.key, color: Gs.accent, size: 48),
@@ -101,8 +165,17 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
                             style: g.caption.copyWith(decoration: TextDecoration.none)),
                         const SizedBox(height: Gs.l),
                         GsButton('Unlock', onTap: _unlock),
+                        if (_hasPin) ...[
+                          const SizedBox(height: Gs.s),
+                          if (_pinPad)
+                            _pad(g)
+                          else
+                            GsButton('Use PIN',
+                                primary: false,
+                                onTap: () => setState(() => _pinPad = true)),
+                        ],
                       ],
-                    ),
+                    )),
               ),
             ),
           ),

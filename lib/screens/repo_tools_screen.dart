@@ -13,6 +13,7 @@ import 'api_list_screen.dart';
 import 'discussions_screen.dart';
 import 'editor_screen.dart';
 import 'insights_screen.dart';
+import 'wiki_screen.dart';
 
 /// Everything about a repository that github.com offers beyond browsing it:
 /// labels, branches, collaborators, Actions extras, security, insights, and
@@ -308,6 +309,8 @@ class RepoToolsScreen extends StatelessWidget {
           GsGroup(label: 'More', children: [
             _tile(context, GsGlyph.edit, 'Edit files',
                 EditorScreen(github: gh, owner: o, repo: r)),
+            _tile(context, GsGlyph.file, 'Wiki',
+                WikiScreen(github: gh, owner: o, repo: r)),
             _tile(context, GsGlyph.key, 'Rulesets',
                 RulesetsScreen(github: gh, owner: o, repo: r)),
             _tile(context, GsGlyph.release, 'Environments and deployments',

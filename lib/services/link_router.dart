@@ -18,6 +18,7 @@ import '../screens/repo_detail_screen.dart';
 import '../screens/repo_search_screen.dart';
 import '../screens/run_logs_screen.dart';
 import '../screens/user_screen.dart';
+import '../screens/wiki_screen.dart';
 import '../ui/components.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
@@ -170,6 +171,12 @@ class LinkRouter {
         return ReviewInboxScreen(github: gh);
       case GhKind.codeSearch:
         return CodeSearchScreen(github: gh, query: t.query);
+      case GhKind.wiki:
+        return WikiScreen(
+            github: gh,
+            owner: t.owner,
+            repo: t.repo,
+            page: t.path.isEmpty ? 'Home' : t.path);
       case GhKind.notifications:
       case GhKind.unsupported:
         return null;

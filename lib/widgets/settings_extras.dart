@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/alerts_service.dart';
 import '../services/app_lock_service.dart';
 import '../services/device_prefs.dart';
+import '../screens/api_list_screen.dart' show askFields;
 import '../services/disk_cache.dart';
 import '../services/offline_queue.dart';
 import '../ui/components.dart';
@@ -225,5 +226,46 @@ class ReduceMotionToggle extends StatelessWidget {
           value: on,
           onChanged: setReduceMotion,
         ),
+      );
+}
+
+/// Backup PIN for the app lock.
+class AppPinRow extends StatelessWidget {
+  const AppPinRow({super.key});
+
+  Future<void> _change(BuildContext context) async {
+    final has = await AppLockService.hasPin();
+    if (!context.mounted) return;
+    final v = await askFields(context, has ? 'Change PIN' : 'Set PIN', [
+      if (has) 'Current PIN',
+      'New PIN, 4 to 12 digits (empty removes)'
+    ]);
+    if (v == null || !context.mounted) return;
+    if (has && !await AppLockService.checkPin(v.first)) {
+      if (context.mounted) {
+        showGsToast(context, 'Wrong PIN.', error: true);
+      }
+      return;
+    }
+    final next = v.last;
+    if (next.isNotEmpty && !RegExp(r'^\d{4,12}$').hasMatch(next)) {
+      if (context.mounted) {
+        showGsToast(context, 'Use 4 to 12 digits.', error: true);
+      }
+      return;
+    }
+    if (next.isEmpty) {
+      await AppLockService.removePin();
+    } else {
+      await AppLockService.setPin(next);
+    }
+    if (context.mounted) showGsToast(context, 'Saved');
+  }
+
+  @override
+  Widget build(BuildContext context) => GsRow(
+        glyph: GsGlyph.key,
+        title: 'App lock PIN',
+        onTap: () => _change(context),
       );
 }

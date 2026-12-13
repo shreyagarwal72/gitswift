@@ -10,6 +10,7 @@ import 'screens/my_work_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/palette.dart';
 import 'screens/profile_screen.dart';
+import 'screens/review_screen.dart';
 import 'services/auth_service.dart';
 import 'services/alerts_service.dart';
 import 'services/incoming.dart';
@@ -106,12 +107,28 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
     } else if (value == 'shortcut:notifications') {
       nav.popUntil((r) => r.isFirst);
       _router.selectTab?.call(2);
+    } else if (value == 'shortcut:reviews') {
+      nav.push(gsRoute(ReviewInboxScreen(github: github)));
+    } else if (value == 'shortcut:ci') {
+      _openPinnedCi(github);
     } else if (value == 'shortcut:my_work') {
       nav.push(gsRoute(MyWorkScreen(github: github)));
     } else if (value == 'shortcut:new_issue') {
       newIssueDialog(nav.context, github);
     } else if (value.startsWith('share:')) {
       shareSheet(nav.context, github, value.substring(6), _queueLink);
+    }
+  }
+
+  Future<void> _openPinnedCi(GitHubService github) async {
+    try {
+      final data = await github.getPinnedAndContributions();
+      final pinned = data['pinnedItems']['nodes'] as List;
+      if (pinned.isEmpty) return;
+      _queueLink(Uri.parse(
+          'https://github.com/${pinned.first['nameWithOwner']}/actions'));
+    } catch (e, stack) {
+      ErrorLog.add(e, stack);
     }
   }
 
@@ -172,6 +189,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
       if (mounted && identical(_github, github)) {
         OfflineSync.instance.attach(github, username);
         updateWidgetData(github);
+        scheduleWidgetUpdates();
       }
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {

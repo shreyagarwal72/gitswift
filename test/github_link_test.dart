@@ -1,3 +1,4 @@
+import 'package:gitswift/screens/wiki_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gitswift/utils/github_link.dart';
 
@@ -69,7 +70,7 @@ void parserTests() {
       expect(_p('https://github.com/a/b/pulse')!.kind, GhKind.insights);
       expect(_p('https://github.com/a/b/settings')!.kind, GhKind.tools);
       expect(_p('https://github.com/marketplace')!.kind, GhKind.unsupported);
-      expect(_p('https://github.com/a/b/wiki')!.kind, GhKind.unsupported);
+      expect(_p('https://github.com/a/b/wiki')!.kind, GhKind.wiki);
     });
 
     test('other hosts', () {
@@ -118,5 +119,17 @@ void parserTests() {
         Uri.parse('https://github.com/search?type=code&q=main'))!;
     expect(t.kind, GhKind.codeSearch);
     expect(t.query, 'main');
+  });
+
+  test('wiki links', () {
+    final t =
+        parseGithubUrl(Uri.parse('https://github.com/a/b/wiki/Setup'))!;
+    expect(t.kind, GhKind.wiki);
+    expect(t.path, 'Setup');
+  });
+
+  test('wiki page links become full addresses', () {
+    expect(wikiMarkdown('[[My Page]]', 'a', 'b'),
+        '[My Page](https://github.com/a/b/wiki/My-Page)');
   });
 }

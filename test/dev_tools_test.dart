@@ -32,8 +32,7 @@ void main() {
   test('sealSecret can be opened with the private key', () {
     final key = PrivateKey.generate();
     final sealed = sealSecret(base64.encode(key.publicKey.asTypedList), 'hi');
-    final opened = SealedBox(key).decrypt(
-        EncryptedMessage.fromList(base64.decode(sealed)));
+    final opened = SealedBox(key).decrypt(base64.decode(sealed));
     expect(utf8.decode(opened), 'hi');
   });
 }

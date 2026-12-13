@@ -106,3 +106,4 @@ Links wait in `main.dart` until the app is signed in and the navigator exists. G
 | Command palette | `lib/screens/palette.dart` | Home "Jump to", long-press dock |
 
 Settings: build failure alerts, reduce motion. App lock also sets FLAG_SECURE.
+| `WikiScreen` (read; editing opens the browser) | `lib/screens/wiki_screen.dart` | Repository tools, `/{owner}/{repo}/wiki` |

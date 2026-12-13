@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'device_prefs.dart';
@@ -18,6 +21,38 @@ class AppLockService {
       return false;
     }
   }
+
+  static const _pinKey = 'gitswift_app_pin';
+
+  static String _hash(String salt, String pin) {
+    var digest = utf8.encode('$salt:$pin');
+    for (var i = 0; i < 10000; i++) {
+      digest = sha256.convert(digest).bytes;
+    }
+    return base64.encode(digest);
+  }
+
+  static Future<bool> hasPin() async {
+    try {
+      return await _storage.read(key: _pinKey) != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> setPin(String pin) {
+    final random = Random.secure();
+    final salt = base64.encode(List.generate(16, (_) => random.nextInt(256)));
+    return _storage.write(key: _pinKey, value: '$salt.${_hash(salt, pin)}');
+  }
+
+  static Future<bool> checkPin(String pin) async {
+    final stored = (await _storage.read(key: _pinKey))?.split('.');
+    if (stored == null || stored.length != 2) return false;
+    return _hash(stored[0], pin) == stored[1];
+  }
+
+  static Future<void> removePin() => _storage.delete(key: _pinKey);
 
   /// False on devices with no biometrics and no screen lock set up.
   static Future<bool> isSupported() async {

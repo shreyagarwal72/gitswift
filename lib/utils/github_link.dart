@@ -32,6 +32,7 @@ enum GhKind {
   account,
   reviews,
   codeSearch,
+  wiki,
   unsupported,
 }
 
@@ -190,6 +191,8 @@ GhTarget? parseGithubUrl(Uri uri, {Set<String> extraHosts = const {}}) {
       return d != null
           ? make(GhKind.discussion, number: d)
           : make(GhKind.discussions);
+    case 'wiki':
+      return make(GhKind.wiki, path: rest.isEmpty ? '' : rest.first);
     case 'pulse':
     case 'graphs':
     case 'network':
