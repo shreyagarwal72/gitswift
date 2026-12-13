@@ -57,6 +57,8 @@ enum GsGlyph {
   key,
   noteAdd,
   addComment,
+  list,
+  filter,
 }
 
 abstract class _El {
@@ -347,6 +349,19 @@ const _glyphs = <GsGlyph, List<_El>>{
     _P('M15.5 4.5 L19 8 L15.5 11.5'),
     _P('M20 16 H5', accent: true),
     _P('M8.5 12.5 L5 16 L8.5 19.5', accent: true),
+  ],
+  GsGlyph.list: [
+    _P('M9 6.5 H19.5'),
+    _P('M9 12 H19.5', accent: true),
+    _P('M9 17.5 H19.5'),
+    _C(5, 6.5, 1.1, fill: true),
+    _C(5, 12, 1.1, accent: true, fill: true),
+    _C(5, 17.5, 1.1, fill: true),
+  ],
+  GsGlyph.filter: [
+    _P('M4 7 H20'),
+    _P('M7 12 H17', accent: true),
+    _P('M10 17 H14'),
   ],
   GsGlyph.apps: [
     _P('M6.1 4.5 H8.9 Q10.5 4.5 10.5 6.1 V8.9 Q10.5 10.5 8.9 10.5 H6.1 Q4.5 10.5 4.5 8.9 V6.1 Q4.5 4.5 6.1 4.5 Z'),

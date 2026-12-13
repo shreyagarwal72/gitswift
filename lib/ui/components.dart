@@ -701,3 +701,79 @@ class GsGroup extends StatelessWidget {
     );
   }
 }
+
+/// Capsule progress bar in the accent colour. A null [value] shows a bar
+/// that slides back and forth while the size is unknown.
+class GsProgress extends StatefulWidget {
+  final double? value;
+  const GsProgress({super.key, this.value});
+
+  @override
+  State<GsProgress> createState() => _GsProgressState();
+}
+
+class _GsProgressState extends State<GsProgress>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1400));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.value == null) _c.repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(GsProgress old) {
+    super.didUpdateWidget(old);
+    if (widget.value == null && !_c.isAnimating) {
+      _c.repeat(reverse: true);
+    } else if (widget.value != null && _c.isAnimating) {
+      _c.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    return SizedBox(
+      height: 8,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final w = box.maxWidth;
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(Gs.pill),
+            child: Stack(
+              children: [
+                Container(color: g.sunken),
+                if (widget.value != null)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    width: w * widget.value!.clamp(0.0, 1.0),
+                    color: Gs.accent,
+                  )
+                else
+                  AnimatedBuilder(
+                    animation: _c,
+                    builder: (_, __) => Positioned(
+                      left: (w * 0.65) * Curves.easeInOut.transform(_c.value),
+                      width: w * 0.35,
+                      top: 0,
+                      bottom: 0,
+                      child: Container(color: Gs.accent),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

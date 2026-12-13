@@ -194,6 +194,27 @@ class GitHubService {
     return data;
   }
 
+  /// One page of a repository search. [sort] is `stars`, `forks`, `updated`
+  /// or null for best match. GitHub serves at most the first 1000 results.
+  Future<List<Map<String, dynamic>>> searchReposPage(
+    String query, {
+    String? sort,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    final res = await _dio.get(
+      '/search/repositories',
+      queryParameters: {
+        'q': query,
+        if (sort != null) 'sort': sort,
+        'order': 'desc',
+        'per_page': perPage,
+        'page': page,
+      },
+    );
+    return List<Map<String, dynamic>>.from(res.data['items']);
+  }
+
   Future<List<Map<String, dynamic>>> getNotifications({
     bool participating = false,
     bool all = false,

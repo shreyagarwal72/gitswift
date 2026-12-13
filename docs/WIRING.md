@@ -129,3 +129,20 @@ Settings: build failure alerts, reduce motion. App lock also sets FLAG_SECURE.
 | Safety check | `install/domain/install_check.dart` (`InstallCheck.evaluate`) | Package name, version, signing key vs the installed app; warns on key change, downgrade, unsigned, unexpected package |
 | Native side | `scripts/patch_android.py` (`getApkInfo`, `getInstalledApp`, `getAppIcon`) | Adds `QUERY_ALL_PACKAGES` so installed apps can be read on Android 11+ |
 | Apps Library | `install/presentation/library_screen.dart` | Reads `tracked_apps.json` (`install/data/tracked_apps.dart`), asks GitHub for each repo's latest release, shows an Update button |
+
+## Shizuku installer (Phase 2)
+| Piece | File | Notes |
+| :--- | :--- | :--- |
+| Settings screen | `install/presentation/install_settings_screen.dart` | `ProfileScreen` → Installer. Normal (default) or Shizuku; Shizuku status and permission; "Installed by" choice (System default, Play Store, F-Droid, Obtainium, Custom) that is only active with Shizuku |
+| Settings storage | `install/data/install_settings.dart` | `install_settings.json`; custom package names are validated before they reach a shell command |
+| Silent install | `InstallJob.install` in `install_sheet.dart` | In Shizuku mode and when Shizuku is ready it installs silently; any failure falls back to the normal installer |
+| Native side | `ShizukuInstaller.kt` written by `scripts/patch_android.py` | Pipes the APK into `pm install -r -S <size> [-i <installer>]` through Shizuku. Adds the Shizuku `api` and `provider` dependencies, `ShizukuProvider` in the manifest and a ProGuard keep rule |
+
+## Explore (Phase 3)
+| Piece | File | Notes |
+| :--- | :--- | :--- |
+| Page | `screens/explore_screen.dart` | Tabs Trending / New releases / Most popular, category chips, filter sheet (language, sort, Android apps only), list or grid, endless scroll, long-press sheet (share, copy, star, hide) |
+| Query rules | `explore/explore_query.dart` | Pure functions: builds the GitHub search query per tab and filters, and decides which cards stay visible once their latest release is known |
+| Hidden repos | `explore/hidden_repos.dart` | `hidden_repos.json`; "Show N hidden repositories" in the filter sheet |
+| Search paging | `GitHubService.searchReposPage` | Page, sort and per-page parameters |
+| Cards | `_RepoCard` | Owner picture, latest version and an Install button that opens `installFromRelease` |

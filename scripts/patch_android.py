@@ -110,7 +110,13 @@ if os.path.exists(gradle):
     # flutter_local_notifications needs core library desugaring.
     assert "compileOptions {" in g, "compileOptions not found"
     g = g.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
-    g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+    g += (
+        '\ndependencies {\n'
+        '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n'
+        '    implementation("dev.rikka.shizuku:api:13.1.5")\n'
+        '    implementation("dev.rikka.shizuku:provider:13.1.5")\n'
+        '}\n'
+    )
     open(gradle, "w").write(g)
 
 root_gradle = "android/build.gradle.kts"
@@ -125,9 +131,10 @@ rules = (
     "\n-keep class androidx.work.** { *; }\n"
     "-keep class * extends androidx.room.RoomDatabase { *; }\n"
     "-keep @androidx.room.Entity class * { *; }\n"
+    "-keep class rikka.shizuku.** { *; }\n"
 )
 existing = open(proguard).read() if os.path.exists(proguard) else ""
-if "androidx.work" not in existing:
+if "rikka.shizuku" not in existing:
     open(proguard, "w").write(existing + rules)
 
 
@@ -233,6 +240,16 @@ class MainActivity : FlutterFragmentActivity() {
                     "installApk" -> installApk(call.argument<String>("path"), result)
                     "getSigningFingerprint" ->
                         result.success(signingFingerprint(call.argument<String>("packageName")))
+                    "shizukuStatus" -> result.success(ShizukuInstaller.status())
+                    "shizukuRequestPermission" ->
+                        ShizukuInstaller.requestPermission { ok ->
+                            runOnUiThread { result.success(ok) }
+                        }
+                    "shizukuInstall" -> shizukuInstall(
+                        call.argument<String>("path"),
+                        call.argument<String>("installer"),
+                        result
+                    )
                     "getApkInfo" -> result.success(apkInfo(call.argument<String>("path")))
                     "getInstalledApp" ->
                         result.success(installedApp(call.argument<String>("packageName")))
@@ -250,6 +267,19 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    // Silent install through Shizuku. Reports "success" or "failed:<reason>".
+    private fun shizukuInstall(path: String?, installer: String?, result: MethodChannel.Result) {
+        val file = if (path == null) null else File(path)
+        if (file == null || !file.isFile || !file.canonicalPath.startsWith(cacheDir.canonicalPath)) {
+            result.success("failed:file")
+            return
+        }
+        Thread {
+            val outcome = ShizukuInstaller.install(file, installer)
+            runOnUiThread { result.success(outcome) }
+        }.start()
     }
 
     private fun installApk(path: String?, result: MethodChannel.Result) {
@@ -585,10 +615,103 @@ INFO = """<?xml version="1.0" encoding="utf-8"?>
     android:initialLayout="@layout/gs_widget" />
 """
 
+
+SHIZUKU = """package __PKG__
+
+import android.content.pm.PackageManager
+import rikka.shizuku.Shizuku
+import java.io.File
+
+// Installs APKs through the Shizuku shell service: no confirmation dialog.
+object ShizukuInstaller {
+    private const val REQUEST_CODE = 4107
+    private val packagePattern =
+        Regex("^[A-Za-z][A-Za-z0-9_]*([.][A-Za-z][A-Za-z0-9_]*)+$")
+
+    // "unavailable", "needsPermission" or "ready".
+    fun status(): String {
+        return try {
+            if (!Shizuku.pingBinder() || Shizuku.isPreV11()) {
+                "unavailable"
+            } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                "ready"
+            } else {
+                "needsPermission"
+            }
+        } catch (e: Throwable) {
+            "unavailable"
+        }
+    }
+
+    fun requestPermission(done: (Boolean) -> Unit) {
+        try {
+            if (!Shizuku.pingBinder() || Shizuku.isPreV11()) {
+                done(false)
+                return
+            }
+            if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                done(true)
+                return
+            }
+            // The user chose "deny and don't ask again" in Shizuku.
+            if (Shizuku.shouldShowRequestPermissionRationale()) {
+                done(false)
+                return
+            }
+            val listener = object : Shizuku.OnRequestPermissionResultListener {
+                override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
+                    if (requestCode != REQUEST_CODE) return
+                    Shizuku.removeRequestPermissionResultListener(this)
+                    done(grantResult == PackageManager.PERMISSION_GRANTED)
+                }
+            }
+            Shizuku.addRequestPermissionResultListener(listener)
+            Shizuku.requestPermission(REQUEST_CODE)
+        } catch (e: Throwable) {
+            done(false)
+        }
+    }
+
+    // The shell user cannot read this app's cache, so the APK is piped in.
+    fun install(file: File, installer: String?): String {
+        return try {
+            val command = StringBuilder("pm install -r -S ").append(file.length())
+            if (installer != null && packagePattern.matches(installer)) {
+                command.append(" -i ").append(installer)
+            }
+            // newProcess is private in recent Shizuku API versions.
+            val method = Shizuku::class.java.getDeclaredMethod(
+                "newProcess",
+                Array<String>::class.java,
+                Array<String>::class.java,
+                String::class.java
+            )
+            method.isAccessible = true
+            val process = method.invoke(
+                null, arrayOf("sh", "-c", command.toString()), null, null
+            ) as Process
+            file.inputStream().use { input ->
+                process.outputStream.use { out -> input.copyTo(out) }
+            }
+            val output = process.inputStream.bufferedReader().readText()
+            val error = process.errorStream.bufferedReader().readText()
+            process.waitFor()
+            if (output.contains("Success")) {
+                "success"
+            } else {
+                "failed:" + (if (error.isBlank()) output else error).trim().take(300)
+            }
+        } catch (e: Throwable) {
+            "failed:" + (e.message ?: "error")
+        }
+    }
+}
+"""
+
 for kt in glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True):
     pkg = re.search(r"^package\s+([\w.]+)", open(kt).read(), re.M).group(1)
     folder = os.path.dirname(kt)
-    for name, body in (("Incoming.kt", INCOMING), ("GsWidget.kt", WIDGET)):
+    for name, body in (("Incoming.kt", INCOMING), ("GsWidget.kt", WIDGET), ("ShizukuInstaller.kt", SHIZUKU)):
         open(os.path.join(folder, name), "w").write(body.replace("__PKG__", pkg))
 
 if os.path.exists(manifest):
@@ -620,6 +743,19 @@ if os.path.exists(manifest):
             '<receiver android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" android:exported="false"/>'
         )
         s = s.replace("</application>", "    " + receivers + "\n    </application>", 1)
+        open(manifest, "w").write(s)
+
+if os.path.exists(manifest):
+    s = open(manifest).read()
+    if "ShizukuProvider" not in s:
+        provider = (
+            '<provider android:name="rikka.shizuku.ShizukuProvider"'
+            ' android:authorities="${applicationId}.shizuku"'
+            ' android:multiprocess="false" android:enabled="true"'
+            ' android:exported="true"'
+            ' android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>'
+        )
+        s = s.replace("</application>", "    " + provider + "\n    </application>", 1)
         open(manifest, "w").write(s)
 
 values_dir = "android/app/src/main/res/values"

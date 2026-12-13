@@ -8,6 +8,7 @@ import '../../ui/components.dart';
 import '../../ui/shell.dart';
 import '../../ui/tokens.dart';
 import '../data/download_manager.dart';
+import '../data/install_settings.dart';
 import '../data/tracked_apps.dart';
 import '../domain/asset_selector.dart';
 import '../domain/install_check.dart';
@@ -92,6 +93,7 @@ class InstallJob {
 
   final InstallerChannel _channel;
   final TrackedApps _tracked;
+  final InstallSettingsStore _settings;
   late final DownloadManager _manager =
       DownloadManager(apiHost: Uri.parse(github.apiBase).host);
 
@@ -112,8 +114,10 @@ class InstallJob {
     this.expectedPackage,
     InstallerChannel? channel,
     TrackedApps? tracked,
+    InstallSettingsStore? settings,
   })  : _channel = channel ?? InstallerChannel(),
-        _tracked = tracked ?? TrackedApps();
+        _tracked = tracked ?? TrackedApps(),
+        _settings = settings ?? InstallSettingsStore();
 
   String get _taskId => 'install-${asset.id}';
 
@@ -204,9 +208,33 @@ class InstallJob {
         installed: review.installed,
         verdict: review.verdict));
 
+    // Shizuku installs silently. Anything that goes wrong there falls back
+    // to the normal Android installer, which always works.
+    var viaShizuku = false;
+    try {
+      final settings = await _settings.load();
+      if (settings.mode == InstallMode.shizuku &&
+          await _channel.shizukuStatus() == ShizukuStatus.ready) {
+        final res = await _channel.shizukuInstall(path,
+            installer: settings.installerPackage);
+        viaShizuku = res.success;
+        if (!viaShizuku) {
+          _set(InstallState(InstallPhase.installing,
+              text: 'Shizuku did not work. Using the normal installer…',
+              apk: apk,
+              installed: review.installed,
+              verdict: review.verdict));
+        }
+      }
+    } catch (e, stack) {
+      ErrorLog.add(e, stack);
+    }
+
     InstallOutcome outcome;
     try {
-      outcome = await _channel.installApk(path);
+      outcome = viaShizuku
+          ? InstallOutcome.success
+          : await _channel.installApk(path);
     } catch (e, stack) {
       ErrorLog.add(e, stack);
       _fail('Android could not start the install.');
@@ -326,7 +354,7 @@ class _InstallSheet extends StatelessWidget {
             Text(job.asset.name, style: g.caption),
             const SizedBox(height: Gs.m),
             if (s.phase == InstallPhase.downloading) ...[
-              LinearProgressIndicator(value: s.progress, color: Gs.accent),
+              GsProgress(value: s.progress),
               const SizedBox(height: Gs.s),
               Text(s.text, style: g.caption),
               const SizedBox(height: Gs.l),

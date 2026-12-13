@@ -1,6 +1,7 @@
 import 'account_tools_screen.dart';
 import 'project_screen.dart';
 import 'package:flutter/material.dart';
+import '../install/presentation/install_settings_screen.dart';
 import '../install/presentation/library_screen.dart';
 import '../services/auth_service.dart';
 import '../services/github_service.dart';
@@ -129,6 +130,16 @@ class ProfileScreen extends StatelessWidget {
                         gsRoute(AccountToolsScreen(github: github)),
                       ),
                     ),
+                GsRow(
+                  glyph: GsGlyph.key,
+                  iconColor: Gs.accent,
+                  title: 'Installer',
+                  subtitle: 'Normal or Shizuku, installed by',
+                  onTap: () => Navigator.push(
+                    context,
+                    gsRoute(const InstallSettingsScreen()),
+                  ),
+                ),
                 GsRow(
                   glyph: GsGlyph.apps,
                   iconColor: Gs.accent,

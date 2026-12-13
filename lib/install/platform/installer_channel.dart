@@ -11,6 +11,18 @@ enum InstallOutcome {
   incompatible,
 }
 
+/// State of the Shizuku service on this phone.
+enum ShizukuStatus { unavailable, needsPermission, ready }
+
+/// Result of a silent install through Shizuku.
+class ShizukuResult {
+  final bool success;
+
+  /// What Shizuku or the package manager said when it failed.
+  final String message;
+  const ShizukuResult(this.success, [this.message = '']);
+}
+
 class InstallerChannel {
   static const _channel = MethodChannel('dev.gitswift.app/installer');
 
@@ -55,6 +67,43 @@ class InstallerChannel {
   /// PNG bytes of the app's launcher icon, or null.
   Future<Uint8List?> getAppIcon(String packageName) =>
       _channel.invokeMethod<Uint8List>('getAppIcon', {'packageName': packageName});
+
+  Future<ShizukuStatus> shizukuStatus() async {
+    try {
+      final res = await _channel.invokeMethod<String>('shizukuStatus');
+      return ShizukuStatus.values.firstWhere(
+        (e) => e.name == res,
+        orElse: () => ShizukuStatus.unavailable,
+      );
+    } catch (_) {
+      return ShizukuStatus.unavailable;
+    }
+  }
+
+  /// Shows Shizuku's permission prompt. True when it was granted.
+  Future<bool> requestShizukuPermission() async {
+    try {
+      return await _channel.invokeMethod<bool>('shizukuRequestPermission') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Installs without the system confirmation. [installer] is the package
+  /// recorded as the installer, or null for the default.
+  Future<ShizukuResult> shizukuInstall(String filePath,
+      {String? installer}) async {
+    try {
+      final res = await _channel.invokeMethod<String>(
+          'shizukuInstall', {'path': filePath, 'installer': installer});
+      if (res == 'success') return const ShizukuResult(true);
+      return ShizukuResult(
+          false, (res ?? '').replaceFirst(RegExp(r'^failed:'), ''));
+    } catch (e) {
+      return ShizukuResult(false, e.toString());
+    }
+  }
 
   Future<void> openUnknownSourcesSettings() async {
     await _channel.invokeMethod<void>('openUnknownSourcesSettings');
