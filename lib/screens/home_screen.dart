@@ -298,7 +298,14 @@ class _HomeScreenState extends State<HomeScreen> {
             glyph: GsGlyph.star,
             onTap: () => _open(RepoDetailScreen(
               github: widget.github,
-              repo: RepoItem.fromJson(r),
+              repo: RepoItem(
+                name: (r['name'] ?? '').toString(),
+                owner: (r['owner']?['login'] ?? '').toString(),
+                description: (r['description'] ?? 'No description').toString(),
+                language: (r['language'] ?? 'Code').toString(),
+                stars: (r['stargazers_count'] as int?) ?? 0,
+                forks: (r['forks_count'] as int?) ?? 0,
+              ),
             )),
           ),
         )),
