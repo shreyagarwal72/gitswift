@@ -272,8 +272,6 @@ class ReadmeView extends StatelessWidget {
         if (uri == null || !uri.hasScheme) return true;
         if (uri.scheme == 'https' || uri.scheme == 'http') {
           openLink(url);
-        } else {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
         }
         return true;
       },
