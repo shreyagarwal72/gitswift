@@ -70,7 +70,20 @@ class _TokenScreenState extends State<TokenScreen> {
                             data.limits[name] as Map))),
               ]),
               const SizedBox(height: Gs.l),
+              GsGroup(label: 'Authorized apps', children: [
+                GsRow(
+                  title: 'Review or revoke OAuth apps',
+                  subtitle: 'GitHub only allows this on its website',
+                  onTap: () => _open('/settings/applications'),
+                ),
+              ]),
+              const SizedBox(height: Gs.l),
               GsGroup(label: 'Token scopes', children: [
+                GsRow(
+                    title: 'Granted to this token',
+                    subtitle: (data.scopes ?? '').isEmpty
+                        ? 'Not reported'
+                        : data.scopes!),
                 if (missing == null)
                   const GsRow(
                       title: 'Unknown',

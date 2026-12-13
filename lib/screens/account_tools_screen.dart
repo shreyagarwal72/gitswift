@@ -7,7 +7,9 @@ import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import 'admin_screens.dart';
 import 'api_list_screen.dart';
+import 'code_search_screen.dart';
 import 'project_screen.dart';
 
 /// Account features that github.com has under Settings and your profile.
@@ -36,6 +38,15 @@ class AccountToolsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gs.l, 0, Gs.l, 40),
         children: [
+          GsGroup(children: [
+            GsRow(
+              glyph: GsGlyph.search,
+              title: 'Code search',
+              onTap: () => Navigator.push(
+                  context, gsRoute(CodeSearchScreen(github: gh))),
+            ),
+          ]),
+          const SizedBox(height: Gs.l),
           GsGroup(label: 'Work', children: [
             _tile(context, GsGlyph.work, 'Projects', ProjectsScreen(github: gh)),
             _tile(
@@ -80,7 +91,10 @@ class AccountToolsScreen extends StatelessWidget {
                 row: (c, o) => apiRow(o['login'].toString(),
                     subtitle: (o['description'] ?? '').toString(),
                     glyph: GsGlyph.person,
-                    onTap: () => openLink('https://github.com/${o['login']}')),
+                    onTap: () => Navigator.push(
+                        c,
+                        gsRoute(OrgScreen(
+                            github: gh, org: o['login'].toString())))),
               ),
             ),
             _tile(

@@ -91,4 +91,19 @@ Links wait in `main.dart` until the app is signed in and the navigator exists. G
 - `ProjectsScreen` and `ProjectScreen`: Projects (v2) grouped by Status, move items.
 - `AccountToolsScreen` (Profile, GitHub tools; `/settings` links): star lists, organizations, invitations, followers, following, blocked users, sponsoring, sponsors, emails, SSH keys, GPG keys, packages, codespaces.
 - `ApiListScreen` is the shared list: tap opens, hold deletes, plus adds. Calls live in `lib/services/github_tools.dart`.
-- No public API, so not in the app: wiki, Copilot, billing, Marketplace. These open in the browser.
+- No REST API, so not in the app: wiki, Copilot, billing, Marketplace. These open in the browser.
+
+## Added on features-v3
+| Screen | File | Entry points |
+| :--- | :--- | :--- |
+| `ReviewInboxScreen` | `lib/screens/review_screen.dart` | Home, My Work, `/pulls/review-requested` |
+| `DependabotScreen` | `lib/screens/review_screen.dart` | My Work |
+| `RulesetsScreen`, `EnvironmentsScreen` | `lib/screens/admin_screens.dart` | Repository tools |
+| `OrgScreen` | `lib/screens/admin_screens.dart` | GitHub tools, Organizations |
+| `CodeSearchScreen` | `lib/screens/code_search_screen.dart` | GitHub tools, `/search?type=code` |
+| `DiffScreen` | `lib/screens/diff_screen.dart` | Pull request header |
+| `EditorScreen`, `ConflictScreen` | `lib/screens/editor_screen.dart` | Repository tools, Edit files |
+| Command palette | `lib/screens/palette.dart` | Home "Jump to", long-press dock |
+
+Settings: build failure alerts, reduce motion. App lock also sets FLAG_SECURE.
+| `WikiScreen` (read; editing opens the browser) | `lib/screens/wiki_screen.dart` | Repository tools, `/{owner}/{repo}/wiki` |

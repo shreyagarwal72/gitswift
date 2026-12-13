@@ -11,6 +11,9 @@ class DiskCache {
   /// Oldest files are deleted once the cache grows past this.
   static const maxBytes = 30 * 1024 * 1024;
 
+  /// Saved copies older than this are not served.
+  static const maxAge = Duration(days: 7);
+
   Directory? _dir;
 
   Future<Directory> _root() async {
@@ -51,6 +54,8 @@ class DiskCache {
       final dir = await _root();
       final file = File('${dir.path}/${_name(key)}.json');
       if (!await file.exists()) return null;
+      final age = DateTime.now().difference(await file.lastModified());
+      if (age > maxAge) return null;
       return jsonDecode(await file.readAsString());
     } catch (_) {
       return null;

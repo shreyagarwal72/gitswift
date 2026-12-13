@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
+import '../services/link_router.dart';
+import '../ui/icons.dart';
+import 'review_screen.dart';
 import '../ui/components.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
@@ -40,6 +43,22 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
         child: ListView(
           padding: const EdgeInsets.all(Gs.l),
           children: [
+            GsRow(
+              card: true,
+              glyph: GsGlyph.eye,
+              title: 'Needs my review',
+              onTap: () => Navigator.push(context,
+                  gsRoute(ReviewInboxScreen(github: widget.github))),
+            ),
+            const SizedBox(height: 12),
+            GsRow(
+              card: true,
+              glyph: GsGlyph.merge,
+              title: 'Dependabot pull requests',
+              onTap: () => Navigator.push(context,
+                  gsRoute(DependabotScreen(github: widget.github))),
+            ),
+            const SizedBox(height: 12),
             _buildSection('Assigned Issues', _assignedFuture),
             const SizedBox(height: 12),
             _buildSection('Review Requests', _reviewsFuture),
@@ -80,6 +99,7 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
                         GsRow(
                           title: (item['title'] ?? '').toString(),
                           subtitle: '#${item['number']}',
+                          onTap: () => openLink(item['html_url'].toString()),
                         ),
                     ],
         );

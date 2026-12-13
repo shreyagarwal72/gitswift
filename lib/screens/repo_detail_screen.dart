@@ -142,8 +142,15 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   Future<void> _newIssue() async {
     final input = await askTitleBody(context, 'New issue');
     if (input == null || !mounted) return;
-    final ok = await runAction(
+    final ok = await runQueued(
       context,
+      'issue',
+      {
+        'owner': _owner,
+        'repo': _name,
+        'title': input.title,
+        'body': input.body,
+      },
       () => _gh.createIssue(_owner, _name, input.title, input.body),
       success: 'Issue created',
     );

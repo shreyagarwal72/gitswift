@@ -1,4 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+
+/// True while saved copies are being shown because GitHub is unreachable.
+final offlineNow = ValueNotifier<bool>(false);
 
 /// True when [e] means the device could not reach GitHub at all
 /// (airplane mode, no signal, timeout) as opposed to GitHub saying no.

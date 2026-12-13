@@ -8,17 +8,21 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/my_work_screen.dart';
 import 'screens/notifications_screen.dart';
+import 'screens/palette.dart';
 import 'screens/profile_screen.dart';
+import 'screens/review_screen.dart';
 import 'services/auth_service.dart';
 import 'services/alerts_service.dart';
 import 'services/incoming.dart';
 import 'services/link_router.dart';
 import 'screens/search_screen.dart';
+import 'services/device_prefs.dart';
 import 'services/disk_cache.dart';
 import 'services/error_log.dart';
 import 'services/offline_queue.dart';
 import 'services/update_service.dart';
 import 'widgets/lock_gate.dart';
+import 'widgets/offline_banner.dart';
 import 'services/github_service.dart';
 import 'theme/app_theme.dart';
 import 'ui/components.dart';
@@ -103,12 +107,28 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
     } else if (value == 'shortcut:notifications') {
       nav.popUntil((r) => r.isFirst);
       _router.selectTab?.call(2);
+    } else if (value == 'shortcut:reviews') {
+      nav.push(gsRoute(ReviewInboxScreen(github: github)));
+    } else if (value == 'shortcut:ci') {
+      _openPinnedCi(github);
     } else if (value == 'shortcut:my_work') {
       nav.push(gsRoute(MyWorkScreen(github: github)));
     } else if (value == 'shortcut:new_issue') {
       newIssueDialog(nav.context, github);
     } else if (value.startsWith('share:')) {
       shareSheet(nav.context, github, value.substring(6), _queueLink);
+    }
+  }
+
+  Future<void> _openPinnedCi(GitHubService github) async {
+    try {
+      final data = await github.getPinnedAndContributions();
+      final pinned = data['pinnedItems']['nodes'] as List;
+      if (pinned.isEmpty) return;
+      _queueLink(Uri.parse(
+          'https://github.com/${pinned.first['nameWithOwner']}/actions'));
+    } catch (e, stack) {
+      ErrorLog.add(e, stack);
     }
   }
 
@@ -169,6 +189,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
       if (mounted && identical(_github, github)) {
         OfflineSync.instance.attach(github, username);
         updateWidgetData(github);
+        scheduleWidgetUpdates();
       }
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -222,6 +243,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
 
   Future<void> _restoreSession() async {
     await AppTheme.load();
+    await loadReduceMotion();
     final token = await _auth.getToken();
     if (mounted) _setToken(token);
   }
@@ -230,7 +252,12 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge(
-          [AppTheme.themeMode, AppTheme.amoled, AppTheme.accent]),
+          [
+        AppTheme.themeMode,
+        AppTheme.amoled,
+        AppTheme.accent,
+        reduceMotion
+      ]),
       builder: (_, __) {
         final mode = AppTheme.themeMode.value;
         return MaterialApp(
@@ -240,12 +267,17 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: mode,
-          builder: (context, child) => SplashGate(
-            ready: !_checkingAuth,
-            onDone: _splashDone.complete,
-            child: LockGate(
-              ready: _splashDone.future,
-              child: child ?? const SizedBox.shrink(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+                disableAnimations: reduceMotion.value ||
+                    MediaQuery.of(context).disableAnimations),
+            child: SplashGate(
+              ready: !_checkingAuth,
+              onDone: _splashDone.complete,
+              child: LockGate(
+                ready: _splashDone.future,
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
           home: _checkingAuth
@@ -359,7 +391,9 @@ class _MainShellState extends State<MainShell> {
               return false;
             },
             child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
+            duration: MediaQuery.of(context).disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
             switchInCurve: Curves.easeOutCubic,
             transitionBuilder: (child, anim) => FadeTransition(
               opacity: anim,
@@ -374,6 +408,8 @@ class _MainShellState extends State<MainShell> {
             ),
           ),
           ),
+          const Positioned(
+              left: 20, right: 20, top: 0, child: OfflineBanner()),
           Positioned(
             left: 20,
             right: 20,
@@ -392,13 +428,16 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildFloatingBottomBar() {
-    return GsDock(
-      selected: _currentIndex,
-      onChanged: (i) => setState(() {
-        _currentIndex = i;
-        _dockVisible = true;
-      }),
-      onAdd: _showQuickCreate,
+    return GestureDetector(
+      onLongPress: () => showCommandPalette(context, widget.github),
+      child: GsDock(
+        selected: _currentIndex,
+        onChanged: (i) => setState(() {
+          _currentIndex = i;
+          _dockVisible = true;
+        }),
+        onAdd: _showQuickCreate,
+      ),
     );
   }
 

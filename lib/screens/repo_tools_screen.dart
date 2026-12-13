@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/github_more.dart';
 import '../services/github_service.dart';
 import '../services/github_tools.dart';
 import '../services/link_router.dart';
@@ -7,9 +8,12 @@ import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import 'admin_screens.dart';
 import 'api_list_screen.dart';
 import 'discussions_screen.dart';
+import 'editor_screen.dart';
 import 'insights_screen.dart';
+import 'wiki_screen.dart';
 
 /// Everything about a repository that github.com offers beyond browsing it:
 /// labels, branches, collaborators, Actions extras, security, insights, and
@@ -186,8 +190,19 @@ class RepoToolsScreen extends StatelessWidget {
               'Secrets',
               ApiListScreen(
                 title: 'Secrets',
-                empty:
-                    'No secrets. Secret values need encryption, so add new ones on github.com.',
+                empty: 'No secrets',
+                onAdd: (c) async {
+                  final a = await askFields(
+                      c, 'Create or update secret', ['Name', 'Value']);
+                  if (a == null ||
+                      a[0].isEmpty ||
+                      a[1].isEmpty ||
+                      !c.mounted) {
+                    return;
+                  }
+                  await runAction(c, () => gh.saveSecret(o, r, a[0], a[1]),
+                      success: 'Secret saved');
+                },
                 load: () => gh.getSecrets(o, r),
                 row: (_, s) => apiRow(s['name'].toString(),
                     subtitle: 'Updated ${shortDate(s['updated_at'])}',
@@ -292,6 +307,14 @@ class RepoToolsScreen extends StatelessWidget {
           ]),
           const SizedBox(height: Gs.l),
           GsGroup(label: 'More', children: [
+            _tile(context, GsGlyph.edit, 'Edit files',
+                EditorScreen(github: gh, owner: o, repo: r)),
+            _tile(context, GsGlyph.file, 'Wiki',
+                WikiScreen(github: gh, owner: o, repo: r)),
+            _tile(context, GsGlyph.key, 'Rulesets',
+                RulesetsScreen(github: gh, owner: o, repo: r)),
+            _tile(context, GsGlyph.release, 'Environments and deployments',
+                EnvironmentsScreen(github: gh, owner: o, repo: r)),
             _tile(context, GsGlyph.refresh, 'Insights',
                 InsightsScreen(github: gh, owner: o, repo: r)),
             _tile(context, GsGlyph.issue, 'Discussions',
@@ -451,24 +474,39 @@ class RepoToolsScreen extends StatelessWidget {
   Future<void> _pages(BuildContext context) async {
     final pages = await github.getPages(owner, repo);
     if (!context.mounted) return;
-    if (pages == null) {
-      showGsToast(context, 'GitHub Pages is not turned on for this repository.');
+    final url = (pages?['html_url'] ?? '').toString();
+    final choice = await pickOne(
+        context,
+        pages == null
+            ? 'Pages is off'
+            : 'Pages: ${pages['source']?['branch']} ${pages['source']?['path']}',
+        pages == null
+            ? ['Enable']
+            : ['Open site', 'Change source', 'Disable']);
+    if (choice == null || !context.mounted) return;
+    if (choice == 'Open site') {
+      openLink(url);
       return;
     }
-    final url = (pages['html_url'] ?? '').toString();
-    await showGsDialog<void>(
-      context,
-      title: 'GitHub Pages',
-      message: '${pages['status'] ?? 'unknown'}\n$url\n'
-          'Source: ${pages['source']?['branch'] ?? '-'} ${pages['source']?['path'] ?? ''}',
-      actions: (ctx) => [
-        GsButton('Open site', onTap: () {
-          Navigator.pop(ctx);
-          openLink(url);
-        }),
-        GsButton('Close', primary: false, onTap: () => Navigator.pop(ctx)),
-      ],
-    );
+    if (choice == 'Disable') {
+      final yes = await gsConfirm(context, 'Disable Pages for $repo?',
+          confirm: 'Disable');
+      if (!yes || !context.mounted) return;
+      await runAction(context, () => github.disablePages(owner, repo),
+          success: 'Pages disabled');
+      return;
+    }
+    final v = await askFields(
+        context, 'Pages source', ['Branch', 'Folder: / or /docs'],
+        initial: [(pages?['source']?['branch'] ?? 'main').toString(), '/']);
+    if (v == null || v[0].isEmpty || !context.mounted) return;
+    final path = v[1] == '/docs' ? '/docs' : '/';
+    await runAction(
+        context,
+        () => pages == null
+            ? github.enablePages(owner, repo, v[0], path)
+            : github.setPagesSource(owner, repo, v[0], path),
+        success: 'Saved');
   }
 
   Future<void> _rename(BuildContext context) async {

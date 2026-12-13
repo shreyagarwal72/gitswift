@@ -92,7 +92,15 @@ void newIssueDialog(BuildContext context, GitHubService github,
               error: true);
           return;
         }
-        final ok = await runAction(context,
+        final ok = await runQueued(
+            context,
+            'issue',
+            {
+              'owner': parts[0],
+              'repo': parts[1],
+              'title': title.trim(),
+              'body': text,
+            },
             () => github.createIssue(parts[0], parts[1], title.trim(), text),
             success: 'Issue created');
         if (ok && ctx.mounted) Navigator.pop(ctx);

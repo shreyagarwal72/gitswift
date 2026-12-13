@@ -30,6 +30,9 @@ enum GhKind {
   insights,
   tools,
   account,
+  reviews,
+  codeSearch,
+  wiki,
   unsupported,
 }
 
@@ -106,8 +109,15 @@ GhTarget? parseGithubUrl(Uri uri, {Set<String> extraHosts = const {}}) {
   final first = segs.first;
   if (_reserved.contains(first.toLowerCase())) {
     switch (first.toLowerCase()) {
+      case 'pulls':
+        return segs.length > 1 && segs[1] == 'review-requested'
+            ? GhTarget(GhKind.reviews, uri)
+            : GhTarget(GhKind.unsupported, uri);
       case 'search':
         final q = uri.queryParameters['q'] ?? '';
+        if (uri.queryParameters['type'] == 'code') {
+          return GhTarget(GhKind.codeSearch, uri, query: q);
+        }
         return q.isEmpty
             ? GhTarget(GhKind.unsupported, uri)
             : GhTarget(GhKind.search, uri, query: q);
@@ -181,6 +191,8 @@ GhTarget? parseGithubUrl(Uri uri, {Set<String> extraHosts = const {}}) {
       return d != null
           ? make(GhKind.discussion, number: d)
           : make(GhKind.discussions);
+    case 'wiki':
+      return make(GhKind.wiki, path: rest.isEmpty ? '' : rest.first);
     case 'pulse':
     case 'graphs':
     case 'network':
