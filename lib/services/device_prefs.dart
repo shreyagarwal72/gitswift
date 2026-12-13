@@ -16,10 +16,30 @@ Future<void> setCommitLinePull(bool on) async {
   await _storage.write(key: _pullKey, value: '$on');
 }
 
+/// Buzz after a successful star, merge or commit. On unless turned off.
+final haptics = ValueNotifier<bool>(true);
+const _hapticsKey = 'gitswift_haptics';
+
+Future<void> setHaptics(bool on) async {
+  haptics.value = on;
+  await _storage.write(key: _hapticsKey, value: '$on');
+}
+
+/// Runs [feedback] unless Haptics is off.
+void buzz(Future<void> Function() feedback) {
+  if (haptics.value) feedback();
+}
+
+/// Call only once the server has accepted the write.
+void successBuzz() {
+  if (haptics.value) HapticFeedback.mediumImpact();
+}
+
 Future<void> loadReduceMotion() async {
   try {
     reduceMotion.value = await _storage.read(key: _motionKey) == 'true';
     commitLinePull.value = await _storage.read(key: _pullKey) == 'true';
+    haptics.value = await _storage.read(key: _hapticsKey) != 'false';
   } catch (_) {}
 }
 

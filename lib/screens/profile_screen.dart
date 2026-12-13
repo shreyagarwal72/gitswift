@@ -243,6 +243,7 @@ class ProfileScreen extends StatelessWidget {
                       const AppPinRow(),
                       const ReduceMotionToggle(),
                       const PullStyleToggle(),
+                      const HapticsToggle(),
                       const SyncStatusRow(),
                       const OfflineCacheRow(),
                       UpdateRow(github: github),

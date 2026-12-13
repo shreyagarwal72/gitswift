@@ -1,3 +1,4 @@
+import '../ui/code_theme.dart';
 import '../ui/merge_celebration.dart';
 import 'package:flutter/widgets.dart';
 import '../ui/colors.dart';
@@ -840,20 +841,13 @@ class _DiffFileState extends State<_DiffFile>
           child: Container(
             color: widget.drafted.contains(
                     _PrDetailScreenState._key(path, l.line ?? -1, l.side))
-                ? g.muted.withValues(alpha: 0.2)
+                ? CodeColors.of(context).picked
                 : null,
             padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Text(
-              l.text,
-              style: g.code.copyWith(
-                fontSize: Gs.fsCode,
-                color: l.text.startsWith('+')
-                    ? Gs.success
-                    : l.text.startsWith('-')
-                        ? Gs.danger
-                        : g.muted,
-              ),
-            ),
+            child: DiffText(l.text, path,
+                tint: !widget.drafted.contains(
+                    _PrDetailScreenState._key(path, l.line ?? -1, l.side)),
+                style: g.code.copyWith(fontSize: Gs.fsCode)),
           ),
         ),
     ];

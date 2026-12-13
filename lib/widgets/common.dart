@@ -1,3 +1,4 @@
+import '../services/device_prefs.dart';
 import 'package:dio/dio.dart';
 import '../services/offline_queue.dart';
 import '../services/error_log.dart';
@@ -27,9 +28,11 @@ Future<bool> runAction(
   BuildContext context,
   Future<void> Function() action, {
   String? success,
+  bool buzz = false,
 }) async {
   try {
     await action();
+    if (buzz) successBuzz();
     if (success != null) {
       showGsToast(context, success);
     }
@@ -57,7 +60,10 @@ Future<bool> runQueued(
   if (ok && context.mounted) {
     if (queued) {
       showGsToast(context, 'Offline: saved, will sync when you are back online');
-    } else if (success != null) {
+    } else {
+      if (type == 'star' && payload['star'] == true) successBuzz();
+    }
+    if (!queued && success != null) {
       showGsToast(context, success);
     }
   }

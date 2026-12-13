@@ -90,6 +90,7 @@ class _UploadScreenState extends State<UploadScreen> {
           if (mounted) setState(() => _done = n);
         },
       ),
+      buzz: true,
       success: 'Committed',
     );
     if (!mounted) return;

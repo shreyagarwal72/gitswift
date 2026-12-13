@@ -1,3 +1,4 @@
+import '../services/device_prefs.dart';
 import 'package:flutter/material.dart';
 import '../ui/readme_view.dart';
 import 'package:flutter/services.dart';
@@ -115,6 +116,7 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
         sha: _sha!,
         branch: widget.branch,
       );
+      successBuzz();
       _sha = newSha;
       _saved = _editorController.text;
       if (mounted) {
@@ -149,6 +151,7 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
         message: 'Delete ${widget.fileName} via GitSwift',
       ),
       success: 'File deleted',
+      buzz: true,
     );
     if (ok && mounted) Navigator.pop(context);
   }
@@ -339,6 +342,7 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
                 : CodeView(
                     key: ValueKey(currentText),
                     lines: lines,
+                    fileName: widget.fileName,
                     picked: _picked,
                     onPickLine: _pickLine,
                   ),

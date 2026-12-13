@@ -1,4 +1,5 @@
-import 'package:flutter/widgets.dart';
+import '../services/device_prefs.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'octo_state.dart';
 import 'tokens.dart';
@@ -12,7 +13,7 @@ void showMergeCelebration(BuildContext context, {String title = 'Merged!'}) {
     builder: (_) => _Celebration(title: title, onDone: () => entry.remove()),
   );
   overlay.insert(entry);
-  HapticFeedback.heavyImpact();
+  if (haptics.value) HapticFeedback.heavyImpact();
 }
 
 class _Celebration extends StatefulWidget {
@@ -91,7 +92,7 @@ class _CelebrationState extends State<_Celebration>
                   widget.title,
                   style: g.title.copyWith(
                     fontSize: Gs.fsDisplay,
-                    color: const Color(0xFFFFFFFF),
+                    color: Colors.white,
                     decoration: TextDecoration.none,
                   ),
                 ),

@@ -1,3 +1,4 @@
+import '../services/device_prefs.dart';
 import 'octo_state.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -31,7 +32,7 @@ class _PressableState extends State<Pressable> {
           onTap: widget.onTap == null
               ? null
               : () {
-                  HapticFeedback.selectionClick();
+                  buzz(HapticFeedback.selectionClick);
                   widget.onTap!();
                 },
           child: AnimatedScale(
@@ -443,8 +444,9 @@ Future<T?> showGsSheet<T>(BuildContext context, Widget child,
       ),
     );
 
-/// Rotating commit-dot spinner in the accent colour (replaces the Material
-/// CircularProgressIndicator).
+/// Commit-line loader: commits light up one by one along a branch.
+/// Three commits when small; four and a side branch from size 28 up.
+/// All lit and still when animations are turned off.
 class GsSpinner extends StatefulWidget {
   final double size;
   final Color? color;
@@ -458,8 +460,19 @@ class _GsSpinnerState extends State<GsSpinner>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..repeat();
+    duration: const Duration(milliseconds: 1200),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.of(context).disableAnimations) {
+      _c.stop();
+      _c.value = 1;
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -470,36 +483,53 @@ class _GsSpinnerState extends State<GsSpinner>
   @override
   Widget build(BuildContext context) => Semantics(
         label: 'Loading',
-        child: RotationTransition(
-          turns: _c,
-          child: CustomPaint(
-            size: Size.square(widget.size),
-            painter: _SpinnerPainter(widget.color ?? Gs.accent),
-          ),
+        child: CustomPaint(
+          size: Size.square(widget.size),
+          painter: _CommitLinePainter(_c, widget.color ?? Gs.accent),
         ),
       );
 }
 
-class _SpinnerPainter extends CustomPainter {
+class _CommitLinePainter extends CustomPainter {
+  final Animation<double> t;
   final Color color;
-  _SpinnerPainter(this.color);
+  _CommitLinePainter(this.t, this.color) : super(repaint: t);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final dot = size.width * 0.1;
-    final r = size.width / 2 - dot;
-    for (var i = 0; i < 6; i++) {
-      final a = i * 1.0472;
+    final w = size.width;
+    final large = w >= 28;
+    final count = large ? 4 : 3;
+    final r = w * (large ? 0.09 : 0.13);
+    final dim = color.withValues(alpha: 0.28);
+    final y = size.height * (large ? 0.62 : 0.5);
+    double x(int i) => r + i * (w - 2 * r) / (count - 1);
+    // One extra beat so the full line is seen before it restarts.
+    final lit = t.value >= 1 ? count : (t.value * (count + 1)).floor();
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1.5, w * 0.07);
+    for (var i = 1; i < count; i++) {
+      canvas.drawLine(Offset(x(i - 1), y), Offset(x(i), y),
+          line..color = i < lit ? color : dim);
+    }
+    if (large) {
+      final top = Offset(x(2), size.height * 0.24);
+      canvas.drawPath(
+          Path()
+            ..moveTo(x(1), y)
+            ..quadraticBezierTo(x(1), top.dy, top.dx, top.dy),
+          line..color = lit > 2 ? color : dim);
+      canvas.drawCircle(top, r, Paint()..color = lit > 2 ? color : dim);
+    }
+    for (var i = 0; i < count; i++) {
       canvas.drawCircle(
-        size.center(Offset.zero) + Offset(math.cos(a), math.sin(a)) * r,
-        dot * (0.4 + i * 0.12),
-        Paint()..color = color.withValues(alpha: 0.25 + i * 0.15),
-      );
+          Offset(x(i), y), r, Paint()..color = i < lit ? color : dim);
     }
   }
 
   @override
-  bool shouldRepaint(_SpinnerPainter old) => old.color != color;
+  bool shouldRepaint(_CommitLinePainter old) => old.color != color;
 }
 
 /// Rounded search box: magnifier, text field and submit/change callbacks.

@@ -1,3 +1,4 @@
+import 'code_theme.dart';
 import '../theme/app_theme.dart';
 import '../services/link_router.dart';
 import 'package:flutter/material.dart';
@@ -152,6 +153,42 @@ class _ImageZoomScreen extends StatelessWidget {
   }
 }
 
+class _CodeBlock extends StatelessWidget {
+  final String source;
+  final String language;
+  const _CodeBlock(this.source, this.language);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = CodeColors.of(context);
+    final lines = source.trimRight().split('\n');
+    final tokens = tokenize(lines, languageOf('x.$language'));
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: Gs.s),
+      padding: const EdgeInsets.all(Gs.m),
+      decoration: BoxDecoration(
+          color: colors.background, borderRadius: BorderRadius.circular(12)),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Text.rich(
+          TextSpan(children: [
+            for (var i = 0; i < lines.length; i++) ...[
+              if (i > 0) const TextSpan(text: '\n'),
+              codeSpan(lines[i], tokens[i], colors),
+            ],
+          ]),
+          style: TextStyle(
+              fontFamily: AppTheme.monoFont,
+              fontSize: Gs.fsSub,
+              height: 1.5,
+              color: colors.plain),
+        ),
+      ),
+    );
+  }
+}
+
 class ReadmeView extends StatelessWidget {
   final String markdown;
   final String owner;
@@ -198,6 +235,14 @@ class ReadmeView extends StatelessWidget {
         'https://raw.githubusercontent.com/$owner/$repo/$branch/',
       ),
       factoryBuilder: () => _AuthWidgetFactory(token),
+      customWidgetBuilder: (element) {
+        if (element.localName != 'pre') return null;
+        final classes = element.children.isEmpty
+            ? element.className
+            : element.children.first.className;
+        final name = RegExp(r'language-([\w+#-]+)').firstMatch(classes)?.group(1);
+        return _CodeBlock(element.text.replaceAll('\t', '    '), name ?? 'txt');
+      },
       textStyle: TextStyle(
         color: isDark ? Colors.white : Gs.obsidian,
         fontSize: Gs.fsBody,

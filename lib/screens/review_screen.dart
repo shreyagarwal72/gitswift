@@ -1,3 +1,4 @@
+import '../services/device_prefs.dart';
 import '../ui/merge_celebration.dart';
 import 'package:flutter/widgets.dart';
 import '../ui/motion.dart';
@@ -156,6 +157,7 @@ class _DependabotScreenState extends State<DependabotScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     showGsToast(context, 'Merged $done, failed $failed', error: failed > 0);
+    if (done > 0 && failed > 0) successBuzz();
     if (done > 0 && failed == 0) {
       showMergeCelebration(context, title: 'Merged $done!');
     }

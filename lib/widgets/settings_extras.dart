@@ -229,6 +229,21 @@ class ReduceMotionToggle extends StatelessWidget {
       );
 }
 
+class HapticsToggle extends StatelessWidget {
+  const HapticsToggle({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: haptics,
+        builder: (_, on, __) => GsToggleRow(
+          glyph: GsGlyph.checkCircle,
+          title: 'Haptics',
+          value: on,
+          onChanged: setHaptics,
+        ),
+      );
+}
+
 class PullStyleToggle extends StatelessWidget {
   const PullStyleToggle({super.key});
 

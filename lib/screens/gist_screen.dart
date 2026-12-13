@@ -33,7 +33,7 @@ class _GistScreenState extends State<GistScreen> {
             label: 'Star gist',
             onTap: () => runAction(
                 context, () => widget.github.starGist(widget.id, true),
-                success: 'Starred')),
+                success: 'Starred', buzz: true)),
         GsIconButton(GsGlyph.trash,
             label: 'Delete gist',
             onTap: () async {

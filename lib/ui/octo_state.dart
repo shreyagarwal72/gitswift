@@ -1,8 +1,8 @@
 import 'dart:math' as math;
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'tokens.dart';
 
-enum OctoMood { sleeping, searching, empty, broken, offline, cheering }
+enum OctoMood { sleeping, searching, empty, broken, offline, cheering, calm }
 
 /// Picks a mood from the message shown with it.
 OctoMood octoMoodFor(String message) {
@@ -139,7 +139,7 @@ class _Painter extends CustomPainter {
       for (final x in const [78.0, 122.0]) {
         canvas.drawOval(
             Rect.fromCenter(center: Offset(x, 105), width: 30, height: 34),
-            fill..color = const Color(0xFFFFFFFF));
+            fill..color = Colors.white);
         canvas.drawCircle(Offset(x + dx, 105 + dy), 7, fill..color = _dark);
       }
     }
@@ -161,6 +161,8 @@ class _Painter extends CustomPainter {
                 ..quadraticBezierTo(x + 12, 92, x + 24, 110),
               stroke(_dark, 6));
         }
+      case OctoMood.calm:
+        eyes(0, wave * 3);
       case OctoMood.searching:
         eyes(wave * 6, 3);
       case OctoMood.empty:
@@ -178,6 +180,8 @@ class _Painter extends CustomPainter {
     canvas.restore();
 
     switch (mood) {
+      case OctoMood.calm:
+        break;
       case OctoMood.cheering:
         for (final p in const [
           Offset(24, 30), Offset(176, 34), Offset(50, 14), Offset(155, 12),
@@ -203,7 +207,7 @@ class _Painter extends CustomPainter {
         canvas.drawRect(const Rect.fromLTRB(68, 148, 132, 188),
             fill..color = _dark);
         canvas.drawRect(
-            const Rect.fromLTRB(68, 148, 132, 188), stroke(const Color(0xFFFFFFFF), 5));
+            const Rect.fromLTRB(68, 148, 132, 188), stroke(Colors.white, 5));
         seg(68, 148, 52, 134 + wave * 4, ink, 5);
         seg(132, 148, 148, 134 + wave * 4, ink, 5);
       case OctoMood.broken:

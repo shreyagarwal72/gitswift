@@ -1,3 +1,4 @@
+import '../ui/code_theme.dart';
 import 'package:flutter/widgets.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
@@ -69,21 +70,19 @@ class DiffScreen extends StatefulWidget {
 class _DiffScreenState extends State<DiffScreen> {
   late int _index = widget.initial;
 
-  Widget _line(Gs g, List<Piece>? pieces, Color color, String sign) {
+  Widget _line(Gs g, List<Piece>? pieces, String path, String sign) {
     if (pieces == null) return const SizedBox.shrink();
     final changed = pieces.any((p) => p.changed);
-    return Text.rich(
-      TextSpan(children: [
-        TextSpan(text: changed ? sign : ' '),
-        for (final p in pieces)
-          TextSpan(
-              text: p.text,
-              style: p.changed
-                  ? TextStyle(backgroundColor: color.withValues(alpha: 0.3))
-                  : null),
-      ]),
-      style: g.code.copyWith(fontSize: Gs.fsCode, color: changed ? color : null),
-    );
+    final kind = changed ? sign : ' ';
+    final text = pieces.map((p) => p.text).join();
+    var at = 1;
+    final marks = <(int, int)>[];
+    for (final p in pieces) {
+      if (p.changed) marks.add((at, at + p.text.length));
+      at += p.text.length;
+    }
+    return DiffText('$kind$text', path,
+        marks: marks, style: g.code.copyWith(fontSize: Gs.fsCode));
   }
 
   @override
@@ -93,7 +92,7 @@ class _DiffScreenState extends State<DiffScreen> {
         MediaQuery.of(context).orientation == Orientation.landscape;
     final file = widget.files[_index];
     final rows = _rows((file['patch'] ?? '').toString());
-    const green = Gs.success;
+    final path = file['filename'].toString();
     return GsScaffold(
       title: '${_index + 1} of ${widget.files.length}',
       actions: [
@@ -118,15 +117,15 @@ class _DiffScreenState extends State<DiffScreen> {
                 Text(r.header!, style: g.code.copyWith(color: g.muted))
               else if (wide)
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: _line(g, r.left, Gs.danger, '-')),
+                  Expanded(child: _line(g, r.left, path, '-')),
                   const SizedBox(width: Gs.s),
-                  Expanded(child: _line(g, r.right, green, '+')),
+                  Expanded(child: _line(g, r.right, path, '+')),
                 ])
               else if (identical(r.left, r.right))
-                _line(g, r.left, g.muted, ' ')
+                _line(g, r.left, path, ' ')
               else ...[
-                if (r.left != null) _line(g, r.left, Gs.danger, '-'),
-                if (r.right != null) _line(g, r.right, green, '+'),
+                if (r.left != null) _line(g, r.left, path, '-'),
+                if (r.right != null) _line(g, r.right, path, '+'),
               ],
         ],
       ),

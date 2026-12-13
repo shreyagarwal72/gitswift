@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import '../services/device_prefs.dart';
 import 'icons.dart';
-import 'octo_mascot.dart';
 import 'tokens.dart';
 
 /// Octo Pull: custom pull-to-refresh. The child must be scrollable.
@@ -58,7 +57,7 @@ class _GsRefreshState extends State<GsRefresh>
 
   void _move(double by) {
     final next = (_pull + by).clamp(0.0, _max).toDouble();
-    if (_pull < _trigger && next >= _trigger) HapticFeedback.mediumImpact();
+    if (_pull < _trigger && next >= _trigger) buzz(HapticFeedback.mediumImpact);
     setState(() {
       _pull = next;
       _phase = next > 0 ? _Phase.pull : _Phase.idle;
@@ -78,7 +77,7 @@ class _GsRefreshState extends State<GsRefresh>
       _pull = _hold;
       _phase = _Phase.loading;
     });
-    _spin.repeat();
+    if (!MediaQuery.of(context).disableAnimations) _spin.repeat();
     try {
       await Future.wait<void>([
         widget.onRefresh(),
@@ -102,6 +101,7 @@ class _GsRefreshState extends State<GsRefresh>
   @override
   Widget build(BuildContext context) {
     final dragging = _phase == _Phase.pull;
+    final still = MediaQuery.of(context).disableAnimations;
     return NotificationListener<OverscrollIndicatorNotification>(
         onNotification: (n) {
           if (n.leading) n.disallowIndicator();
@@ -111,7 +111,9 @@ class _GsRefreshState extends State<GsRefresh>
           onNotification: _onScroll,
           child: TweenAnimationBuilder<double>(
             tween: Tween(end: _pull),
-            duration: dragging ? Duration.zero : const Duration(milliseconds: 260),
+            duration: dragging || still
+                ? Duration.zero
+                : const Duration(milliseconds: 260),
             curve: Curves.easeOutCubic,
             child: widget.child,
             builder: (context, offset, child) => ClipRect(
@@ -156,35 +158,73 @@ class _GsRefreshState extends State<GsRefresh>
                           Gs.accent),
                     )
                   : Opacity(
-                  opacity: t,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      if (_phase == _Phase.loading)
-                        RotationTransition(
-                          turns: _spin,
-                          child: CustomPaint(
-                              size: const Size.square(72),
-                              painter: _OrbitPainter(Gs.accent)),
-                        ),
-                      // Stretches with the drag.
-                      Transform.scale(
-                        scaleX: 0.7 + 0.3 * t,
-                        scaleY: 0.5 + 0.5 * t + (offset > _trigger ? 0.08 : 0),
-                        child: GsOctoMascot(
-                          size: 56,
-                          style: Gs.of(context).dark
-                              ? OctoStyle.onDark
-                              : OctoStyle.onLight,
+                      opacity: t,
+                      // Follows the finger, then springs back on release.
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(
+                            end: _phase == _Phase.pull ? _pull / _max : 0.25),
+                        duration: _phase == _Phase.pull ||
+                                MediaQuery.of(context).disableAnimations
+                            ? Duration.zero
+                            : const Duration(milliseconds: 500),
+                        curve: Curves.elasticOut,
+                        builder: (_, stretch, __) => CustomPaint(
+                          size: const Size(72, 76),
+                          painter: _PullOctoPainter(stretch, _spin,
+                              _phase == _Phase.loading, Gs.accent),
                         ),
                       ),
-                    ],
-                  ),
-                ),
+                    ),
         ),
       ),
     );
   }
+}
+
+/// Octopus whose tentacles lengthen with the pull and wiggle while loading.
+class _PullOctoPainter extends CustomPainter {
+  final double stretch;
+  final Animation<double> spin;
+  final bool loading;
+  final Color color;
+  _PullOctoPainter(this.stretch, this.spin, this.loading, this.color)
+      : super(repaint: spin);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final length = 12 + 30 * stretch.clamp(0.0, 1.2);
+    final arm = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 5;
+    for (var i = -2; i <= 2; i++) {
+      final wiggle = loading
+          ? math.sin(spin.value * math.pi * 4 + i * 1.3) * 5
+          : 0.0;
+      final x = cx + i * 7.0;
+      canvas.drawPath(
+          Path()
+            ..moveTo(x, 30)
+            ..quadraticBezierTo(x + i * 3 - wiggle, 30 + length * 0.6,
+                x + i * 6 + wiggle, 30 + length - i.abs() * 2),
+          arm);
+    }
+    canvas.drawOval(
+        Rect.fromCenter(center: Offset(cx, 20), width: 40, height: 36),
+        Paint()..color = color);
+    for (final dx in const [-8.0, 8.0]) {
+      canvas.drawCircle(
+          Offset(cx + dx, 23), 5.5, Paint()..color = const Color(0xFFFFFFFF));
+      canvas.drawCircle(
+          Offset(cx + dx, 24), 2.5, Paint()..color = const Color(0xFF121212));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PullOctoPainter old) =>
+      old.stretch != stretch || old.loading != loading || old.color != color;
 }
 
 /// Commits appear as the pull grows; while loading a merge branch pulses.
@@ -220,27 +260,6 @@ class _CommitPainter extends CustomPainter {
   @override
   bool shouldRepaint(_CommitPainter old) =>
       old.pulled != pulled || old.color != color;
-}
-
-class _OrbitPainter extends CustomPainter {
-  final Color color;
-  _OrbitPainter(this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = size.width / 2 - 3;
-    for (var i = 0; i < 8; i++) {
-      final a = i * math.pi / 4;
-      canvas.drawCircle(
-        size.center(Offset.zero) + Offset(math.cos(a), math.sin(a)) * r,
-        1.2 + i * 0.3,
-        Paint()..color = color,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_OrbitPainter old) => old.color != color;
 }
 
 /// Contribution-graph progress. A null [value] shows a travelling wave.
@@ -450,7 +469,7 @@ class _GsLanguageBarState extends State<GsLanguageBar> {
   Widget build(BuildContext context) {
     final g = Gs.of(context);
     void pick(int i) {
-      HapticFeedback.selectionClick();
+      buzz(HapticFeedback.selectionClick);
       setState(() => _picked = i);
     }
 
@@ -513,7 +532,6 @@ class _GsHoldButtonState extends State<GsHoldButton>
       vsync: this, duration: const Duration(milliseconds: 1100))
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed) {
-        HapticFeedback.heavyImpact();
         widget.onConfirmed();
       }
     });
@@ -600,7 +618,7 @@ class _GsSwipeRowState extends State<GsSwipeRow> {
         widget.onSwipeLeft == null ? 0.0 : -140.0,
         widget.onSwipeRight == null ? 0.0 : 140.0).toDouble();
     if (_dx.abs() < _trigger && next.abs() >= _trigger) {
-      HapticFeedback.mediumImpact();
+      buzz(HapticFeedback.mediumImpact);
     }
     setState(() => _dx = next);
   }
@@ -666,7 +684,7 @@ class GsRadialMenu extends StatelessWidget {
   const GsRadialMenu({super.key, required this.child, required this.actions});
 
   Future<void> _open(BuildContext context, Offset at) async {
-    HapticFeedback.mediumImpact();
+    buzz(HapticFeedback.mediumImpact);
     final picked = await showGeneralDialog<int>(
       context: context,
       barrierDismissible: true,

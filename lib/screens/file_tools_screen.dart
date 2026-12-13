@@ -1,3 +1,4 @@
+import '../ui/code_theme.dart';
 import 'package:flutter/widgets.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
@@ -231,17 +232,8 @@ class _DiffScreenState extends State<_DiffScreen> {
     return _listScreen<DiffLine>(
       'Changes',
       _diff,
-      (context, l) => Text(
-        l.text,
-        style: g.code.copyWith(
-          fontSize: Gs.fsCode,
-          color: l.text.startsWith('+')
-              ? Gs.success
-              : l.text.startsWith('-')
-                  ? Gs.danger
-                  : g.muted,
-        ),
-      ),
+      (context, l) => DiffText(l.text, widget.file.path,
+          style: g.code.copyWith(fontSize: Gs.fsCode)),
     );
   }
 }

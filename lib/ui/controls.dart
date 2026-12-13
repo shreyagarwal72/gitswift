@@ -1,3 +1,4 @@
+import '../services/device_prefs.dart';
 import '../theme/app_theme.dart';
 import 'package:flutter/widgets.dart';
 import 'colors.dart';
@@ -39,7 +40,7 @@ class _GsToggleState extends State<GsToggle> {
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
         onTap: () {
-          HapticFeedback.lightImpact();
+          buzz(HapticFeedback.lightImpact);
           widget.onChanged(!widget.value);
         },
         child: AnimatedContainer(
@@ -208,7 +209,7 @@ class GsSegmented extends StatelessWidget {
                       behavior: HitTestBehavior.opaque,
                       onTap: () {
                         if (i == selectedIndex) return;
-                        HapticFeedback.selectionClick();
+                        buzz(HapticFeedback.selectionClick);
                         onChanged(i);
                       },
                       child: Center(
@@ -290,7 +291,7 @@ class _GsSliderState extends State<GsSlider> {
           void update(double dx) {
             final next = _snap(dx / width);
             if (widget.divisions != null && next != widget.value) {
-              HapticFeedback.selectionClick();
+              buzz(HapticFeedback.selectionClick);
             }
             widget.onChanged(next);
           }

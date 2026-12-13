@@ -1,3 +1,4 @@
+import '../ui/code_theme.dart';
 import 'package:flutter/material.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
@@ -137,15 +138,7 @@ class _CommitScreenState extends State<CommitScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         for (final l in parsePatch(patch))
-                          Container(
-                            color: l.text.startsWith('+')
-                                ? const Color(0x2A3FB950)
-                                : l.text.startsWith('-')
-                                    ? const Color(0x2AD92D20)
-                                    : null,
-                            child: Text(l.text.isEmpty ? ' ' : l.text,
-                                style: g.code),
-                          ),
+                          DiffText(l.text.isEmpty ? ' ' : l.text, name, style: g.code),
                       ],
                     ),
                   ),

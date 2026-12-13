@@ -137,7 +137,8 @@ class _EditorScreenState extends State<EditorScreen> {
                   e.key: utf8.encode(e.value.text)
               },
             ),
-        success: 'Committed');
+        buzz: true,
+      success: 'Committed');
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) Navigator.pop(context);

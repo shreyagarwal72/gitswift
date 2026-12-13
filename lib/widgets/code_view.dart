@@ -1,3 +1,4 @@
+import '../ui/code_theme.dart';
 import '../theme/app_theme.dart';
 import 'package:flutter/widgets.dart';
 import '../ui/components.dart';
@@ -13,11 +14,15 @@ class CodeView extends StatefulWidget {
   final bool Function(int line) picked;
   final ValueChanged<int> onPickLine;
 
+  /// File name, used to pick the syntax rules.
+  final String fileName;
+
   const CodeView({
     super.key,
     required this.lines,
     required this.picked,
     required this.onPickLine,
+    this.fileName = '',
   });
 
   @override
@@ -36,6 +41,9 @@ class _CodeViewState extends State<CodeView> {
   ];
   late final int _longest =
       _shown.fold(0, (w, line) => columnsOf(line) > w ? columnsOf(line) : w);
+
+  late final List<List<CodeToken>> _tokens =
+      tokenize(_shown, languageOf(widget.fileName));
 
   /// Filled during build; used to jump to a match.
   List<double> _offsets = const [];
@@ -91,6 +99,7 @@ class _CodeViewState extends State<CodeView> {
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
+    final code = CodeColors.of(context);
     final scaler = MediaQuery.textScalerOf(context);
     final style = g.code.copyWith(fontSize: _size, height: 1.5);
     final strut = StrutStyle(
@@ -191,7 +200,8 @@ class _CodeViewState extends State<CodeView> {
                           ),
                         ),
                         Expanded(
-                          child: Text(rows[i].join('\n'),
+                          child: Text.rich(
+                              codeSpan(_shown[i], _tokens[i], code, rows[i]),
                               softWrap: false,
                               strutStyle: strut,
                               style: style),

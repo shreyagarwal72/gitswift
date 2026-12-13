@@ -1,6 +1,6 @@
+import 'octo_state.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'components.dart';
 import 'header.dart';
 import 'tokens.dart';
@@ -140,6 +140,17 @@ Future<bool> gsConfirm(
     ) ??
     false;
 
+/// Cheers only when something was done; other notices get a calm octopus.
+OctoMood _toastMood(String message) {
+  final m = message.toLowerCase();
+  if (m.startsWith('offline')) return OctoMood.calm;
+  return RegExp(r'starred|committed|saved|merged|copied|enabled|deleted|'
+              r'restored|cleared|removed|up to date|hidden')
+          .hasMatch(m)
+      ? OctoMood.cheering
+      : OctoMood.calm;
+}
+
 OverlayEntry? _toast;
 Timer? _toastTimer;
 VoidCallback? _toastExpire;
@@ -158,7 +169,6 @@ void showGsToast(BuildContext context, String message,
     onExpire?.call();
     return;
   }
-  HapticFeedback.lightImpact();
   _toastTimer?.cancel();
   _toast?.remove();
   _toast = null;
@@ -185,7 +195,9 @@ void showGsToast(BuildContext context, String message,
         top: MediaQuery.of(ctx).padding.top + 72,
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 280),
+          duration: MediaQuery.of(ctx).disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 280),
           curve: Curves.easeOutBack,
           builder: (_, v, child) => Transform.translate(
               offset: Offset(0, -24 * (1 - v)), child: child),
@@ -208,6 +220,18 @@ void showGsToast(BuildContext context, String message,
                   ],
                 ),
                 child: Row(children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    padding: const EdgeInsets.all(3),
+                    decoration:
+                        BoxDecoration(color: g.surface, shape: BoxShape.circle),
+                    child: GsOctoState(
+                        error ? OctoMood.broken : _toastMood(message),
+                        key: ValueKey('$error $message'),
+                        size: 34),
+                  ),
+                  const SizedBox(width: Gs.s),
                   Expanded(
                     child: Text(message,
                         maxLines: 3,

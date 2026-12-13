@@ -1,3 +1,4 @@
+import 'device_prefs.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
@@ -231,6 +232,7 @@ class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
         final owner = p['owner'] as String, repo = p['repo'] as String;
         if (p['star'] == true) {
           await gh.starRepo(owner, repo);
+          successBuzz();
         } else {
           await gh.unstarRepo(owner, repo);
         }
