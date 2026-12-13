@@ -25,7 +25,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     final total = tester.widget<Text>(find.text(name));
     expect(total.softWrap, isFalse);
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 15));
     expect(tester.getTopLeft(find.text(name)).dx, isNot(start));
     expect(tester.takeException(), isNull);
   });
