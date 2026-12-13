@@ -9,6 +9,7 @@ import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/home_edit.dart';
 import '../widgets/home_feed.dart';
+import 'api_list_screen.dart';
 import 'home_lists.dart';
 import 'my_work_screen.dart';
 import 'notifications_screen.dart';
@@ -284,12 +285,28 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildShortcuts(Gs g) {
     final items = <(String, GsGlyph, VoidCallback)>[
       (
-        'Issues',
-        GsGlyph.issue,
-        () => _open(issueList(widget.github,
-            title: 'Assigned issues',
-            query: assignedQuery,
-            glyph: GsGlyph.issue)),
+        'Starred',
+        GsGlyph.star,
+        () => _open(ApiListScreen(
+          title: 'Starred repositories',
+          empty: 'No starred repositories yet',
+          load: () async {
+            final repos = await widget.github.getStarred();
+            return [
+              for (final r in repos)
+                (
+                  title: (r['full_name'] ?? r['name'] ?? '').toString(),
+                  subtitle: (r['description'] ?? 'No description').toString(),
+                  meta: '${r['language'] ?? 'Code'} • ★ ${r['stargazers_count'] ?? 0}',
+                  glyph: GsGlyph.star,
+                  onTap: () => _open(RepoDetailScreen(
+                    github: widget.github,
+                    repo: RepoItem.fromJson(r),
+                  )),
+                ),
+            ];
+          },
+        )),
       ),
       (
         'My PRs',
