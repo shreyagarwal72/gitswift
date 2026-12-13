@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'tokens.dart';
 
-enum OctoMood { sleeping, searching, empty, broken, offline }
+enum OctoMood { sleeping, searching, empty, broken, offline, cheering }
 
 /// Picks a mood from the message shown with it.
 OctoMood octoMoodFor(String message) {
@@ -107,7 +107,9 @@ class _Painter extends CustomPainter {
     for (var i = 0; i < arms.length; i++) {
       final a = arms[i];
       final dy = math.sin(t.value * math.pi * 6 + i) * 4 - math.sin(i * 1.0) * 4;
-      final end = Offset(a[6], a[7] + dy);
+      // Cheering lifts the outer arms.
+      final lift = mood == OctoMood.cheering && (i == 0 || i == 4) ? 75.0 : 0.0;
+      final end = Offset(a[6], a[7] + dy - lift);
       canvas.drawPath(
           Path()
             ..moveTo(a[0], a[1])
@@ -151,6 +153,14 @@ class _Painter extends CustomPainter {
                 ..quadraticBezierTo(x + 12, 118, x + 24, 105),
               stroke(_dark, 5));
         }
+      case OctoMood.cheering:
+        for (final x in const [66.0, 110.0]) {
+          canvas.drawPath(
+              Path()
+                ..moveTo(x, 110)
+                ..quadraticBezierTo(x + 12, 92, x + 24, 110),
+              stroke(_dark, 6));
+        }
       case OctoMood.searching:
         eyes(wave * 6, 3);
       case OctoMood.empty:
@@ -168,6 +178,13 @@ class _Painter extends CustomPainter {
     canvas.restore();
 
     switch (mood) {
+      case OctoMood.cheering:
+        for (final p in const [
+          Offset(24, 30), Offset(176, 34), Offset(50, 14), Offset(155, 12),
+        ]) {
+          canvas.drawCircle(
+              p.translate(0, wave * 5), 5, stroke(accent, 4));
+        }
       case OctoMood.sleeping:
         void z(double x, double y, double s) => canvas.drawPath(
             Path()

@@ -1,3 +1,4 @@
+import '../ui/merge_celebration.dart';
 import 'package:flutter/widgets.dart';
 import '../ui/colors.dart';
 import '../ui/motion.dart';
@@ -212,7 +213,7 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
         sha: pull['head']?['sha']?.toString() ?? _headSha,
       );
       if (mounted) {
-        showGsToast(context, 'Pull Request merged!');
+        showMergeCelebration(context);
         Navigator.pop(context, true);
       }
     } catch (e) {
