@@ -151,6 +151,25 @@ class GitHubService {
     return data;
   }
 
+  Future<Map<String, dynamic>> updateAuthenticatedUser({
+    String? name,
+    String? bio,
+    String? company,
+    String? location,
+    String? blog,
+  }) async {
+    final res = await _dio.patch('/user', data: {
+      if (name != null) 'name': name,
+      if (bio != null) 'bio': bio,
+      if (company != null) 'company': company,
+      if (location != null) 'location': location,
+      if (blog != null) 'blog': blog,
+    });
+    final data = Map<String, dynamic>.from(res.data as Map);
+    _cache.invalidate('user:me');
+    return data;
+  }
+
   Future<List<Map<String, dynamic>>> getUserRepos({
     int perPage = 25,
     int page = 1,

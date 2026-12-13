@@ -125,6 +125,11 @@ class ProfileScreen extends StatelessWidget {
                               ],
                             ),
                           ),
+                          GsIconButton(
+                            GsGlyph.edit,
+                            label: 'Edit profile',
+                            onTap: () => _editProfile(context, user),
+                          ),
                         ],
                       ),
                       const SizedBox(height: Gs.l),
@@ -323,6 +328,77 @@ class ProfileScreen extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: col,
+      ),
+    );
+  }
+
+  Future<void> _editProfile(
+      BuildContext context, Map<String, dynamic> user) async {
+    final nameCtrl =
+        TextEditingController(text: (user['name'] ?? '').toString());
+    final bioCtrl =
+        TextEditingController(text: (user['bio'] ?? '').toString());
+    final companyCtrl =
+        TextEditingController(text: (user['company'] ?? '').toString());
+    final locationCtrl =
+        TextEditingController(text: (user['location'] ?? '').toString());
+    final blogCtrl =
+        TextEditingController(text: (user['blog'] ?? '').toString());
+    var saving = false;
+
+    await showGsSheet<void>(
+      context,
+      StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+              Gs.l, Gs.l, Gs.l, MediaQuery.of(ctx).viewInsets.bottom + Gs.l),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Edit profile', style: Gs.of(ctx).heading),
+                const SizedBox(height: Gs.m),
+                GsInput(controller: nameCtrl, hint: 'Name'),
+                const SizedBox(height: Gs.s),
+                GsInput(controller: bioCtrl, hint: 'Bio', maxLines: 3),
+                const SizedBox(height: Gs.s),
+                GsInput(controller: companyCtrl, hint: 'Company'),
+                const SizedBox(height: Gs.s),
+                GsInput(controller: locationCtrl, hint: 'Location'),
+                const SizedBox(height: Gs.s),
+                GsInput(controller: blogCtrl, hint: 'Website / Blog'),
+                const SizedBox(height: Gs.l),
+                GsButton(
+                  saving ? 'Saving...' : 'Save',
+                  onTap: saving
+                      ? null
+                      : () async {
+                          setSheet(() => saving = true);
+                          try {
+                            await github.updateAuthenticatedUser(
+                              name: nameCtrl.text.trim(),
+                              bio: bioCtrl.text.trim(),
+                              company: companyCtrl.text.trim(),
+                              location: locationCtrl.text.trim(),
+                              blog: blogCtrl.text.trim(),
+                            );
+                            if (ctx.mounted) {
+                              Navigator.pop(ctx);
+                              showGsToast(context, 'Profile updated');
+                            }
+                          } catch (e) {
+                            setSheet(() => saving = false);
+                            if (ctx.mounted) {
+                              showGsToast(ctx, friendlyError(e), error: true);
+                            }
+                          }
+                        },
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
