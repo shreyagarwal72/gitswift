@@ -226,15 +226,6 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     if (created && mounted) setState(_loadAll);
   }
 
-  void _openDetail(String title, String body, Object? url) {
-    Navigator.push(
-      context,
-      gsRoute(
-        DetailScreen(
-            title: title, body: body, url: (url ?? '').toString()),
-      ),
-    );
-  }
 
   @override
   void dispose() {
@@ -867,7 +858,6 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                   const SizedBox(width: Gs.s),
                   GsButton(
                     'Install',
-                    small: true,
                     onTap: () => installFromRelease(
                       context,
                       github: _gh,
