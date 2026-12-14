@@ -53,6 +53,28 @@ class GsCountUp extends StatelessWidget {
       );
 }
 
+/// Capped stagger entrance for list items on first load.
+class GsStagger extends StatelessWidget {
+  final int index;
+  final Widget child;
+  const GsStagger({super.key, required this.index, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (GsMotion.reduced(context) || index > 8) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 180 + (index * 28)),
+      curve: GsMotion.standard,
+      builder: (_, t, c) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, 10 * (1 - t)), child: c),
+      ),
+      child: child,
+    );
+  }
+}
+
 /// Octo Pull: custom pull-to-refresh. The child must be scrollable.
 class GsRefresh extends StatefulWidget {
   final Future<void> Function() onRefresh;
