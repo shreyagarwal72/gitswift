@@ -1,3 +1,4 @@
+import '../services/github_service.dart';
 import '../ui/code_theme.dart';
 import 'package:flutter/widgets.dart';
 import '../ui/components.dart';
@@ -6,6 +7,7 @@ import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/diff_parser.dart';
 import '../utils/word_diff.dart';
+import '../widgets/common.dart';
 
 typedef _DiffRow = ({List<Piece>? left, List<Piece>? right, String? header});
 
@@ -61,7 +63,21 @@ List<_DiffRow> _rows(String patch) {
 class DiffScreen extends StatefulWidget {
   final List<Map<String, dynamic>> files;
   final int initial;
-  const DiffScreen({super.key, required this.files, this.initial = 0});
+  final GitHubService? github;
+  final String? owner;
+  final String? repo;
+  final int? prNumber;
+  final String? commitId;
+  const DiffScreen({
+    super.key,
+    required this.files,
+    this.initial = 0,
+    this.github,
+    this.owner,
+    this.repo,
+    this.prNumber,
+    this.commitId,
+  });
 
   @override
   State<DiffScreen> createState() => _DiffScreenState();

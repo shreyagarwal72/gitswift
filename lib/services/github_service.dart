@@ -170,6 +170,23 @@ class GitHubService {
     return data;
   }
 
+  Future<void> createPullRequestReviewComment({
+    required String owner,
+    required String repo,
+    required int prNumber,
+    required String body,
+    required String commitId,
+    required String path,
+    required int line,
+  }) async {
+    await _dio.post('/repos/$owner/$repo/pulls/$prNumber/comments', data: {
+      'body': body,
+      'commit_id': commitId,
+      'path': path,
+      'line': line,
+    });
+  }
+
   Future<List<Map<String, dynamic>>> getUserList(
     String path, {
     int page = 1,
