@@ -269,14 +269,24 @@ class MainActivity : FlutterFragmentActivity() {
                                 .setOnlyAlertOnce(true)
                             b.extras.putBoolean("android.requestPromotedOngoing", true)
                             if (Build.VERSION.SDK_INT >= 36) {
-                                b.setRequestPromotedOngoing(true)
-                                if (shortText != null) b.setShortCriticalText(shortText)
-                                if (progress != null && max != null && max > 0) {
-                                    val seg = android.app.Notification.ProgressStyle.Segment(max)
-                                    val style = android.app.Notification.ProgressStyle()
-                                        .addProgressSegment(seg)
-                                        .setProgress(progress.coerceIn(0, max))
-                                    b.setStyle(style)
+                                try {
+                                    b.javaClass.getMethod("setRequestPromotedOngoing", Boolean::class.javaPrimitiveType).invoke(b, true)
+                                    if (shortText != null) {
+                                        b.javaClass.getMethod("setShortCriticalText", String::class.java).invoke(b, shortText)
+                                    }
+                                    if (progress != null && max != null && max > 0) {
+                                        val segCls = Class.forName("android.app.Notification\$ProgressStyle\$Segment")
+                                        val seg = segCls.getConstructor(Int::class.javaPrimitiveType).newInstance(max)
+                                        val styleCls = Class.forName("android.app.Notification\$ProgressStyle")
+                                        val style = styleCls.getConstructor().newInstance()
+                                        styleCls.getMethod("addProgressSegment", segCls).invoke(style, seg)
+                                        styleCls.getMethod("setProgress", Int::class.javaPrimitiveType).invoke(style, progress.coerceIn(0, max))
+                                        b.javaClass.getMethod("setStyle", android.app.Notification.Style::class.java).invoke(b, style)
+                                    }
+                                } catch (_: Throwable) {
+                                    if (progress != null && max != null && max > 0) {
+                                        b.setProgress(max, progress.coerceIn(0, max), false)
+                                    }
                                 }
                             } else if (progress != null && max != null && max > 0) {
                                 b.setProgress(max, progress.coerceIn(0, max), false)
