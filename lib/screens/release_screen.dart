@@ -11,6 +11,7 @@ import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/markdown_helper.dart';
 import '../utils/share_urls.dart';
+import '../widgets/ai_summary_sheet.dart';
 import '../widgets/common.dart';
 import '../widgets/download_sheet.dart';
 import '../widgets/share_actions.dart';
@@ -119,6 +120,18 @@ class _ReleaseScreenState extends State<ReleaseScreen> {
                 ),
               ],
               const SizedBox(height: Gs.l),
+              GsRow(
+                card: true,
+                glyph: GsGlyph.sparkle,
+                title: 'AI Summary',
+                onTap: () => showAiSummarySheet(
+                  context,
+                  kind: 'Release',
+                  title: name.isEmpty ? (r['tag_name'] ?? '').toString() : name,
+                  body: body,
+                ),
+              ),
+              const SizedBox(height: Gs.m),
               GsRow(
                 card: true,
                 glyph: GsGlyph.folder,
