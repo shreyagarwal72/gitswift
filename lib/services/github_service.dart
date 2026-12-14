@@ -297,6 +297,23 @@ class GitHubService {
         return [Map<String, dynamic>.from(res.data)];
       });
 
+  Future<List<String>> getRepoTree(
+    String owner,
+    String repo, {
+    String ref = 'HEAD',
+  }) async {
+    final res = await _dio.get(
+      '/repos/$owner/$repo/git/trees/${Uri.encodeComponent(ref)}',
+      queryParameters: {'recursive': 1},
+    );
+    final tree = res.data['tree'] as List? ?? const [];
+    return [
+      for (final e in tree)
+        if (e is Map && e['type'] == 'blob' && e['path'] != null)
+          e['path'].toString(),
+    ];
+  }
+
   Future<String> getFileContent(
     String owner,
     String repo,

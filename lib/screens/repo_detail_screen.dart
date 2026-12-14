@@ -177,6 +177,61 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     });
   }
 
+  Future<void> _showFileFinder() async {
+    var paths = <String>[];
+    final ok = await runAction(context, () async {
+      paths = await _gh.getRepoTree(_owner, _name, ref: _branch);
+    });
+    if (!ok || !mounted) return;
+    var query = '';
+    final picked = await showGsSheet<String>(
+      context,
+      StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final q = query.trim().toLowerCase();
+          final matches = (q.isEmpty
+                  ? paths
+                  : paths.where((p) => p.toLowerCase().contains(q)))
+              .take(40)
+              .toList();
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.65),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GsField(
+                  hint: 'Filter files by path...',
+                  autofocus: true,
+                  onChanged: (v) => setSheet(() => query = v),
+                ),
+                const SizedBox(height: Gs.s),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: GsGroup(
+                      children: [
+                        for (final p in matches)
+                          GsRow(
+                            glyph: GsGlyph.file,
+                            title: p.split('/').last,
+                            subtitle: p,
+                            onTap: () => Navigator.pop(ctx, p),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+      title: 'Find file',
+    );
+    if (picked == null || !mounted) return;
+    await _openFile(picked.split('/').last, picked, '');
+  }
+
   Future<void> _newIssue() async {
     final input = await askTitleBody(context, 'New issue');
     if (input == null || !mounted) return;
@@ -470,16 +525,19 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     );
   }
 
-  /// Shows the branch being read; tap to switch.
-  Widget _branchChip() => Pressable(
-        label: 'Switch branch',
-        onTap: _pickBranch,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.symmetric(horizontal: Gs.m, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(Gs.pill),
+  /// Shows the branch being read; tap to switch, plus quick file finder.
+  Widget _branchChip() => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Pressable(
+            label: 'Switch branch',
+            onTap: _pickBranch,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 40),
+              padding: const EdgeInsets.symmetric(horizontal: Gs.m, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(Gs.pill),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -498,6 +556,15 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             ],
           ),
         ),
+          ),
+          const SizedBox(width: Gs.s),
+          GsIconButton(
+            GsGlyph.search,
+            label: 'Find file',
+            color: Colors.white,
+            onTap: _showFileFinder,
+          ),
+        ],
       );
 
   Widget _buildCodeTab() {

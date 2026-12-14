@@ -84,7 +84,11 @@ class _AppIconPickerState extends State<AppIconPicker> {
 
   Future<void> _pick(String name) => runAction(context, () async {
         await _channel.invokeMethod<void>('setIcon', name);
-        if (mounted) setState(() => _selected = name);
+        if (mounted) {
+          setState(() => _selected = name);
+          showGsToast(
+              context, 'Icon updated — it will apply after you close the app.');
+        }
       });
 
   @override
