@@ -25,6 +25,16 @@ Future<void> setHaptics(bool on) async {
   await _storage.write(key: _hapticsKey, value: '$on');
 }
 
+/// Code viewer font size in logical pixels.
+final codeFontSize = ValueNotifier<double>(13.0);
+const _codeFontKey = 'gitswift_code_font_size';
+
+Future<void> setCodeFontSize(double size) async {
+  final clamped = size.clamp(10.0, 22.0).toDouble();
+  codeFontSize.value = clamped;
+  await _storage.write(key: _codeFontKey, value: '$clamped');
+}
+
 /// Runs [feedback] unless Haptics is off.
 void buzz(Future<void> Function() feedback) {
   if (haptics.value) feedback();
