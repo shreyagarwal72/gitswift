@@ -704,11 +704,18 @@ class GsDock extends StatelessWidget {
                       Positioned(
                         right: -2,
                         top: -2,
-                        child: Container(
-                          width: 9,
-                          height: 9,
-                          decoration: BoxDecoration(
-                              color: Gs.accent, shape: BoxShape.circle),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0.4, end: 1.0),
+                          duration: GsMotion.of(context, GsMotion.fast),
+                          curve: Curves.easeOutBack,
+                          builder: (_, s, child) =>
+                              Transform.scale(scale: s, child: child),
+                          child: Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                                color: Gs.accent, shape: BoxShape.circle),
+                          ),
                         ),
                       ),
                   ],

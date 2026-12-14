@@ -24,6 +24,20 @@ class GsMotion {
       reduced(context) ? Duration.zero : normal;
 }
 
+/// Smoothly crossfades between loading skeletons and loaded content.
+class GsCrossfade extends StatelessWidget {
+  final Widget child;
+  const GsCrossfade({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+        duration: GsMotion.of(context, GsMotion.base),
+        switchInCurve: GsMotion.standard,
+        switchOutCurve: GsMotion.standard,
+        child: child,
+      );
+}
+
 /// Octo Pull: custom pull-to-refresh. The child must be scrollable.
 class GsRefresh extends StatefulWidget {
   final Future<void> Function() onRefresh;
