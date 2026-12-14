@@ -36,6 +36,9 @@ if os.path.exists(manifest):
                 '<uses-permission android:name="android.permission.%s"/>\n    <application' % perm,
                 1,
             )
+    if "enableOnBackInvokedCallback" not in s:
+        # Without this Android 13-15 never sends predictive back events.
+        s = s.replace("<application", '<application android:enableOnBackInvokedCallback="true"', 1)
     s = s.replace('android:label="gitswift"', 'android:label="GitSwift"')
     if "allowBackup" not in s:
         # Restored backups cannot decrypt secure storage.
