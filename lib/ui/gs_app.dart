@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import '../theme/app_theme.dart';
 import 'brightness.dart';
+import 'theme_transition.dart';
 import 'tokens.dart';
 
 /// The app root. It replaces MaterialApp: a [WidgetsApp] plus the app's own
@@ -50,15 +51,17 @@ class GsApp extends StatelessWidget {
           if (builder != null) content = builder!(context, child);
           return GsBrightness(
             brightness: brightness,
-            child: DefaultTextStyle(
-              style: TextStyle(
-                fontFamily: AppTheme.uiFont,
-                fontFamilyFallback: const ['Roboto'],
-                fontSize: Gs.fsBody,
-                color: g.text,
-                decoration: TextDecoration.none,
+            child: GsThemeTransition(
+              child: DefaultTextStyle(
+                style: TextStyle(
+                  fontFamily: AppTheme.uiFont,
+                  fontFamilyFallback: const ['Roboto'],
+                  fontSize: Gs.fsBody,
+                  color: g.text,
+                  decoration: TextDecoration.none,
+                ),
+                child: content,
               ),
-              child: content,
             ),
           );
         },

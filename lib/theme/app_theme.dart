@@ -57,12 +57,18 @@ class AppTheme {
     await _storage.write(key: 'gitswift_system_font', value: '$on');
   }
 
+  /// Set by the app root: captures the current frame so the next theme change
+  /// can fade from it.
+  static VoidCallback? onBeforeChange;
+
   static Future<void> setAccent(int index) async {
+    if (accent.value != index) onBeforeChange?.call();
     accent.value = index;
     await _storage.write(key: 'gitswift_accent', value: '$index');
   }
 
   static Future<void> setAmoled(bool on) async {
+    if (amoled.value != on) onBeforeChange?.call();
     amoled.value = on;
     await _storage.write(key: 'gitswift_amoled', value: '$on');
   }
@@ -84,6 +90,7 @@ class AppTheme {
   }
 
   static Future<void> setThemeMode(GsThemeMode mode) async {
+    if (themeMode.value != mode) onBeforeChange?.call();
     themeMode.value = mode;
     await _storage.write(key: _key, value: mode.name);
   }

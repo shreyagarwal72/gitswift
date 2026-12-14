@@ -726,61 +726,138 @@ class GsDock extends StatelessWidget {
       );
     }
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(Gs.pill),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-        child: Container(
-          padding: const EdgeInsets.all(Gs.s),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0x22FFFFFF),
-                Color(0x7A16161A),
-                Color(0x94101014),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(Gs.pill),
-            boxShadow: const [
-              BoxShadow(
-                  color: Color(0x33000000), blurRadius: 24, offset: Offset(0, 8)),
-            ],
+    final r = BorderRadius.circular(Gs.pill);
+    // Soft ambient shadow sits outside the clip so the glass edge stays crisp.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: r,
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x59000000), blurRadius: 32, offset: Offset(0, 12)),
+          BoxShadow(
+              color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: r,
+        child: BackdropFilter(
+          // Blur, then lift saturation so colours behind the glass stay rich
+          // instead of turning grey, like iOS-style vibrancy.
+          filter: ImageFilter.compose(
+            outer: ColorFilter.matrix(_glassSaturation(1.6)),
+            inner: ImageFilter.blur(
+                sigmaX: 30, sigmaY: 30, tileMode: TileMode.mirror),
           ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            item(0),
-            const SizedBox(width: 4),
-            item(1),
-            const SizedBox(width: 4),
-            Pressable(
-              label: 'Create',
-              onTap: onAdd,
-              child: Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16)),
-                child: const GsIcon(GsGlyph.add, size: 26, color: Gs.obsidian),
+          child: CustomPaint(
+            foregroundPainter: _GlassEdgePainter(r),
+            child: Container(
+              padding: const EdgeInsets.all(Gs.s),
+              decoration: BoxDecoration(
+                borderRadius: r,
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x3DFFFFFF), // lit top edge
+                    Color(0x8C1A1A1F),
+                    Color(0xA60E0E12),
+                  ],
+                  stops: [0.0, 0.38, 1.0],
+                ),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    item(0),
+                    const SizedBox(width: 4),
+                    item(1),
+                    const SizedBox(width: 4),
+                    Pressable(
+                      label: 'Create',
+                      onTap: onAdd,
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: const [
+                              BoxShadow(
+                                  color: Color(0x40000000),
+                                  blurRadius: 10,
+                                  offset: Offset(0, 3)),
+                            ]),
+                        child: const GsIcon(GsGlyph.add,
+                            size: 26, color: Gs.obsidian),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    item(2),
+                    const SizedBox(width: 4),
+                    item(3),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(width: 4),
-            item(2),
-            const SizedBox(width: 4),
-            item(3),
-          ],
-        ),
-      ),
+          ),
         ),
       ),
     );
   }
+}
+
+List<double> _glassSaturation(double s) {
+  const lr = 0.2126, lg = 0.7152, lb = 0.0722;
+  final sr = (1 - s) * lr, sg = (1 - s) * lg, sb = (1 - s) * lb;
+  return [
+    sr + s, sg, sb, 0, 0, //
+    sr, sg + s, sb, 0, 0,
+    sr, sg, sb + s, 0, 0,
+    0, 0, 0, 1, 0,
+  ];
+}
+
+/// 1px rim light: bright at the top, fading to a faint edge at the bottom,
+/// plus a thin inner highlight just under the top edge.
+class _GlassEdgePainter extends CustomPainter {
+  final BorderRadius radius;
+  const _GlassEdgePainter(this.radius);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final outer = radius.toRRect(rect).deflate(0.5);
+    canvas.drawRRect(
+      outer,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x80FFFFFF), Color(0x14FFFFFF), Color(0x29FFFFFF)],
+          stops: [0.0, 0.55, 1.0],
+        ).createShader(rect),
+    );
+    final inner = radius.toRRect(rect).deflate(1.5);
+    canvas.drawRRect(
+      inner,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.center,
+          colors: [Color(0x1FFFFFFF), Color(0x00FFFFFF)],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlassEdgePainter old) => old.radius != radius;
 }
 
 /// Grouped slabs: rows sit 3px apart, with large corners on the outside of the
