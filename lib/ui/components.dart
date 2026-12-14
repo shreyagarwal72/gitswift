@@ -6,6 +6,7 @@ import 'dart:ui';
 import 'package:flutter/widgets.dart';
 import 'colors.dart';
 import 'icons.dart';
+import 'motion.dart';
 import 'surface.dart';
 import 'text_input.dart';
 import 'tokens.dart';
