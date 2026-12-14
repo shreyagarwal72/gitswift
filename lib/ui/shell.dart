@@ -174,7 +174,6 @@ void showGsToast(BuildContext context, String message,
     onExpire?.call();
     return;
   }
-  if (error) GsHaptics.error();
   _toastTimer?.cancel();
   _toast?.remove();
   _toast = null;
@@ -187,15 +186,13 @@ void showGsToast(BuildContext context, String message,
   late final OverlayEntry entry;
   final toastKey = GlobalKey<_GsToastOverlayState>();
   void removeNow() {
-    if (error) GsHaptics.error();
-  _toastTimer?.cancel();
+    _toastTimer?.cancel();
     if (entry.mounted) entry.remove();
     if (_toast == entry) _toast = null;
   }
 
   void close() {
-    if (error) GsHaptics.error();
-  _toastTimer?.cancel();
+    _toastTimer?.cancel();
     final st = toastKey.currentState;
     if (st != null && st.mounted) {
       st.dismiss(removeNow);
