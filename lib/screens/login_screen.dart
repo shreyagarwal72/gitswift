@@ -10,6 +10,7 @@ import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/login_backdrop.dart';
+import '../ui/net_image.dart';
 import '../ui/octo_mascot.dart';
 import '../ui/shell.dart';
 import '../ui/controls.dart';
@@ -454,7 +455,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       BoxDecoration(color: g.surface, shape: BoxShape.circle),
                   child: a.avatarUrl.isEmpty
                       ? GsIcon(GsGlyph.person, size: 14, color: g.muted)
-                      : Image.network(a.avatarUrl, fit: BoxFit.cover),
+                      : GsNetImage(a.avatarUrl, fit: BoxFit.cover),
                 ),
                 const SizedBox(width: 6),
                 Flexible(child: Text(a.username, style: g.caption)),

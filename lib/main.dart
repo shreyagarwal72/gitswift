@@ -32,6 +32,7 @@ import 'ui/components.dart';
 import 'ui/controls.dart';
 import 'ui/tokens.dart';
 import 'widgets/common.dart';
+import 'ui/motion.dart';
 import 'ui/shell.dart';
 import 'ui/splash/splash_gate.dart';
 
@@ -512,10 +513,14 @@ class _MainShellState extends State<MainShell> {
             right: 20,
             bottom: MediaQuery.of(context).padding.bottom + 14,
             child: AnimatedSlide(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
+              duration: GsMotion.of(context, GsMotion.base),
+              curve: GsMotion.standard,
               offset: _dockVisible ? Offset.zero : const Offset(0, 2),
-              child: _buildFloatingBottomBar(),
+              child: AnimatedOpacity(
+                duration: GsMotion.of(context, GsMotion.fast),
+                opacity: _dockVisible ? 1 : 0,
+                child: _buildFloatingBottomBar(),
+              ),
             ),
           ),
         ],
