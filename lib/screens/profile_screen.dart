@@ -451,8 +451,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               Navigator.pop(ctx);
                               if (mounted) {
                                 setState(() {
-                                  _future =
-                                      widget.github.getAuthenticatedUser();
+                                  _future = widget.github
+                                      .getAuthenticatedUser(refresh: true);
                                 });
                               }
                               showGsToast(context, 'Profile updated');

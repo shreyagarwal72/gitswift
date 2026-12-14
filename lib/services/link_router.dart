@@ -184,7 +184,14 @@ class LinkRouter {
             repo: t.repo,
             page: t.path.isEmpty ? 'Home' : t.path);
       case GhKind.compare:
-        return CompareScreen(github: gh, owner: t.owner, repo: t.repo);
+        // "base...head", "base..head" or only "head".
+        final refs = (t.ref ?? '').split(RegExp(r'\.{2,3}'));
+        return CompareScreen(
+            github: gh,
+            owner: t.owner,
+            repo: t.repo,
+            base: refs.length > 1 ? refs.first : '',
+            head: refs.last);
       case GhKind.notifications:
       case GhKind.explore:
       case GhKind.unsupported:
