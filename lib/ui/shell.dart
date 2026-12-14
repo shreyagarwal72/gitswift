@@ -1,3 +1,4 @@
+import '../services/device_prefs.dart';
 import 'octo_state.dart';
 import 'dart:async';
 import 'package:flutter/services.dart';
