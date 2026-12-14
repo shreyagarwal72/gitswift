@@ -12,6 +12,7 @@ import '../ui/components.dart';
 import '../ui/login_backdrop.dart';
 import '../ui/octo_mascot.dart';
 import '../ui/shell.dart';
+import '../ui/controls.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
 import '../ui/icons.dart';
@@ -28,6 +29,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _tokenController = TextEditingController();
+  final _extras = <String>{};
+  bool _showExtras = false;
   final _auth = AuthService();
   final _serverController = TextEditingController();
   bool _loading = false;
@@ -157,7 +160,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      final device = await _auth.requestDeviceCode();
+      final device = await _auth.requestDeviceCode(extras: _extras);
       if (!mounted || attempt != _attempt) return;
       setState(() => _device = device);
       final token = await _auth.waitForToken(
@@ -454,6 +457,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   List<Widget> _actions(Gs g, bool browser, bool adding, bool tokenOpen) => [
         if (browser) _buildBrowserSignIn(context),
+        if (browser && _device == null) ..._permissions(g),
         // Without the token box, browser errors still need a place.
         if (!tokenOpen) ...[
           if (_error != null) _errorText(g, _error!),
@@ -521,6 +525,26 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ],
+      ];
+
+  List<Widget> _permissions(Gs g) => [
+        _link(_showExtras ? 'Hide extra permissions' : 'Extra permissions',
+            () => setState(() => _showExtras = !_showExtras)),
+        if (_showExtras)
+          Container(
+            decoration: BoxDecoration(
+                color: g.surface,
+                borderRadius: BorderRadius.circular(Gs.radius)),
+            child: Column(children: [
+              for (final name in AuthService.extraScopes.keys)
+                GsToggleRow(
+                  title: name,
+                  value: _extras.contains(name),
+                  onChanged: (on) => setState(
+                      () => on ? _extras.add(name) : _extras.remove(name)),
+                ),
+            ]),
+          ),
       ];
 
   Widget _errorText(Gs g, String text) => Padding(

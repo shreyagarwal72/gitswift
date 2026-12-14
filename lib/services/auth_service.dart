@@ -226,14 +226,32 @@ class AuthService {
   /// Set at build time: --dart-define=OAUTH_CLIENT_ID=xxx
   static const clientId = String.fromEnvironment('OAUTH_CLIENT_ID');
 
-  static const scopes = 'repo workflow notifications read:user user:email '
-      'admin:org gist project security_events codespace delete_repo '
-      'admin:public_key admin:gpg_key read:packages';
+  /// Asked for at every browser sign-in.
+  static const baseScopes = 'repo workflow notifications read:user '
+      'user:email read:org gist';
 
-  Future<DeviceCode> requestDeviceCode() async {
+  /// Asked for only when the person switches them on. Label to scopes.
+  static const extraScopes = <String, String>{
+    'Manage organizations': 'admin:org',
+    'Edit Projects': 'project',
+    'Manage Codespaces': 'codespace',
+    'Delete repositories': 'delete_repo',
+    'Manage SSH and GPG keys': 'admin:public_key admin:gpg_key',
+    'Read packages': 'read:packages',
+  };
+
+  /// The scope string for a sign-in with the [extras] labels switched on.
+  static String scopesFor(Set<String> extras) => [
+        baseScopes,
+        for (final e in extraScopes.entries)
+          if (extras.contains(e.key)) e.value,
+      ].join(' ');
+
+  Future<DeviceCode> requestDeviceCode(
+      {Set<String> extras = const {}}) async {
     final res = await _oauthDio.post(
       'https://github.com/login/device/code',
-      data: {'client_id': clientId, 'scope': scopes},
+      data: {'client_id': clientId, 'scope': scopesFor(extras)},
     );
     final data = Map<String, dynamic>.from(res.data);
     if (data['error'] != null) {

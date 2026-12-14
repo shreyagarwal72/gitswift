@@ -100,6 +100,13 @@ class _TokenScreenState extends State<TokenScreen> {
                   ),
               ]),
               const SizedBox(height: Gs.l),
+              const GsGroup(label: 'Extra permissions', children: [
+                GsRow(
+                    title: 'Turn them on only if you need them',
+                    subtitle: 'Profile, Add account, Extra permissions, then '
+                        'sign in with the browser again.'),
+              ]),
+              const SizedBox(height: Gs.l),
               GsGroup(label: 'Fine-grained token', children: [
                 const GsRow(
                     title: '1. Pick repositories',
