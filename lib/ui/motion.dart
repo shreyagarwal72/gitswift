@@ -6,6 +6,24 @@ import '../services/device_prefs.dart';
 import 'icons.dart';
 import 'tokens.dart';
 
+/// Shared motion tokens: durations, curves, and reduce-motion helper.
+class GsMotion {
+  GsMotion._();
+
+  static const fast = Duration(milliseconds: 140);
+  static const base = Duration(milliseconds: 240);
+  static const slow = Duration(milliseconds: 380);
+
+  static const standard = Curves.easeOutCubic;
+  static const emphasized = Curves.easeInOutCubicEmphasized;
+
+  static bool reduced(BuildContext context) =>
+      reduceMotion.value || MediaQuery.of(context).disableAnimations;
+
+  static Duration of(BuildContext context, Duration normal) =>
+      reduced(context) ? Duration.zero : normal;
+}
+
 /// Octo Pull: custom pull-to-refresh. The child must be scrollable.
 class GsRefresh extends StatefulWidget {
   final Future<void> Function() onRefresh;
