@@ -18,6 +18,12 @@ String friendlyError(Object? error) {
     if (code == 403 || code == 429) {
       return 'GitHub refused the request (missing permission or rate limit). $detail';
     }
+    if (code == 404) {
+      return 'Not found (may be private, expired, or missing token scope). $detail';
+    }
+    if (code == 422) {
+      return 'Validation failed. $detail';
+    }
     return 'GitHub error $code. $detail';
   }
   return 'Something went wrong: $error';

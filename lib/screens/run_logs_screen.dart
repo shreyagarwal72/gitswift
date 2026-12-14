@@ -230,6 +230,8 @@ class _JobLogScreenState extends State<JobLogScreen> {
   void _load() {
     _future = widget.github
         .getJobLogs(widget.owner, widget.repo, widget.job['id'] as int)
+        .catchError((_) =>
+            'Logs are not available yet (job may still be queued/running or logs expired).')
         .then((raw) => raw
             .split('\n')
             .map((l) => l.replaceFirst(_stamp, '').replaceAll(_ansi, ''))
