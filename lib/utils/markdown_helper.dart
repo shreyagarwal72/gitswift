@@ -1,4 +1,4 @@
-/// Cleans common GitHub README HTML tags so flutter_markdown_plus renders
+/// Cleans common GitHub README HTML tags so the Markdown renderer draws
 /// them cleanly instead of displaying literal `<br/>` or `<div>` tags.
 String cleanGitHubMarkdown(String raw) {
   var md = raw;

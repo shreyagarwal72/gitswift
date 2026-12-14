@@ -33,11 +33,11 @@ class AppColors {
 }
 
 /// Light, dark, or whatever the phone is set to.
-enum ThemeMode { system, light, dark }
+enum GsThemeMode { system, light, dark }
 
 class AppTheme {
-  static final ValueNotifier<ThemeMode> themeMode =
-      ValueNotifier(ThemeMode.light);
+  static final ValueNotifier<GsThemeMode> themeMode =
+      ValueNotifier(GsThemeMode.light);
 
   static const _storage = FlutterSecureStorage();
   static const _key = 'gitswift_theme';
@@ -76,18 +76,18 @@ class AppTheme {
       systemFont.value =
           await _storage.read(key: 'gitswift_system_font') == 'true';
       final mode = await _storage.read(key: _key);
-      themeMode.value = ThemeMode.values.firstWhere((m) => m.name == mode,
-          orElse: () => ThemeMode.light);
+      themeMode.value = GsThemeMode.values.firstWhere((m) => m.name == mode,
+          orElse: () => GsThemeMode.light);
     } catch (_) {
       // Keep the default theme.
     }
   }
 
-  static Future<void> setThemeMode(ThemeMode mode) async {
+  static Future<void> setThemeMode(GsThemeMode mode) async {
     themeMode.value = mode;
     await _storage.write(key: _key, value: mode.name);
   }
 
   static Future<void> setDark(bool dark) =>
-      setThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
+      setThemeMode(dark ? GsThemeMode.dark : GsThemeMode.light);
 }

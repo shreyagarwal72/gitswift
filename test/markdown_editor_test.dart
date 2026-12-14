@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'gs_test_app.dart';
 import 'package:gitswift/ui/surface.dart';
+import 'package:gitswift/ui/gs_markdown.dart';
 import 'package:gitswift/ui/gs_markdown_editor.dart';
 
 class _Store implements DraftStore {
@@ -32,7 +32,7 @@ void main() {
     expect(c.text, '**bold**');
     await tester.tap(find.text('Preview'));
     await tester.pumpAndSettle();
-    expect(find.byType(MarkdownBody), findsOneWidget);
+    expect(find.byType(GsMarkdown), findsOneWidget);
     expect(find.byType(EditableText), findsNothing);
   });
 

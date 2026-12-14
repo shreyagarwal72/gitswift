@@ -1,17 +1,8 @@
-import 'code_theme.dart';
-import '../theme/app_theme.dart';
-import '../services/link_router.dart';
 import 'package:flutter/widgets.dart';
-import 'surface.dart';
-import 'brightness.dart';
-import 'colors.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:markdown/markdown.dart' as md;
+import 'brightness.dart';
+import 'gs_html.dart';
 import 'tokens.dart';
-import 'components.dart';
-import 'icons.dart';
-import 'shell.dart';
 
 /// Resolves `<picture>` elements by picking the `<source>` matching
 /// `prefers-color-scheme: dark` or `light`, placing its `srcset` into `<img>`.
@@ -67,130 +58,6 @@ String resolvePictures(String html, bool dark) {
   });
 }
 
-class _AuthWidgetFactory extends WidgetFactory {
-  final String? token;
-
-  _AuthWidgetFactory(this.token);
-
-  @override
-  Widget? buildImageWidget(BuildTree tree, ImageSource src) {
-    final url = src.url;
-    if (url.startsWith('http')) {
-      return Builder(
-        builder: (context) => GestureDetector(
-          onTap: () {
-            Navigator.push(
-              context,
-              gsRoute(
-                _ImageZoomScreen(
-                  url: url,
-                  headers: token != null && token!.isNotEmpty
-                      ? {'Authorization': 'Bearer $token'}
-                      : null,
-                ),
-              ),
-            );
-          },
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.of(context).size.width - 32,
-            ),
-            child: url.toLowerCase().contains('.svg') ||
-                    url.toLowerCase().contains('img.shields.io')
-                ? SvgPicture.network(
-                    url,
-                    headers: token != null && token!.isNotEmpty
-                        ? {'Authorization': 'Bearer $token'}
-                        : null,
-                    fit: BoxFit.contain,
-                    placeholderBuilder: (_) => const SizedBox.shrink(),
-                  )
-                : Image.network(
-                    url,
-                    headers: token != null && token!.isNotEmpty
-                        ? {'Authorization': 'Bearer $token'}
-                        : null,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
-          ),
-        ),
-      );
-    }
-    return super.buildImageWidget(tree, src);
-  }
-}
-
-class _ImageZoomScreen extends StatelessWidget {
-  final String url;
-  final Map<String, String>? headers;
-
-  const _ImageZoomScreen({required this.url, this.headers});
-
-  @override
-  Widget build(BuildContext context) {
-    return GsPage(
-      backgroundColor: Gs.obsidian,
-      body: Stack(
-        children: [
-          Center(
-            child: InteractiveViewer(
-              minScale: 0.5,
-              maxScale: 4.0,
-              child: Image.network(url, headers: headers),
-            ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: GsIconButton(GsGlyph.back,
-                  label: 'Back',
-                  color: Colors.white,
-                  onTap: () => Navigator.maybePop(context)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CodeBlock extends StatelessWidget {
-  final String source;
-  final String language;
-  const _CodeBlock(this.source, this.language);
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = CodeColors.of(context);
-    final lines = source.trimRight().split('\n');
-    final tokens = tokenize(lines, languageOf('x.$language'));
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: Gs.s),
-      padding: const EdgeInsets.all(Gs.m),
-      decoration: BoxDecoration(
-          color: colors.background, borderRadius: BorderRadius.circular(12)),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Text.rich(
-          TextSpan(children: [
-            for (var i = 0; i < lines.length; i++) ...[
-              if (i > 0) const TextSpan(text: '\n'),
-              codeSpan(lines[i], tokens[i], colors),
-            ],
-          ]),
-          style: TextStyle(
-              fontFamily: AppTheme.monoFont,
-              fontSize: Gs.fsSub,
-              height: 1.5,
-              color: colors.plain),
-        ),
-      ),
-    );
-  }
-}
-
 class ReadmeView extends StatelessWidget {
   final String markdown;
   final String owner;
@@ -227,56 +94,14 @@ class ReadmeView extends StatelessWidget {
       encodeHtml: false,
     );
     final html = resolvePictures(rawHtml, isDark);
-    final linkColor = isDark ? '#FB923C' : '#C2410C';
-    final textColor = isDark ? '#FFFFFF' : '#121212';
-    final codeBg = isDark ? '#1E1E1E' : '#F5F6F8';
-
-    return HtmlWidget(
-      html,
+    return GsHtml(
+      html: html,
       baseUrl: Uri.parse(
         'https://raw.githubusercontent.com/$owner/$repo/$branch/',
       ),
-      factoryBuilder: () => _AuthWidgetFactory(token),
-      customWidgetBuilder: (element) {
-        if (element.localName != 'pre') return null;
-        final classes = element.children.isEmpty
-            ? element.className
-            : element.children.first.className;
-        final name = RegExp(r'language-([\w+#-]+)').firstMatch(classes)?.group(1);
-        return _CodeBlock(element.text.replaceAll('\t', '    '), name ?? 'txt');
-      },
-      textStyle: TextStyle(
-        color: isDark ? Colors.white : Gs.obsidian,
-        fontSize: Gs.fsBody,
-        height: 1.5,
-      ),
-      customStylesBuilder: (element) {
-        if (element.localName == 'a') {
-          return {'color': linkColor, 'text-decoration': 'none'};
-        }
-        if (element.localName == 'code' || element.localName == 'pre') {
-          return {
-            'font-family': AppTheme.monoFont,
-            'font-size': '13px',
-            'background-color': codeBg,
-            'color': textColor,
-            'padding': '6px',
-          };
-        }
-        if (element.localName == 'table') {
-          return {'display': 'block', 'overflow-x': 'auto'};
-        }
-        return null;
-      },
-      onTapUrl: (url) async {
-        if (url.startsWith('#')) return true;
-        final uri = Uri.tryParse(url);
-        if (uri == null || !uri.hasScheme) return true;
-        if (uri.scheme == 'https' || uri.scheme == 'http') {
-          openLink(url);
-        }
-        return true;
-      },
+      token: token,
+      linkColor: isDark ? const Color(0xFFFB923C) : const Color(0xFFC2410C),
+      textStyle: const TextStyle(fontSize: Gs.fsBody, height: 1.5),
     );
   }
 }

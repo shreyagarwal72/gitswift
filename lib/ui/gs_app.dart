@@ -8,7 +8,7 @@ import 'tokens.dart';
 class GsApp extends StatelessWidget {
   final GlobalKey<NavigatorState>? navigatorKey;
   final String title;
-  final ThemeMode themeMode;
+  final GsThemeMode themeMode;
   final Widget? home;
   final TransitionBuilder? builder;
 
@@ -21,11 +21,11 @@ class GsApp extends StatelessWidget {
     this.builder,
   });
 
-  static Brightness _resolve(ThemeMode mode, Brightness platform) =>
+  static Brightness _resolve(GsThemeMode mode, Brightness platform) =>
       switch (mode) {
-        ThemeMode.light => Brightness.light,
-        ThemeMode.dark => Brightness.dark,
-        ThemeMode.system => platform,
+        GsThemeMode.light => Brightness.light,
+        GsThemeMode.dark => Brightness.dark,
+        GsThemeMode.system => platform,
       };
 
   @override

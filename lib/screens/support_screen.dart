@@ -52,7 +52,7 @@ class _SupportScreenState extends State<SupportScreen> {
               subtitle: 'Theme, AMOLED and accent. No accounts or tokens.',
               onTap: () => _copy(
                   encodeBackup(
-                    dark: AppTheme.themeMode.value == ThemeMode.dark,
+                    dark: AppTheme.themeMode.value == GsThemeMode.dark,
                     amoled: AppTheme.amoled.value,
                     accent: AppTheme.accent.value,
                   ),

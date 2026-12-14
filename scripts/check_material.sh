@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Fails when a file that is not on the allowlist imports Material again.
+# Fails when any file in lib or test imports Material or Cupertino.
 cd "$(dirname "$0")/.."
-new=$(grep -rlE "package:flutter/(material|cupertino).dart" lib test | sort | comm -23 - <(sort scripts/material_allowlist.txt))
-if [ -n "$new" ]; then
-  echo "New Material imports:"; echo "$new"; exit 1
+found=$(grep -rnE "package:flutter/(material|cupertino)\.dart" lib test)
+if [ -n "$found" ]; then
+  echo "Material or Cupertino imports are not allowed:"
+  echo "$found"
+  exit 1
 fi
+echo "No Material or Cupertino imports in lib or test."

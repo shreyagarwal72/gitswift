@@ -302,7 +302,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 GsGroup(
                     label: 'Settings',
                     children: [
-                      ValueListenableBuilder<ThemeMode>(
+                      ValueListenableBuilder<GsThemeMode>(
                         valueListenable: AppTheme.themeMode,
                         builder: (_, mode, __) => Padding(
                           padding: const EdgeInsets.symmetric(
@@ -310,14 +310,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: GsSegmented(
                             options: const ['Light', 'Dark', 'System'],
                             selectedIndex: const [
-                              ThemeMode.light,
-                              ThemeMode.dark,
-                              ThemeMode.system,
+                              GsThemeMode.light,
+                              GsThemeMode.dark,
+                              GsThemeMode.system,
                             ].indexOf(mode),
                             onChanged: (i) => AppTheme.setThemeMode(const [
-                              ThemeMode.light,
-                              ThemeMode.dark,
-                              ThemeMode.system,
+                              GsThemeMode.light,
+                              GsThemeMode.dark,
+                              GsThemeMode.system,
                             ][i]),
                           ),
                         ),
