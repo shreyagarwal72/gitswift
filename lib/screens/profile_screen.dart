@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../ui/surface.dart';
 import '../install/presentation/install_settings_screen.dart';
 import '../install/presentation/library_screen.dart';
+import '../services/device_prefs.dart';
 import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
@@ -246,6 +247,66 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onTap: () => Navigator.push(
                     context,
                     gsRoute(const InstallSettingsScreen()),
+                  ),
+                ),
+                const SizedBox(height: Gs.m),
+                GsCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ValueListenableBuilder<double>(
+                        valueListenable: codeFontSize,
+                        builder: (_, v, __) => GsSliderField(
+                          label: 'Code font size',
+                          value: v,
+                          min: 10,
+                          max: 22,
+                          divisions: 12,
+                          format: (x) => '${x.round()} px',
+                          onChanged: setCodeFontSize,
+                        ),
+                      ),
+                      const SizedBox(height: Gs.m),
+                      ValueListenableBuilder<double>(
+                        valueListenable: syncIntervalMinutes,
+                        builder: (_, v, __) => GsSliderField(
+                          label: 'Sync interval',
+                          value: v,
+                          min: 5,
+                          max: 60,
+                          divisions: 11,
+                          format: (x) => '${x.round()} min',
+                          onChanged: setSyncIntervalMinutes,
+                        ),
+                      ),
+                      const SizedBox(height: Gs.m),
+                      ValueListenableBuilder<double>(
+                        valueListenable: lockTimeoutMinutes,
+                        builder: (_, v, __) => GsSliderField(
+                          label: 'App lock timeout',
+                          value: v,
+                          min: 0,
+                          max: 15,
+                          divisions: 15,
+                          format: (x) =>
+                              x.round() == 0 ? 'Immediate' : '${x.round()} min',
+                          onChanged: setLockTimeoutMinutes,
+                        ),
+                      ),
+                      const SizedBox(height: Gs.m),
+                      ValueListenableBuilder<double>(
+                        valueListenable: diskCacheLimitMb,
+                        builder: (_, v, __) => GsSliderField(
+                          label: 'Disk cache limit',
+                          value: v,
+                          min: 25,
+                          max: 250,
+                          divisions: 9,
+                          format: (x) => '${x.round()} MB',
+                          onChanged: setDiskCacheLimitMb,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 GsRow(
