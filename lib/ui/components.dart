@@ -3,6 +3,8 @@ import 'octo_state.dart';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'dart:ui';
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/rendering.dart' show RenderCustomPaint;
 import 'package:flutter/widgets.dart';
 import 'colors.dart';
 import 'icons.dart';
@@ -741,10 +743,13 @@ class _GsExpandableState extends State<GsExpandable> {
 }
 
 /// Floating navigation with a centre action.
-class GsDock extends StatelessWidget {
+class GsDock extends StatefulWidget {
   final int selected;
   final ValueChanged<int> onChanged;
   final VoidCallback onAdd;
+
+  /// How far a back gesture has got towards Home; the pill follows it.
+  final ValueListenable<double>? backProgress;
 
   /// Shows a dot on Inbox.
   final bool unread;
@@ -754,10 +759,33 @@ class GsDock extends StatelessWidget {
     required this.onChanged,
     required this.onAdd,
     this.unread = false,
+    this.backProgress,
   });
 
   @override
-  Widget build(BuildContext context) {
+  State<GsDock> createState() => _GsDockState();
+}
+
+class _GsDockState extends State<GsDock> {
+  final _keys = List.generate(4, (i) => GlobalKey());
+  static const _still = AlwaysStoppedAnimation<double>(0);
+  bool _wasFollowing = false;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<double>(
+        valueListenable: widget.backProgress ?? _still,
+        builder: (context, back, _) => _dock(context, back),
+      );
+
+  Widget _dock(BuildContext context, double back) {
+    final selected = widget.selected;
+    final onChanged = widget.onChanged;
+    final onAdd = widget.onAdd;
+    final unread = widget.unread;
+    final following = back > 0 && selected != 0;
+    // No colour fade while the pill moves, or on the frame where it lands.
+    final instant = following || _wasFollowing;
+    _wasFollowing = following;
     const items = [
       (GsGlyph.home, 'Home'),
       (GsGlyph.explore, 'Explore'),
@@ -767,16 +795,24 @@ class GsDock extends StatelessWidget {
     // The active tab stretches into an orange pill with its label.
     Widget item(int i) {
       final on = i == selected;
+      // How orange this item's content is: handed to Home as the pill moves.
+      final lit = !following
+          ? (on ? 1.0 : 0.0)
+          : on
+              ? 1 - back
+              : (i == 0 ? back : 0.0);
+      final tint = Color.lerp(Colors.white70, Gs.onAccent, lit)!;
       return Pressable(
+        key: _keys[i],
         label: items[i].$2,
         onTap: () => onChanged(i),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 260),
+          duration: instant ? Duration.zero : const Duration(milliseconds: 260),
           curve: Curves.easeOutCubic,
           height: 48,
           padding: EdgeInsets.symmetric(horizontal: on ? 14 : 11),
           decoration: BoxDecoration(
-            color: on ? Gs.accent : Colors.transparent,
+            color: on && !following ? Gs.accent : Colors.transparent,
             borderRadius: BorderRadius.circular(Gs.pill),
           ),
           child: AnimatedSize(
@@ -789,7 +825,7 @@ class GsDock extends StatelessWidget {
                   clipBehavior: Clip.none,
                   children: [
                     GsIcon(items[i].$1,
-                        size: 24, color: on ? Gs.onAccent : Colors.white70),
+                        size: 24, color: tint),
                     if (unread && i == 2 && !on)
                       Positioned(
                         right: -2,
@@ -813,8 +849,8 @@ class GsDock extends StatelessWidget {
                 if (on) ...[
                   const SizedBox(width: 6),
                   Text(items[i].$2,
-                      style: const TextStyle(
-                          color: Gs.onAccent,
+                      style: TextStyle(
+                          color: tint,
                           fontSize: Gs.fsSub,
                           fontWeight: FontWeight.w700)),
                 ],
@@ -904,7 +940,11 @@ class GsDock extends StatelessWidget {
               ),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Row(
+                child: CustomPaint(
+                  painter: following
+                      ? _DockFollowPainter(_keys[selected], _keys[0], back)
+                      : null,
+                  child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     item(0),
@@ -937,6 +977,7 @@ class GsDock extends StatelessWidget {
                     item(3),
                   ],
                 ),
+                ),
               ),
             ),
           ),
@@ -944,6 +985,37 @@ class GsDock extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The orange pill while it travels from the current tab to Home. Drawn at
+/// paint time, when both items have been laid out.
+class _DockFollowPainter extends CustomPainter {
+  final GlobalKey from, to;
+  final double progress;
+  const _DockFollowPainter(this.from, this.to, this.progress);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    Rect? rectOf(GlobalKey key) {
+      final box = key.currentContext?.findRenderObject();
+      final row = key.currentContext
+          ?.findAncestorRenderObjectOfType<RenderCustomPaint>();
+      if (box is! RenderBox || row == null) return null;
+      return MatrixUtils.transformRect(
+          box.getTransformTo(row), Offset.zero & box.size);
+    }
+
+    final a = rectOf(from), b = rectOf(to);
+    if (a == null || b == null) return;
+    final rect = Rect.lerp(a, b, progress)!;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2)),
+      Paint()..color = Gs.accent,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DockFollowPainter old) => true;
 }
 
 List<double> _glassSaturation(double s) {
