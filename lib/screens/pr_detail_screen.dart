@@ -1006,6 +1006,13 @@ class _DiffFileState extends State<_DiffFile>
                   const SizedBox(width: Gs.s),
                   Text('-${f['deletions'] ?? 0}',
                       style: g.code.copyWith(color: Gs.danger)),
+                  const SizedBox(width: Gs.s),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0.0,
+                    duration: GsMotion.of(context, GsMotion.fast),
+                    curve: GsMotion.standard,
+                    child: GsIcon(GsGlyph.chevronDown, size: 18, color: g.muted),
+                  ),
                 ],
               ),
             ),
@@ -1015,15 +1022,21 @@ class _DiffFileState extends State<_DiffFile>
             value: widget.viewed,
             onChanged: (_) => widget.onViewed(f['filename'].toString()),
           ),
-          if (_open && patch.isNotEmpty)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(Gs.m, 0, Gs.m, Gs.m),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: _lines(g, patch),
-              ),
-            ),
+          AnimatedSize(
+            duration: GsMotion.of(context, GsMotion.base),
+            curve: GsMotion.standard,
+            alignment: Alignment.topCenter,
+            child: _open && patch.isNotEmpty
+                ? SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(Gs.m, 0, Gs.m, Gs.m),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: _lines(g, patch),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );

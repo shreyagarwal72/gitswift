@@ -287,7 +287,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
       children: [
         for (final item in items)
-          if (!_pendingRead.contains(item['id'].toString())) _tile(g, item),
+          AnimatedSize(
+            duration: GsMotion.of(context, GsMotion.fast),
+            curve: GsMotion.standard,
+            alignment: Alignment.topCenter,
+            child: _pendingRead.contains(item['id'].toString())
+                ? const SizedBox.shrink()
+                : _tile(g, item),
+          ),
       ],
     );
   }
