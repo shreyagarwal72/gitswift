@@ -180,7 +180,8 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   Future<void> _showFileFinder() async {
     var paths = <String>[];
     final ok = await runAction(context, () async {
-      paths = await _gh.getRepoTree(_owner, _name, ref: _branch);
+      paths = await _gh.getRepoTree(_owner, _name,
+          ref: _branch ?? _defaultBranch ?? 'HEAD');
     });
     if (!ok || !mounted) return;
     var query = '';
@@ -200,7 +201,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                GsField(
+                GsTextField(
                   hint: 'Filter files by path...',
                   autofocus: true,
                   onChanged: (v) => setSheet(() => query = v),
