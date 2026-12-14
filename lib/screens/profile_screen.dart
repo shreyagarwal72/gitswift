@@ -15,6 +15,7 @@ import '../widgets/profile_activity.dart';
 import '../widgets/settings_extras.dart';
 import '../widgets/update_row.dart';
 import '../ui/header.dart';
+import '../ui/motion.dart';
 import '../ui/net_image.dart';
 import '../ui/controls.dart';
 import '../ui/floating_text.dart';
@@ -157,13 +158,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _stat(g, 'Repos', '$repos',
+                          _stat(g, 'Repos', (repos as num).toInt(),
                               onTap: () => Navigator.of(context).push(gsRoute(
                                   UserScreen(github: github, login: login)))),
                           _stat(
                             g,
                             'Followers',
-                            '$followers',
+                            (followers as num).toInt(),
                             onTap: () => Navigator.of(context).push(
                               gsRoute(
                                 ApiListScreen(
@@ -189,7 +190,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           _stat(
                             g,
                             'Following',
-                            '$following',
+                            (following as num).toInt(),
                             onTap: () => Navigator.of(context).push(
                               gsRoute(
                                 ApiListScreen(
@@ -453,10 +454,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
 
-  Widget _stat(Gs g, String label, String value, {VoidCallback? onTap}) {
+  Widget _stat(Gs g, String label, int value, {VoidCallback? onTap}) {
     final col = Column(
       children: [
-        Text(value, style: g.title.copyWith(fontSize: Gs.fsStat)),
+        GsCountUp(value, style: g.title.copyWith(fontSize: Gs.fsStat)),
         Text(label, style: g.caption),
       ],
     );
