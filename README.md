@@ -1,10 +1,10 @@
 # GitSwift
 
-A fast, Material-free GitHub client for Android built with Flutter.
+A fast, unofficial GitHub client for Android built with Flutter.
 
 ## Highlights
 
-- **Material-Free Design System**: Custom obsidian & orange (`#FF6B00`) UI with `GsHtml` / `GsMarkdown` rendering, zero Material/Cupertino dependencies.
+- **Custom Design System**: Obsidian & orange (`#FF6B00`) UI with custom `GsHtml` / `GsMarkdown` rendering.
 - **Android 16+ Live Actions**: Uses `POST_PROMOTED_NOTIFICATIONS` and `Notification.ProgressStyle` to show live progress chips for APK downloads/installs and active GitHub Actions CI runs.
 - **Direct APK Installer & Explore Store**: Install APKs directly from any Release or the Explore Store, with optional Shizuku silent install.
 - **Seamless GitHub Link Routing**: Opens `github.com`, `www.github.com`, `gist.github.com`, and `raw.githubusercontent.com` links—including repos, issues, PRs, commits, `/compare`, `/explore`, `/trending`, wikis, and releases.
