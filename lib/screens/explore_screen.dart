@@ -12,6 +12,7 @@ import '../ui/components.dart';
 import '../ui/controls.dart';
 import '../ui/header.dart';
 import '../ui/icons.dart';
+import '../ui/net_image.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/share_urls.dart';
@@ -559,9 +560,9 @@ class _RepoCard extends StatelessWidget {
         height: 36,
         child: avatar.isEmpty
             ? Center(child: GsIcon(GsGlyph.repo, color: g.muted))
-            : Image.network(avatar,
+            : GsNetImage(avatar,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) =>
+                fallback:
                     Center(child: GsIcon(GsGlyph.repo, color: g.muted))),
       ),
     );

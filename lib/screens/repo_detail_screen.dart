@@ -17,6 +17,7 @@ import '../ui/components.dart';
 import 'link_list_screen.dart';
 import '../ui/header.dart';
 import '../ui/icons.dart';
+import '../ui/net_image.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/share_urls.dart';
@@ -658,10 +659,10 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
           body: InteractiveViewer(
             maxScale: 8,
             child: Center(
-              child: Image.network(
+              child: GsNetImage(
                 (url ?? '').toString(),
-                errorBuilder: (_, __, ___) =>
-                    const Text('Could not load image'),
+                fit: BoxFit.contain,
+                fallback: const Text('Could not load image'),
               ),
             ),
           ),

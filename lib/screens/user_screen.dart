@@ -5,6 +5,7 @@ import 'api_list_screen.dart';
 import '../services/link_router.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
+import '../ui/net_image.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
@@ -84,10 +85,10 @@ class _UserScreenState extends State<UserScreen> {
                     Row(children: [
                       if (avatar.isNotEmpty)
                         ClipOval(
-                          child: Image.network(avatar,
+                          child: GsNetImage(avatar,
                               width: 56,
                               height: 56,
-                              errorBuilder: (_, __, ___) =>
+                              fallback:
                                   const SizedBox(width: 56, height: 56)),
                         ),
                       const SizedBox(width: Gs.m),
