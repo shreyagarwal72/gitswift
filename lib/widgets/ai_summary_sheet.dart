@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import '../services/ai_summary_service.dart';
 import '../ui/components.dart';
@@ -32,7 +33,7 @@ Future<void> showAiSummarySheet(
                   child: GsSkeleton(height: 80),
                 )
               else if (snap.hasError)
-                Text(friendlyError(snap.error), style: g.body)
+                Text(_aiError(snap.error), style: g.body)
               else
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 320),
@@ -48,4 +49,19 @@ Future<void> showAiSummarySheet(
       ),
     ),
   );
+}
+
+String _aiError(Object? error) {
+  if (error is DioException) {
+    final code = error.response?.statusCode;
+    final data = error.response?.data;
+    final msg = data is Map
+        ? (data['error'] is Map
+                ? data['error']['message']
+                : data['message'])
+            ?.toString()
+        : data?.toString();
+    return 'AI error ${code ?? 'network'}: ${msg ?? error.message ?? error}';
+  }
+  return friendlyError(error);
 }
