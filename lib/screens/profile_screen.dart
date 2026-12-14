@@ -362,6 +362,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const OfflineCacheRow(),
                       UpdateRow(github: github),
                       const AccentPicker(),
+                      const AppIconPicker(),
                       GsRow(
                         glyph: GsGlyph.switchAccount,
                         title: 'Accounts',

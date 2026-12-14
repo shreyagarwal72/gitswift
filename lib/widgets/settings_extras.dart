@@ -1,4 +1,6 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../services/alerts_service.dart';
 import '../services/app_lock_service.dart';
 import '../services/device_prefs.dart';
@@ -41,6 +43,104 @@ class _AlertsToggleState extends State<AlertsToggle> {
           if (mounted) setState(() => _on = state);
         }),
       );
+}
+
+/// Home screen icon choices, backed by Android activity aliases.
+class AppIconPicker extends StatefulWidget {
+  const AppIconPicker({super.key});
+
+  @override
+  State<AppIconPicker> createState() => _AppIconPickerState();
+}
+
+class _AppIconPickerState extends State<AppIconPicker> {
+  static const _channel = MethodChannel('dev.gitswift.app/incoming');
+  static const _icons = [
+    ('IconDefault', 'Default', 'assets/icon.png'),
+    ('IconRefined', 'Refined', 'assets/icons/refined.svg'),
+    ('IconBoltHead', 'Bolt Head', 'assets/icons/bolt_head.svg'),
+    ('IconInverted', 'Inverted', 'assets/icons/inverted.svg'),
+    ('IconInkDrop', 'Ink Drop', 'assets/icons/ink_drop.svg'),
+    ('IconBranchArms', 'Branches', 'assets/icons/branch_arms.svg'),
+    ('IconSleepy', 'Sleepy', 'assets/icons/sleepy.svg'),
+    ('IconMono', 'Mono', 'assets/icons/mono.svg'),
+  ];
+  String _selected = 'IconDefault';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final name = await _channel.invokeMethod<String>('getIcon');
+      if (mounted && name != null) setState(() => _selected = name);
+    } catch (_) {
+      // Not on Android, or running in a test.
+    }
+  }
+
+  Future<void> _pick(String name) => runAction(context, () async {
+        await _channel.invokeMethod<void>('setIcon', name);
+        if (mounted) setState(() => _selected = name);
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(Gs.m),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('App icon', style: g.heading),
+          const SizedBox(height: Gs.s),
+          Wrap(
+            spacing: Gs.m,
+            runSpacing: Gs.m,
+            children: [
+              for (final (id, label, asset) in _icons)
+                Semantics(
+                  button: true,
+                  selected: id == _selected,
+                  child: GestureDetector(
+                    onTap: () => _pick(id),
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(19),
+                            border: Border.all(
+                              width: 2,
+                              color: id == _selected
+                                  ? Gs.accent
+                                  : const Color(0x00000000),
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: asset.endsWith('.svg')
+                                ? SvgPicture.asset(asset, width: 56, height: 56)
+                                : Image.asset(asset, width: 56, height: 56),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(label,
+                            style: TextStyle(
+                                fontSize: Gs.fsTiny, color: g.muted)),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class AccentPicker extends StatelessWidget {

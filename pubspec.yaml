@@ -44,6 +44,7 @@ flutter:
   assets:
     - assets/icon.png
     - assets/brand/
+    - assets/icons/
   fonts:
     - family: Octobolt
       fonts:

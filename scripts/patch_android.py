@@ -515,7 +515,9 @@ for kt in glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=
 INCOMING = """package __PKG__
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
@@ -541,11 +543,45 @@ class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
                     activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 }
                 result.success(null)
+            } else if (call.method == "getIcon") {
+                result.success(currentIcon())
+            } else if (call.method == "setIcon") {
+                val name = call.arguments as? String
+                if (name != null && name in icons) {
+                    setIcon(name)
+                    result.success(null)
+                } else {
+                    result.error("icon", "Unknown icon", null)
+                }
             } else {
                 result.notImplemented()
             }
         }
         addShortcuts()
+    }
+
+    private val icons = listOf(
+        "IconDefault", "IconRefined", "IconBoltHead", "IconInverted",
+        "IconInkDrop", "IconBranchArms", "IconSleepy", "IconMono"
+    )
+
+    private fun component(name: String) = ComponentName(activity, "__PKG__." + name)
+
+    private fun currentIcon(): String = icons.firstOrNull {
+        activity.packageManager.getComponentEnabledSetting(component(it)) ==
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+    } ?: "IconDefault"
+
+    private fun setIcon(name: String) {
+        // Enable the new one first so a launcher entry always exists.
+        for (icon in listOf(name) + (icons - name)) {
+            activity.packageManager.setComponentEnabledSetting(
+                component(icon),
+                if (icon == name) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP
+            )
+        }
     }
 
     fun deliver(intent: Intent) {
@@ -856,3 +892,9 @@ for folder in ("values-v31", "values-night-v31"):
         '    </style>\n'
         '</resources>\n'
     )
+
+# --- Selectable launcher icons ----------------------------------------------
+if os.path.exists(manifest):
+    import app_icons
+
+    app_icons.patch_android()
