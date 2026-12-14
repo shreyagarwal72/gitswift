@@ -131,9 +131,14 @@ class _AiSummaryBodyState extends State<_AiSummaryBody> {
           else if (_phase == _Phase.error) ...[
             Text(_error?.message ?? 'Something went wrong.', style: g.body),
             const SizedBox(height: Gs.l),
-            if (needsSetup)
-              GsButton('Open AI settings', onTap: _openSettings)
-            else
+            if (needsSetup ||
+                (_error?.message.contains('401') ?? false) ||
+                (_error?.message.contains('404') ?? false)) ...[
+              GsButton('Open AI settings', onTap: _openSettings),
+              const SizedBox(height: Gs.s),
+              GsButton('Try again',
+                  primary: false, onTap: () => _run(fresh: true)),
+            ] else
               GsButton('Try again', onTap: () => _run(fresh: true)),
           ] else ...[
             ConstrainedBox(
