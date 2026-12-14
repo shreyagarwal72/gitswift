@@ -203,7 +203,6 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
               children: [
                 GsInput(
                   hint: 'Filter files by path...',
-                  autofocus: true,
                   onChanged: (v) => setSheet(() => query = v),
                 ),
                 const SizedBox(height: Gs.s),
