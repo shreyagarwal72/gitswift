@@ -13,7 +13,8 @@ Future<void> showAiSummarySheet(
   BuildContext context, {
   required String kind,
   required String title,
-  required String body,
+  String body = '',
+  Future<String> Function()? loadBody,
   AiSummaryService? service,
 }) {
   return showGsSheet<void>(
@@ -22,22 +23,25 @@ Future<void> showAiSummarySheet(
       kind: kind,
       title: title,
       body: body,
+      loadBody: loadBody,
       service: service ?? AiSummaryService.instance,
     ),
   );
 }
 
-enum _Phase { loading, done, error }
+enum _Phase { loading, streaming, done, error }
 
 class _AiSummaryBody extends StatefulWidget {
   final String kind;
   final String title;
   final String body;
+  final Future<String> Function()? loadBody;
   final AiSummaryService service;
   const _AiSummaryBody({
     required this.kind,
     required this.title,
     required this.body,
+    required this.loadBody,
     required this.service,
   });
 
@@ -50,6 +54,7 @@ class _AiSummaryBodyState extends State<_AiSummaryBody> {
   String _text = '';
   AiException? _error;
   CancelToken? _cancel;
+  String? _loadedBody;
 
   @override
   void initState() {
@@ -68,20 +73,26 @@ class _AiSummaryBodyState extends State<_AiSummaryBody> {
     final token = _cancel = CancelToken();
     setState(() => _phase = _Phase.loading);
     try {
-      final t = await widget.service.summarize(
+      final body =
+          _loadedBody ??= await widget.loadBody?.call() ?? widget.body;
+      if (!mounted || token.isCancelled) return;
+      await for (final t in widget.service.summarizeStream(
         kind: widget.kind,
         title: widget.title,
-        body: widget.body,
+        body: body,
         fresh: fresh,
         cancel: token,
-      );
-      if (!mounted) return;
-      setState(() {
-        _text = t;
-        _phase = _Phase.done;
-      });
+      )) {
+        if (!mounted || token.isCancelled) return;
+        setState(() {
+          _text = t;
+          _phase = _Phase.streaming;
+        });
+      }
+      if (!mounted || token.isCancelled) return;
+      setState(() => _phase = _Phase.done);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || token.isCancelled) return;
       final err = e is AiException ? e : aiErrorFrom(e);
       if (err.kind == AiErrorKind.cancelled) return;
       setState(() {
@@ -132,21 +143,22 @@ class _AiSummaryBodyState extends State<_AiSummaryBody> {
               ),
             ),
             const SizedBox(height: Gs.l),
-            Row(
-              children: [
-                Expanded(
-                  child: GsButton('Copy', primary: false, onTap: () async {
-                    await Clipboard.setData(ClipboardData(text: _text));
-                    if (context.mounted) showGsToast(context, 'Copied');
-                  }),
-                ),
-                const SizedBox(width: Gs.s),
-                Expanded(
-                  child: GsButton('Redo',
-                      primary: false, onTap: () => _run(fresh: true)),
-                ),
-              ],
-            ),
+            if (_phase == _Phase.done)
+              Row(
+                children: [
+                  Expanded(
+                    child: GsButton('Copy', primary: false, onTap: () async {
+                      await Clipboard.setData(ClipboardData(text: _text));
+                      if (context.mounted) showGsToast(context, 'Copied');
+                    }),
+                  ),
+                  const SizedBox(width: Gs.s),
+                  Expanded(
+                    child: GsButton('Redo',
+                        primary: false, onTap: () => _run(fresh: true)),
+                  ),
+                ],
+              ),
           ],
           const SizedBox(height: Gs.s),
           GsButton('Close',

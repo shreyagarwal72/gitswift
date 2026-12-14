@@ -15,6 +15,7 @@ import 'run_logs_screen.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/diff_parser.dart';
+import '../utils/pr_ai_context.dart';
 import '../utils/pr_checks.dart';
 import '../utils/share_urls.dart';
 import '../widgets/ai_summary_sheet.dart';
@@ -685,34 +686,43 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
     }
   }
 
-  /// Summarizes the PR from its title and changed files.
-  Future<void> _aiSummary() async {
-    List<Map<String, dynamic>> files;
-    try {
-      files = await _filesFuture;
-    } catch (_) {
-      files = const [];
+  /// Summarizes the PR from its description, commits, checks and diff.
+  Future<void> _aiSummary() => showAiSummarySheet(
+        context,
+        kind: 'pull request',
+        title: widget.title,
+        loadBody: _aiContext,
+      );
+
+  /// Each part is optional: whatever fails to load is left out.
+  Future<String> _aiContext() async {
+    final gh = widget.github;
+    Future<T?> attempt<T>(Future<T> Function() f) async {
+      try {
+        return await f();
+      } catch (_) {
+        return null;
+      }
     }
-    if (!mounted) return;
-    final b = StringBuffer('${files.length} files changed.\n');
-    for (final f in files.take(60)) {
-      b.writeln('- ${f['filename']} (+${f['additions'] ?? 0} -${f['deletions'] ?? 0})');
-    }
-    var budget = 8000;
-    for (final f in files) {
-      final patch = (f['patch'] ?? '').toString();
-      if (patch.isEmpty || budget <= 0) continue;
-      final cut = patch.length > 1200 ? patch.substring(0, 1200) : patch;
-      b
-        ..writeln('\n### ${f['filename']}')
-        ..writeln(cut);
-      budget -= cut.length;
-    }
-    await showAiSummarySheet(
-      context,
-      kind: 'pull request',
-      title: widget.title,
-      body: b.toString(),
+
+    final files = await attempt(() => _filesFuture) ?? const [];
+    final pull = _pull ??
+        await attempt(
+            () => gh.getPull(widget.owner, widget.repo, widget.number));
+    final commits = await attempt(
+            () => gh.getPrCommits(widget.owner, widget.repo, widget.number)) ??
+        const [];
+    final sha = (pull?['head']?['sha'] ?? _headSha)?.toString();
+    final checks = _checks ??
+        (sha == null
+            ? null
+            : await attempt(
+                () => gh.getPrChecks(widget.owner, widget.repo, sha)));
+    return buildPrContext(
+      files: files,
+      description: (pull?['body'] ?? '').toString(),
+      commits: commits,
+      checks: checks,
     );
   }
 

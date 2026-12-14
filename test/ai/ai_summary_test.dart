@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gitswift/services/ai_summary_service.dart';
+import 'package:gitswift/utils/redact.dart';
 
 class MemKv implements AiKv {
   final Map<String, String> m;
@@ -185,6 +186,48 @@ void main() {
       final out = clipForAi(long);
       expect(out.length, lessThan(long.length));
       expect(out, endsWith('[…truncated]'));
+    });
+  });
+
+  group('streaming', () {
+    test('request asks for a stream', () {
+      final g = AiSummaryService.buildStreamRequest(cfg(AiProvider.gemini), 'x');
+      expect(g.url, endsWith(':streamGenerateContent?alt=sse'));
+      final o = AiSummaryService.buildStreamRequest(cfg(AiProvider.openai), 'x');
+      expect(o.body['stream'], isTrue);
+    });
+
+    test('reads deltas for each format', () {
+      expect(
+          AiSummaryService.parseDelta(AiProvider.openai, {
+            'choices': [
+              {
+                'delta': {'content': 'a'}
+              }
+            ]
+          }),
+          'a');
+      expect(
+          AiSummaryService.parseDelta(AiProvider.anthropic, {
+            'delta': {'type': 'text_delta', 'text': 'b'}
+          }),
+          'b');
+    });
+
+    test('unclosed thinking stays hidden', () {
+      expect(AiSummaryService.visibleText('<think>hmm'), '');
+      expect(AiSummaryService.visibleText('<think>h</think>ok'), 'ok');
+    });
+  });
+
+  group('redaction', () {
+    test('removes tokens and quoted secrets, keeps code', () {
+      final token = 'ghp_${'a' * 36}';
+      final out = buildUserPrompt(
+          'issue', 't', 'use $token and password = "hunter2hunter2"');
+      expect(out, isNot(contains(token)));
+      expect(out, isNot(contains('hunter2')));
+      expect(redactSecrets('token = readToken();'), 'token = readToken();');
     });
   });
 

@@ -25,6 +25,13 @@ extension GitHubPr on GitHubService {
     return PrChecks.parse(runs, combined);
   }
 
+  /// Oldest first. One page is enough for a summary.
+  Future<List<Json>> getPrCommits(String o, String r, int n) async {
+    final res = await http.get('/repos/$o/$r/pulls/$n/commits',
+        queryParameters: {'per_page': 100});
+    return [for (final e in res.data as List) Json.from(e as Map)];
+  }
+
   Future<List<Json>> getPrReviews(String o, String r, int n) async {
     final out = <Json>[];
     for (var page = 1; page <= 5; page++) {
