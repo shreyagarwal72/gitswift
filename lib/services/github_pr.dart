@@ -131,3 +131,91 @@ Map<int, String> parseRollups(Map<String, dynamic> data) {
   }
   return out;
 }
+
+/// Review conversations and per-file "viewed" marks. GraphQL only.
+extension GitHubPrThreads on GitHubService {
+  Future<List<Json>> getReviewThreads(String o, String r, int n) async {
+    final out = <Json>[];
+    String? cursor;
+    for (var page = 0; page < 5; page++) {
+      final data = await graphql(r'''
+          query($o: String!, $r: String!, $n: Int!, $c: String) {
+            repository(owner: $o, name: $r) {
+              pullRequest(number: $n) {
+                reviewThreads(first: 100, after: $c) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes {
+                    id isResolved isOutdated path line
+                    viewerCanResolve viewerCanUnresolve
+                    comments(first: 20) {
+                      nodes { body author { login } }
+                    }
+                  }
+                }
+              }
+            }
+          }''', {'o': o, 'r': r, 'n': n, 'c': cursor});
+      final threads = data['repository']['pullRequest']['reviewThreads'];
+      out.addAll([for (final e in threads['nodes'] as List) Json.from(e as Map)]);
+      if (threads['pageInfo']['hasNextPage'] != true) break;
+      cursor = threads['pageInfo']['endCursor'] as String;
+    }
+    return out;
+  }
+
+  Future<void> setThreadResolved(String id, {required bool resolved}) => graphql(
+      resolved
+          ? r'''
+        mutation($id: ID!) {
+          resolveReviewThread(input: {threadId: $id}) { thread { id } }
+        }'''
+          : r'''
+        mutation($id: ID!) {
+          unresolveReviewThread(input: {threadId: $id}) { thread { id } }
+        }''',
+      {'id': id});
+
+  /// Paths this account has marked as viewed.
+  Future<Set<String>> getViewedFiles(String o, String r, int n) async {
+    final out = <String>{};
+    String? cursor;
+    for (var page = 0; page < 10; page++) {
+      final data = await graphql(r'''
+          query($o: String!, $r: String!, $n: Int!, $c: String) {
+            repository(owner: $o, name: $r) {
+              pullRequest(number: $n) {
+                files(first: 100, after: $c) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { path viewerViewedState }
+                }
+              }
+            }
+          }''', {'o': o, 'r': r, 'n': n, 'c': cursor});
+      final files = data['repository']['pullRequest']['files'];
+      for (final f in files['nodes'] as List) {
+        if (f['viewerViewedState'] == 'VIEWED') out.add(f['path'] as String);
+      }
+      if (files['pageInfo']['hasNextPage'] != true) break;
+      cursor = files['pageInfo']['endCursor'] as String;
+    }
+    return out;
+  }
+
+  Future<void> setFileViewed(String prNodeId, String path,
+          {required bool viewed}) =>
+      graphql(
+          viewed
+              ? r'''
+        mutation($id: ID!, $p: String!) {
+          markFileAsViewed(input: {pullRequestId: $id, path: $p}) {
+            clientMutationId
+          }
+        }'''
+              : r'''
+        mutation($id: ID!, $p: String!) {
+          unmarkFileAsViewed(input: {pullRequestId: $id, path: $p}) {
+            clientMutationId
+          }
+        }''',
+          {'id': prNodeId, 'p': path});
+}

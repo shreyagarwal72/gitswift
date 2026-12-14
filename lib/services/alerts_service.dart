@@ -12,6 +12,8 @@ import 'package:workmanager/workmanager.dart';
 import 'auth_service.dart';
 import 'github_service.dart';
 import '../utils/github_link.dart';
+import '../install/data/tracked_apps.dart';
+import '../install/domain/version_math.dart';
 
 const _enabledKey = 'gitswift_alerts';
 const _seenKey = 'gitswift_alerts_seen';
@@ -219,6 +221,40 @@ Future<void> _weeklyDigest(GitHubService github, AuthAccount account,
   );
 }
 
+/// Every six hours: newer releases of apps installed through GitSwift. Each
+/// release is announced once.
+Future<void> _appUpdates(GitHubService github, AuthAccount account,
+    FlutterLocalNotificationsPlugin plugin) async {
+  const checkedKey = 'gitswift_app_updates_at';
+  final now = DateTime.now();
+  final last = DateTime.tryParse(await _storage.read(key: checkedKey) ?? '');
+  if (last != null && now.difference(last).inHours < 6) return;
+  // Recorded first, so a failing run cannot burn the rate limit every time.
+  await _storage.write(key: checkedKey, value: now.toIso8601String());
+  for (final app in await TrackedApps().load()) {
+    final release = await github.fetchLatestRelease(app.owner, app.repo);
+    final tag = release?['tag_name']?.toString() ?? '';
+    if (tag.isEmpty || !VersionMath.isUpdate(app.tag, tag)) continue;
+    final toldKey = 'gitswift_app_update_${app.packageName}';
+    if (await _storage.read(key: toldKey) == tag) continue;
+    final name = app.label.isEmpty ? app.repo : app.label;
+    await plugin.show(
+      toldKey.hashCode & 0x7fffffff,
+      'Update available: $name',
+      '${app.tag} → $tag',
+      const NotificationDetails(
+        android: AndroidNotificationDetails('app_updates', 'App updates'),
+      ),
+      payload: jsonEncode({
+        'url': 'https://github.com/${app.fullName}/releases/tag/'
+            '${Uri.encodeComponent(tag)}',
+        'account': account.id,
+      }),
+    );
+    await _storage.write(key: toldKey, value: tag);
+  }
+}
+
 /// Runs in a background isolate. Android decides the exact timing, never more
 /// often than every 15 minutes.
 @pragma('vm:entry-point')
@@ -248,6 +284,11 @@ void alertsDispatcher() {
         }
       }
       await updateWidgetData(github, stillCurrent: stillActive);
+      try {
+        await _appUpdates(github, account, plugin);
+      } catch (e, stack) {
+        ErrorLog.add(e, stack);
+      }
       try {
         await _weeklyDigest(github, account, plugin);
       } catch (e, stack) {

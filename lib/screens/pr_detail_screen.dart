@@ -7,10 +7,13 @@ import '../services/github_pr.dart';
 import '../services/github_service.dart';
 import '../services/github_tools.dart';
 import '../ui/components.dart';
+import '../ui/controls.dart';
+import '../services/error_log.dart';
 import '../ui/icons.dart';
 import 'detail_screen.dart' show openUrl;
 import 'diff_screen.dart';
 import 'issue_screen.dart';
+import 'review_threads_screen.dart';
 import 'run_logs_screen.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
@@ -60,6 +63,9 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
   Map<String, String> _reviews = {};
   bool _metaLoading = true;
 
+  /// Files marked as viewed, kept by GitHub for this account.
+  Set<String> _viewed = {};
+
   static const _green = Gs.success;
 
   @override
@@ -67,6 +73,29 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
     super.initState();
     _filesFuture = _load();
     _loadMeta();
+    _loadViewed();
+  }
+
+  Future<void> _loadViewed() async {
+    try {
+      final viewed = await widget.github
+          .getViewedFiles(widget.owner, widget.repo, widget.number);
+      if (mounted) setState(() => _viewed = viewed);
+    } catch (e, stack) {
+      // Some tokens cannot use GraphQL. The diff still works.
+      ErrorLog.add(e, stack);
+    }
+  }
+
+  Future<void> _toggleViewed(String path) async {
+    final id = _pull?['node_id']?.toString();
+    if (id == null) return;
+    final viewed = !_viewed.contains(path);
+    final ok = await runAction(context,
+        () => widget.github.setFileViewed(id, path, viewed: viewed));
+    if (!ok || !mounted) return;
+    setState(() => _viewed =
+        viewed ? {..._viewed, path} : _viewed.difference({path}));
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
@@ -120,6 +149,7 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
       _filesFuture = _load();
     });
     _loadMeta();
+    _loadViewed();
   }
 
   Map<String, dynamic>? get _baseRepo =>
@@ -575,6 +605,20 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
             onTap: readiness == MergeReadiness.closed ? null : _manageReviewers,
           ),
           GsRow(
+            glyph: GsGlyph.addComment,
+            title: 'Review conversations',
+            subtitle: 'Resolve or reopen',
+            onTap: () => Navigator.push(
+              context,
+              gsRoute(ReviewThreadsScreen(
+                github: widget.github,
+                owner: widget.owner,
+                repo: widget.repo,
+                number: widget.number,
+              )),
+            ),
+          ),
+          GsRow(
             glyph: GsGlyph.merge,
             iconColor: readyColor,
             title: _readinessText(readiness),
@@ -824,6 +868,8 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
                     return _DiffFile(
                         file: files[index],
                         drafted: _drafts.keys.toSet(),
+                        viewed: _viewed.contains(files[index]['filename']),
+                        onViewed: _toggleViewed,
                         onComment: _lineComment);
                   },
                 );
@@ -869,8 +915,14 @@ class _DiffFile extends StatefulWidget {
   final Map<String, dynamic> file;
   final void Function(String path, int line, String side) onComment;
   final Set<String> drafted;
+  final bool viewed;
+  final void Function(String path) onViewed;
   const _DiffFile(
-      {required this.file, required this.drafted, required this.onComment});
+      {required this.file,
+      required this.drafted,
+      required this.onComment,
+      required this.viewed,
+      required this.onViewed});
 
   @override
   State<_DiffFile> createState() => _DiffFileState();
@@ -882,6 +934,19 @@ class _DiffFileState extends State<_DiffFile>
 
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _open = !widget.viewed;
+  }
+
+  /// Marking a file as viewed folds it, unmarking opens it.
+  @override
+  void didUpdateWidget(_DiffFile old) {
+    super.didUpdateWidget(old);
+    if (old.viewed != widget.viewed) _open = !widget.viewed;
+  }
 
   /// Diff lines; tapping one drafts a comment on it.
   List<Widget> _lines(Gs g, String patch) {
@@ -941,6 +1006,11 @@ class _DiffFileState extends State<_DiffFile>
                 ],
               ),
             ),
+          ),
+          GsToggleRow(
+            title: 'Viewed',
+            value: widget.viewed,
+            onChanged: (_) => widget.onViewed(f['filename'].toString()),
           ),
           if (_open && patch.isNotEmpty)
             SingleChildScrollView(
