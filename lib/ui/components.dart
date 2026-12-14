@@ -115,7 +115,11 @@ class GsButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(Gs.pill),
           ),
           child: loading
-              ? GsSpinner(color: primary ? Gs.onAccent : g.text)
+              // Keeps the spinner square when the button is stretched.
+              ? Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: GsSpinner(color: primary ? Gs.onAccent : g.text))
               : Text(text,
                   textAlign: TextAlign.center,
                   style: g.heading
