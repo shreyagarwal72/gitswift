@@ -1,6 +1,8 @@
+<img src="assets/banner.png" width="100%" alt="GitSwift: an unofficial GitHub client for Android" />
+
 # GitSwift
 
-A fast, unofficial GitHub client for Android built with Flutter.
+An unofficial GitHub client for Android, built with Flutter.
 
 ## Highlights
 

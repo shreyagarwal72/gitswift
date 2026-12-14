@@ -7,7 +7,6 @@ import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/diff_parser.dart';
 import '../utils/word_diff.dart';
-import '../widgets/common.dart';
 
 typedef _DiffRow = ({List<Piece>? left, List<Piece>? right, String? header});
 
