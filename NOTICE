@@ -4,3 +4,7 @@ Copyright 2026 GitSwift Contributors
 This product includes logic ported from komi-store
 (https://github.com/komi-store/komi-store),
 licensed under the Apache License, Version 2.0.
+
+The predictive back animation (lib/ui/back_motion.dart) follows the "Scale"
+style of Petal Browser, which is ported from InstallerX Revived's
+predictiveback engine (GPL-3.0-only, (C) InstallerX Revived contributors).

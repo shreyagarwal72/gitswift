@@ -1,12 +1,11 @@
-import '../services/device_prefs.dart';
 import 'octo_state.dart';
 import 'dart:async';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'colors.dart';
 import 'components.dart';
 import 'header.dart';
 import 'surface.dart';
+import 'back_motion.dart';
 import 'motion.dart';
 import 'tokens.dart';
 import 'icons.dart';
@@ -415,173 +414,15 @@ class _CountdownPainter extends CustomPainter {
   bool shouldRepaint(_CountdownPainter old) => old.left != left;
 }
 
-/// Fade + slight slide page route used for all navigation, with interactive
-/// swipe-back / predictive-back gesture support.
+/// The route used for all navigation. See [GsBackTransition].
 Route<T> gsRoute<T>(Widget page) => PageRouteBuilder<T>(
       transitionDuration: GsMotion.base,
-      reverseTransitionDuration: GsMotion.fast,
+      // Also the length of the settle after a committed back gesture.
+      reverseTransitionDuration: const Duration(milliseconds: 200),
       pageBuilder: (_, __, ___) => page,
-      transitionsBuilder: (ctx, a, secondary, child) {
-        if (GsMotion.reduced(ctx)) return child;
-        final curved = CurvedAnimation(parent: a, curve: GsMotion.standard);
-        final outCurved =
-            CurvedAnimation(parent: secondary, curve: GsMotion.standard);
-        return SlideTransition(
-          position: Tween(begin: Offset.zero, end: const Offset(-0.04, 0))
-              .animate(outCurved),
-          child: FadeTransition(
-            opacity: Tween(begin: 1.0, end: 0.72).animate(outCurved),
-            child: FadeTransition(
-              opacity: curved,
-              child: SlideTransition(
-                position: Tween(begin: const Offset(0.06, 0), end: Offset.zero)
-                    .animate(curved),
-                child: _GsSwipeBackWrapper(child: child),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-
-class _GsSwipeBackWrapper extends StatefulWidget {
-  final Widget child;
-  const _GsSwipeBackWrapper({required this.child});
-
-  @override
-  State<_GsSwipeBackWrapper> createState() => _GsSwipeBackWrapperState();
-}
-
-class _GsSwipeBackWrapperState extends State<_GsSwipeBackWrapper>
-    with WidgetsBindingObserver {
-  double _dragX = 0;
-  double _backProgress = 0;
-  int _backEdge = 0; // 0 = left, 1 = right
-  bool _dragging = false;
-  bool _systemBackActive = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  bool handleStartBackGesture(PredictiveBackEvent backEvent) {
-    if (!mounted || !Navigator.of(context).canPop()) return false;
-    final route = ModalRoute.of(context);
-    if (route == null || !route.isCurrent) return false;
-    setState(() {
-      _systemBackActive = true;
-      _backProgress = backEvent.progress;
-      _backEdge = backEvent.swipeEdge == SwipeEdge.right ? 1 : 0;
-    });
-    return true;
-  }
-
-  @override
-  void handleUpdateBackGestureProgress(PredictiveBackEvent backEvent) {
-    if (!_systemBackActive || !mounted) return;
-    setState(() {
-      _backProgress = backEvent.progress;
-      _backEdge = backEvent.swipeEdge == SwipeEdge.right ? 1 : 0;
-    });
-  }
-
-  @override
-  void handleCommitBackGesture() {
-    if (!_systemBackActive || !mounted) return;
-    setState(() {
-      _systemBackActive = false;
-      _backProgress = 0;
-    });
-    if (Navigator.of(context).canPop()) {
-      GsHaptics.select();
-      Navigator.of(context).pop();
-    }
-  }
-
-  @override
-  void handleCancelBackGesture() {
-    if (!_systemBackActive || !mounted) return;
-    setState(() {
-      _systemBackActive = false;
-      _backProgress = 0;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final canPop = Navigator.of(context).canPop();
-    final width = MediaQuery.sizeOf(context).width;
-    final dragProgress = (_dragX / (width * 0.45)).clamp(0.0, 1.0);
-    final progress = _systemBackActive ? _backProgress : dragProgress;
-    final scale = 1.0 - (progress * 0.08);
-    final shiftX = _systemBackActive
-        ? (_backEdge == 1 ? -progress * 36.0 : progress * 36.0)
-        : _dragX * 0.35;
-    final radius = progress * 28.0;
-    final active = _dragging || _systemBackActive;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onHorizontalDragStart: canPop
-          ? (d) {
-              if (d.globalPosition.dx <= 64) {
-                setState(() => _dragging = true);
-              }
-            }
-          : null,
-      onHorizontalDragUpdate: canPop
-          ? (d) {
-              if (!_dragging) return;
-              setState(() {
-                _dragX = (_dragX + d.delta.dx).clamp(0.0, width);
-              });
-            }
-          : null,
-      onHorizontalDragEnd: canPop
-          ? (d) {
-              final vel = d.primaryVelocity ?? 0;
-              if (_dragging && (_dragX > width * 0.28 || vel > 420)) {
-                Navigator.of(context).pop();
-              } else if (!_dragging && vel > 420) {
-                Navigator.of(context).pop();
-              }
-              if (mounted) {
-                setState(() {
-                  _dragging = false;
-                  _dragX = 0;
-                });
-              }
-            }
-          : null,
-      onHorizontalDragCancel: () {
-        if (mounted) {
-          setState(() {
-            _dragging = false;
-            _dragX = 0;
-          });
-        }
-      },
-      child: AnimatedContainer(
-        duration: active ? Duration.zero : GsMotion.of(context, GsMotion.fast),
-        curve: GsMotion.standard,
-        transform: Matrix4.identity()
-          ..translate(shiftX)
-          ..scale(scale),
-        transformAlignment: Alignment.center,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius),
-          child: widget.child,
-        ),
+      transitionsBuilder: (_, a, secondary, child) => GsBackTransition(
+        animation: a,
+        secondaryAnimation: secondary,
+        child: child,
       ),
     );
-  }
-}
