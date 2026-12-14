@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import '../services/github_service.dart';
+import '../services/live_updates_service.dart';
 import '../ui/components.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
@@ -29,8 +30,29 @@ class _ActionsScreenState extends State<ActionsScreen> {
   Widget build(BuildContext context) {
     return PagedList<Map<String, dynamic>>(
       pageSize: 30,
-      fetch: (page, _) => widget.github
-          .getWorkflowRuns(widget.owner, widget.repo, page: page),
+      fetch: (page, _) async {
+        final runs = await widget.github
+            .getWorkflowRuns(widget.owner, widget.repo, page: page);
+        if (page == 1) {
+          final active = runs.where((r) {
+            final st = (r['status'] ?? '').toString();
+            return st == 'in_progress' || st == 'queued';
+          }).toList();
+          if (active.isNotEmpty) {
+            final r = active.first;
+            LiveUpdatesService.instance.showLiveAction(
+              id: 9002,
+              title: '${widget.owner}/${widget.repo} CI',
+              body: (r['name'] ?? 'Workflow running').toString(),
+              shortCriticalText: 'CI Running',
+              ongoing: true,
+            );
+          } else {
+            LiveUpdatesService.instance.cancelLiveAction(9002);
+          }
+        }
+        return runs;
+      },
       empty: 'No workflow runs found',
       itemBuilder: (context, run) {
             final conclusion = (run['conclusion'] ?? run['status'] ?? '').toString();
