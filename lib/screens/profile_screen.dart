@@ -13,6 +13,7 @@ import '../widgets/settings_extras.dart';
 import '../widgets/update_row.dart';
 import '../ui/header.dart';
 import '../ui/controls.dart';
+import '../ui/floating_text.dart';
 import '../ui/tokens.dart';
 import '../widgets/account_sheet.dart';
 import '../widgets/common.dart';
@@ -24,7 +25,7 @@ import 'user_screen.dart';
 import '../ui/shell.dart';
 import '../ui/icons.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   final GitHubService github;
   final VoidCallback onSignOut;
   final VoidCallback onAddAccount;
@@ -41,6 +42,21 @@ class ProfileScreen extends StatelessWidget {
   });
 
   @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  late Future<Map<String, dynamic>> _future =
+      widget.github.getAuthenticatedUser();
+
+  GitHubService get github => widget.github;
+  VoidCallback get onSignOut => widget.onSignOut;
+  VoidCallback get onAddAccount => widget.onAddAccount;
+  ValueChanged<AuthAccount> get onSwitchAccount => widget.onSwitchAccount;
+  Future<void> Function(AuthAccount) get onRemoveAccount =>
+      widget.onRemoveAccount;
+
+  @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
     return Scaffold(
@@ -50,7 +66,7 @@ class ProfileScreen extends StatelessWidget {
           const GsHeader(title: 'Profile', titleSize: 32),
           Expanded(
             child: FutureBuilder<Map<String, dynamic>>(
-          future: github.getAuthenticatedUser(),
+          future: _future,
           builder: (context, snapshot) {
             final user = snapshot.data ?? {};
             final login = (user['login'] ?? 'Developer').toString();
@@ -118,7 +134,7 @@ class ProfileScreen extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(login, style: g.title),
+                                FloatingText(login, style: g.title),
                                 Text(bio,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
@@ -432,6 +448,12 @@ class ProfileScreen extends StatelessWidget {
                             );
                             if (ctx.mounted) {
                               Navigator.pop(ctx);
+                              if (mounted) {
+                                setState(() {
+                                  _future =
+                                      widget.github.getAuthenticatedUser();
+                                });
+                              }
                               showGsToast(context, 'Profile updated');
                             }
                           } catch (e) {
