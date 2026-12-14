@@ -5,6 +5,7 @@ import 'colors.dart';
 import 'package:flutter/services.dart';
 import 'components.dart';
 import 'icons.dart';
+import 'motion.dart';
 import 'tokens.dart';
 
 /// Spring-morph capsule toggle (replaces the Material Switch).
