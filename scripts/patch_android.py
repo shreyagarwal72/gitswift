@@ -576,7 +576,7 @@ class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
     } ?: "IconDefault"
 
     private fun setIcon(name: String) {
-        pendingIcon = name
+        if (name in icons) pendingIcon = name
     }
 
     fun applyPendingIcon() {
@@ -584,12 +584,16 @@ class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
         pendingIcon = null
         // Enable the new one first so a launcher entry always exists.
         for (icon in listOf(name) + (icons - name)) {
-            activity.packageManager.setComponentEnabledSetting(
-                component(icon),
-                if (icon == name) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                PackageManager.DONT_KILL_APP
-            )
+            try {
+                activity.packageManager.setComponentEnabledSetting(
+                    component(icon),
+                    if (icon == name) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP
+                )
+            } catch (_: Throwable) {
+                // Ignore if a launcher alias is missing or disabled by the OS.
+            }
         }
     }
 
