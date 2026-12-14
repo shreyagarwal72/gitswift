@@ -524,7 +524,7 @@ class _LoginScreenState extends State<LoginScreen> {
               padding: const EdgeInsets.all(12),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                border: Border.all(color: g.line, width: 1.5),
+                color: g.surface,
                 borderRadius: BorderRadius.circular(Gs.pill),
               ),
               child: Text('Browse without signing in',
@@ -621,7 +621,6 @@ class _LoginScreenState extends State<LoginScreen> {
       decoration: BoxDecoration(
         color: g.surface,
         borderRadius: BorderRadius.circular(Gs.radius),
-        border: Border.all(color: g.line),
       ),
       child: Row(
         children: [
@@ -680,8 +679,7 @@ class _LoginScreenState extends State<LoginScreen> {
           height: 54,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: filled ? LoginBackdrop.orange : null,
-            border: Border.all(color: LoginBackdrop.orange, width: 1.5),
+            color: filled ? LoginBackdrop.orange : g.surface,
             borderRadius: BorderRadius.circular(Gs.pill),
           ),
           child: busy
