@@ -1,0 +1,123 @@
+import 'package:flutter/widgets.dart';
+import '../services/github_service.dart';
+import '../services/live_updates_service.dart';
+import '../ui/components.dart';
+import '../ui/tokens.dart';
+import '../widgets/common.dart';
+import '../ui/icons.dart';
+import '../ui/shell.dart';
+import 'run_logs_screen.dart';
+import '../widgets/paged_list.dart';
+
+class ActionsScreen extends StatefulWidget {
+  final GitHubService github;
+  final String owner;
+  final String repo;
+
+  const ActionsScreen({
+    super.key,
+    required this.github,
+    required this.owner,
+    required this.repo,
+  });
+
+  @override
+  State<ActionsScreen> createState() => _ActionsScreenState();
+}
+
+class _ActionsScreenState extends State<ActionsScreen> {
+  @override
+  Widget build(BuildContext context) {
+    return PagedList<Map<String, dynamic>>(
+      pageSize: 30,
+      fetch: (page, _) async {
+        final runs = await widget.github
+            .getWorkflowRuns(widget.owner, widget.repo, page: page);
+        if (page == 1) {
+          final active = runs.where((r) {
+            final st = (r['status'] ?? '').toString();
+            return st == 'in_progress' || st == 'queued';
+          }).toList();
+          if (active.isNotEmpty) {
+            final r = active.first;
+            LiveUpdatesService.instance.showLiveAction(
+              id: 9002,
+              title: '${widget.owner}/${widget.repo} CI',
+              body: (r['name'] ?? 'Workflow running').toString(),
+              shortCriticalText: 'CI Running',
+              ongoing: true,
+            );
+          } else {
+            LiveUpdatesService.instance.cancelLiveAction(9002);
+          }
+        }
+        return runs;
+      },
+      empty: 'No workflow runs found',
+      itemBuilder: (context, run) {
+            final conclusion = (run['conclusion'] ?? run['status'] ?? '').toString();
+            final isSuccess = conclusion == 'success';
+            final isFailure = conclusion == 'failure';
+            final color = isSuccess
+                ? Gs.success
+                : isFailure
+                    ? Gs.danger
+                    : Gs.accent;
+
+            final g = Gs.of(context);
+            return GsCard(
+              child: Pressable(
+                label: 'Open logs for ${run['name'] ?? 'workflow run'}',
+                onTap: () => Navigator.push(
+                  context,
+                  gsRoute(RunLogsScreen(
+                    github: widget.github,
+                    owner: widget.owner,
+                    repo: widget.repo,
+                    run: run,
+                  )),
+                ),
+                child: Row(
+                children: [
+                  GsIcon(isSuccess
+                        ? GsGlyph.checkCircle
+                        : isFailure
+                            ? GsGlyph.cancel
+                            : GsGlyph.timer,
+                    color: color,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text((run['name'] ?? 'Workflow').toString(),
+                            style: g.body.copyWith(fontWeight: FontWeight.w700)),
+                        Text('${run['head_branch'] ?? 'main'} • $conclusion',
+                            style: g.caption),
+                      ],
+                    ),
+                  ),
+                  if (isFailure)
+                    GsIconButton(
+                      GsGlyph.refresh,
+                      label: 'Re-run',
+                      color: Gs.accent,
+                      onTap: () => runAction(
+                        context,
+                        () => widget.github.rerunWorkflow(
+                          widget.owner,
+                          widget.repo,
+                          run['id'] as int,
+                        ),
+                        success: 'Re-run triggered',
+                      ),
+                    ),
+                ],
+              ),
+              ),
+            );
+      },
+    );
+  }
+}

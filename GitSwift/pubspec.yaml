@@ -1,0 +1,57 @@
+name: gitswift
+description: A fast, clean custom GitHub client built with Flutter.
+publish_to: 'none'
+version: 2.0.0+2
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dio: ^5.11.1
+  flutter_secure_storage: ^9.2.2
+  file_picker: ^10.3.0
+  url_launcher: ^6.3.0
+  app_links: ^6.0.0
+  flutter_local_notifications: ^19.0.0
+  workmanager: ^0.7.0
+  markdown: ^7.2.2
+  html: ^0.15.4
+  flutter_svg: ^2.0.10+1
+  local_auth: ^2.3.0
+  path_provider: ^2.1.4
+  package_info_plus: ^8.0.0
+  crypto: ^3.0.3
+  pinenacl: ^0.6.0
+  share_plus: ^11.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.0
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon.png"
+  adaptive_icon_background: "#121212"
+  adaptive_icon_foreground: "assets/icon_foreground.png"
+
+flutter:
+  uses-material-design: false
+  assets:
+    - assets/icon.png
+    - assets/brand/
+  fonts:
+    - family: Octobolt
+      fonts:
+        - asset: assets/fonts/Octobolt-Regular.ttf
+        - asset: assets/fonts/Octobolt-Bold.ttf
+          weight: 700
+    - family: OctoboltMono
+      fonts:
+        - asset: assets/fonts/OctoboltMono-Regular.ttf
+        - asset: assets/fonts/OctoboltMono-Bold.ttf
+          weight: 700

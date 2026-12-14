@@ -1,0 +1,108 @@
+name: Build GitSwift Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate Android project files if missing
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create --no-pub --platforms=android .
+            rm -f test/widget_test.dart
+            python3 scripts/patch_android.py
+          fi
+
+      - name: Use the release tag as the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          sed -i "s/^version: .*/version: ${TAG}+${GITHUB_RUN_NUMBER}/" pubspec.yaml
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate Android Launcher Icon
+        run: dart run flutter_launcher_icons
+
+      - name: Load release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias gitswift > /dev/null
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "APK_NAME=gitswift-release-apks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing secrets. This APK uses a temporary key and cannot update other builds."
+            echo "APK_NAME=gitswift-TEST-apks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Block new Material imports
+        run: bash scripts/check_material.sh
+
+      - name: Analyze code
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run unit tests
+        run: flutter test
+
+      - name: Build Android APK (64-bit arm64)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/debug-info --dart-define=OAUTH_CLIENT_ID=${{ vars.OAUTH_CLIENT_ID }}
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK_NAME }}
+          path: build/app/outputs/flutter-apk/*.apk
+
+      - name: Publish GitHub Release (used by the in-app updater)
+        if: startsWith(github.ref, 'refs/tags/v') && env.KEYSTORE_PATH != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="build/app/outputs/flutter-apk/gitswift-${GITHUB_REF_NAME}-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK"
+          sha256sum "$APK" | cut -d' ' -f1 > "$APK.sha256"
+          gh release create "$GITHUB_REF_NAME" "$APK" "$APK.sha256" \
+            --title "GitSwift $GITHUB_REF_NAME" --generate-notes
