@@ -17,7 +17,7 @@ void main() {
     expect(find.textContaining('Title', findRichText: true), findsOneWidget);
     expect(find.textContaining('bold', findRichText: true), findsOneWidget);
     expect(find.text('one'), findsOneWidget);
-    expect(find.text('done'), findsOneWidget);
+    expect(find.textContaining('done', findRichText: true), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
