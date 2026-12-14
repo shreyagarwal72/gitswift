@@ -82,6 +82,7 @@ class _CreatePrScreenState extends State<CreatePrScreen> {
         head: head,
         base: base,
         body: _body.text.trim(),
+        draft: _draft,
       );
       if (!mounted) return;
       showGsToast(context, 'Pull request created');

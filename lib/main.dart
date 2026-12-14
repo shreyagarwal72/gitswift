@@ -29,6 +29,7 @@ import 'widgets/offline_banner.dart';
 import 'services/github_service.dart';
 import 'theme/app_theme.dart';
 import 'ui/components.dart';
+import 'ui/controls.dart';
 import 'ui/tokens.dart';
 import 'widgets/common.dart';
 import 'ui/shell.dart';
@@ -264,6 +265,14 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
     _handlingExpiry = true;
     await _removeAccount(account, expired: true);
     _handlingExpiry = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _navKey.currentContext;
+      if (context == null || !context.mounted) return;
+      showGsToast(context,
+          'The login of ${account.username} expired. Sign in again.',
+          error: true);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   /// Removes one account. If it was the active one, another takes over.
@@ -555,6 +564,7 @@ class _MainShellState extends State<MainShell> {
   void _showCreateRepoDialog() {
     final nameCtrl = TextEditingController();
     final descCtrl = TextEditingController();
+    var isPrivate = true;
     showGsDialog<void>(
       context,
       title: 'New Repository',
@@ -564,6 +574,14 @@ class _MainShellState extends State<MainShell> {
           GsInput(controller: nameCtrl, hint: 'Repository name'),
           const SizedBox(height: Gs.s),
           GsInput(controller: descCtrl, hint: 'Description'),
+          const SizedBox(height: Gs.s),
+          StatefulBuilder(
+            builder: (_, setLocal) => GsToggleRow(
+              title: 'Private repository',
+              value: isPrivate,
+              onChanged: (v) => setLocal(() => isPrivate = v),
+            ),
+          ),
         ],
       ),
       actions: (ctx) => [
@@ -575,6 +593,7 @@ class _MainShellState extends State<MainShell> {
                 () => widget.github.createRepo(
                   nameCtrl.text.trim(),
                   descCtrl.text.trim(),
+                  isPrivate: isPrivate,
                 ),
                 success: 'Repository created!',
               );
