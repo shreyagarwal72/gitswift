@@ -494,8 +494,6 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onStop() {
         super.onStop()
         incoming?.applyPendingIcon()
-    }
-        super.onStop()
         GsWidget.refresh(this)
     }
 
