@@ -1,12 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import '../services/device_prefs.dart';
-import 'colors.dart';
 import 'components.dart';
 import 'icons.dart';
 import 'shell.dart';
 import 'surface.dart';
-import 'text_input.dart';
 import 'tokens.dart';
 
 enum GsStatusKind { open, merged, draft, fail, running }
