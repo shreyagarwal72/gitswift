@@ -125,7 +125,6 @@ class GsCodeBlock extends StatelessWidget {
     return GsSurface(
       color: g.bg,
       borderRadius: BorderRadius.circular(Gs.radius - 4),
-      border: Border.all(color: g.line),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -611,7 +610,6 @@ class GsKeyValueTable extends StatelessWidget {
     return GsSurface(
       color: g.surface,
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: g.line),
       child: Column(
         children: [
           for (var i = 0; i < rows.length; i++) ...[
@@ -812,7 +810,7 @@ class GsEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = Gs.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: Gs.xl, horizontal: Gs.l),
+      padding: const EdgeInsets.symmetric(vertical: Gs.l, horizontal: Gs.l),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
