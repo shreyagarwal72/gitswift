@@ -34,6 +34,7 @@ import 'ui/tokens.dart';
 import 'widgets/common.dart';
 import 'ui/motion.dart';
 import 'ui/shell.dart';
+import 'ui/tab_back.dart';
 import 'ui/splash/splash_gate.dart';
 
 void main() {
@@ -407,6 +408,7 @@ class _MainShellState extends State<MainShell> {
   int _reloads = 0;
   bool _dockVisible = true;
   bool _unread = false;
+  final _backProgress = ValueNotifier<double>(0);
 
   void _selectTab(int index) {
     if (!mounted) return;
@@ -441,6 +443,7 @@ class _MainShellState extends State<MainShell> {
     if (LinkRouter.instance.selectTab == _selectTab) {
       LinkRouter.instance.selectTab = null;
     }
+    _backProgress.dispose();
     super.dispose();
   }
 
@@ -488,23 +491,15 @@ class _MainShellState extends State<MainShell> {
               if (show != _dockVisible) setState(() => _dockVisible = show);
               return false;
             },
-            child: TweenAnimationBuilder<double>(
-              key: ValueKey(_currentIndex),
-              tween: Tween(begin: 0.0, end: 1.0),
-              duration: GsMotion.of(context, GsMotion.base),
-              curve: GsMotion.standard,
-              builder: (_, v, child) => Opacity(
-                opacity: 0.35 + (0.65 * v),
-                child: Transform.scale(
-                  scale: 0.985 + (0.015 * v),
-                  child: child,
-                ),
-              ),
-              child: IndexedStack(
-                key: ValueKey('tabs-$_reloads'),
-                index: _currentIndex,
-                children: screens,
-              ),
+            child: GsTabStack(
+              key: ValueKey('tabs-$_reloads'),
+              index: _currentIndex,
+              progress: _backProgress,
+              onStart: () {
+                if (!_dockVisible) setState(() => _dockVisible = true);
+              },
+              onHome: () => setState(() => _currentIndex = 0),
+              children: screens,
             ),
           ),
           const Positioned(
@@ -534,6 +529,7 @@ class _MainShellState extends State<MainShell> {
     return GestureDetector(
       onLongPress: () => showCommandPalette(context, widget.github),
       child: GsDock(
+        backProgress: _backProgress,
         selected: _currentIndex,
         unread: _unread,
         onChanged: (i) {
