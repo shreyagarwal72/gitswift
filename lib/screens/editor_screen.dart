@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import '../ui/text_input.dart';
-import '../ui/colors.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';

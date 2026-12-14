@@ -9,7 +9,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
-import '../theme/app_theme.dart';
 import '../ui/login_backdrop.dart';
 import '../ui/octo_mascot.dart';
 import '../ui/shell.dart';

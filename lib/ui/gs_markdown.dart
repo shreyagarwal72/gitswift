@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
-import 'colors.dart';
 import 'tokens.dart';
 
 /// Markdown body styled only from GitSwift tokens, so it never depends on a
