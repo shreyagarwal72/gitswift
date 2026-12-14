@@ -2,6 +2,7 @@ import '../services/device_prefs.dart';
 import 'octo_state.dart';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
+import 'dart:ui';
 import 'package:flutter/widgets.dart';
 import 'colors.dart';
 import 'icons.dart';
@@ -725,17 +726,28 @@ class GsDock extends StatelessWidget {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(Gs.s),
-      decoration: BoxDecoration(
-        color: Gs.obsidian,
-        borderRadius: BorderRadius.circular(Gs.pill),
-        border: Border.all(color: const Color(0xFF2D2D2D)),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x33000000), blurRadius: 24, offset: Offset(0, 8)),
-        ],
-      ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(Gs.pill),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        child: Container(
+          padding: const EdgeInsets.all(Gs.s),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0x14FFFFFF),
+                Color(0xBD1A1A1E),
+                Color(0xD1141418),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(Gs.pill),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x33000000), blurRadius: 24, offset: Offset(0, 8)),
+            ],
+          ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Row(
@@ -763,6 +775,8 @@ class GsDock extends StatelessWidget {
             const SizedBox(width: 4),
             item(3),
           ],
+        ),
+      ),
         ),
       ),
     );
