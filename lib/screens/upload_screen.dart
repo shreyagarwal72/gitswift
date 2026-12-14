@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import '../ui/text_input.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
@@ -40,28 +41,6 @@ class _UploadScreenState extends State<UploadScreen> {
   bool _busy = false;
   int _done = 0;
 
-  bool _wasDirty = false;
-
-  bool get _dirty =>
-      _picked.isNotEmpty || _name.text.isNotEmpty || _text.text.isNotEmpty;
-
-  void _onEdit() {
-    if (_dirty != _wasDirty && mounted) setState(() => _wasDirty = _dirty);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _name.addListener(_onEdit);
-    _text.addListener(_onEdit);
-  }
-
-  Future<void> _confirmLeave() async {
-    final leave = await gsConfirm(context, 'Discard unsaved changes?',
-        confirm: 'Discard', cancel: 'Keep editing');
-    if (leave && mounted) Navigator.pop(context);
-  }
-
   @override
   void dispose() {
     for (final c in [_folder, _message, _name, _text]) {
@@ -73,10 +52,7 @@ class _UploadScreenState extends State<UploadScreen> {
   Future<void> _pick() async {
     final result = await FilePicker.platform
         .pickFiles(allowMultiple: true, withData: true);
-    if (result != null && mounted) {
-      setState(() => _picked = result.files);
-      _onEdit();
-    }
+    if (result != null && mounted) setState(() => _picked = result.files);
   }
 
   Future<void> _commit() async {
@@ -128,12 +104,7 @@ class _UploadScreenState extends State<UploadScreen> {
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
-    return PopScope(
-      canPop: !_wasDirty,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _confirmLeave();
-      },
-      child: GsScaffold(
+    return GsScaffold(
       title: widget.newFile ? 'New file' : 'Upload files',
       body: ListView(
         padding: const EdgeInsets.all(20),
@@ -149,14 +120,14 @@ class _UploadScreenState extends State<UploadScreen> {
                 color: g.sunken,
                 borderRadius: BorderRadius.circular(Gs.radius),
               ),
-              child: TextField(
+              child: GsTextInput(
                 controller: _text,
                 minLines: 8,
                 maxLines: null,
                 style: g.code,
                 cursorColor: Gs.accent,
-                decoration: InputDecoration.collapsed(
-                    hintText: 'Content', hintStyle: g.caption),
+                hint: 'Content',
+                hintStyle: g.caption,
               ),
             ),
           ] else ...[
@@ -178,7 +149,6 @@ class _UploadScreenState extends State<UploadScreen> {
           ),
         ],
       ),
-    ),
     );
   }
 }

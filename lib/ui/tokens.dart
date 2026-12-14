@@ -1,15 +1,19 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import '../theme/app_theme.dart';
+import 'brightness.dart';
 
 /// Soft and rounded design tokens.
 class Gs {
   final bool dark;
   const Gs._(this.dark);
   static Gs of(BuildContext c) =>
-      Gs._(Theme.of(c).brightness == Brightness.dark);
+      Gs._(GsBrightness.of(c) == Brightness.dark);
+
+  /// The tokens for a given brightness, for code that has no context yet.
+  static Gs forBrightness(Brightness b) => Gs._(b == Brightness.dark);
 
   Color get bg => dark
-      ? (AppTheme.amoled.value ? Colors.black : const Color(0xFF121212))
+      ? (AppTheme.amoled.value ? const Color(0xFF000000) : const Color(0xFF121212))
       : const Color(0xFFFAF8F6);
   Color get surface => dark ? const Color(0xFF1E1E1E) : const Color(0xFFFFFFFF);
   Color get sunken => dark ? const Color(0xFF2A2A2A) : const Color(0xFFF1EEEB);

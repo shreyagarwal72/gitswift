@@ -166,7 +166,7 @@ class GitHubService {
       if (blog != null) 'blog': blog,
     });
     final data = Map<String, dynamic>.from(res.data as Map);
-    _cache.set('auth_user', data);
+    _cache.invalidate('user:me');
     return data;
   }
 
@@ -277,7 +277,8 @@ class GitHubService {
 
   Future<void> markNotificationRead(String threadId) async {
     await _dio.patch('/notifications/threads/$threadId');
-    _cache.invalidatePrefix('notifications_');
+    _cache.invalidate('notifications_false');
+    _cache.invalidate('notifications_true');
   }
 
   Future<List<Map<String, dynamic>>> getRepoContents(
@@ -719,17 +720,10 @@ class GitHubService {
     required String head,
     required String base,
     String body = '',
-    bool draft = false,
   }) async {
     await _dio.post(
       '/repos/$owner/$repo/pulls',
-      data: {
-        'title': title,
-        'head': head,
-        'base': base,
-        'body': body,
-        if (draft) 'draft': true,
-      },
+      data: {'title': title, 'head': head, 'base': base, 'body': body},
     );
   }
 
@@ -851,7 +845,7 @@ class GitHubService {
 
   Future<Map<String, dynamic>> compareRefs(
       String owner, String repo, String base, String head) async {
-    final res = await _dio.get('/repos/$owner/$repo/compare/${_encodePath(base)}...${_encodePath(head)}');
+    final res = await _dio.get('/repos/$owner/$repo/compare/$base...$head');
     return Map<String, dynamic>.from(res.data);
   }
 
@@ -979,13 +973,11 @@ class GitHubService {
 
   Future<void> markThreadDone(String threadId) async {
     await _dio.delete('/notifications/threads/$threadId');
-    _cache.invalidatePrefix('notifications_');
   }
 
   Future<void> muteThread(String threadId) async {
     await _dio.put('/notifications/threads/$threadId/subscription',
         data: {'ignored': true});
-    _cache.invalidatePrefix('notifications_');
   }
 
   Future<Map<String, dynamic>> _graphql(String query,
@@ -1103,17 +1095,6 @@ class GitHubService {
         await _dio.get('$base/git/ref/heads/${_encodePath(name)}');
     final parent = ref.data['object']['sha'];
     final commit = await _dio.get('$base/git/commits/$parent');
-    // Keep each file's mode, so scripts stay executable.
-    final modes = <String, String>{};
-    try {
-      final old = await _dio.get('$base/git/trees/${commit.data['tree']['sha']}',
-          queryParameters: {'recursive': '1'});
-      for (final e in old.data['tree'] as List) {
-        if (e['type'] == 'blob') modes['${e['path']}'] = '${e['mode']}';
-      }
-    } catch (_) {
-      // Fall back to a normal file.
-    }
     final tree = <Map<String, dynamic>>[];
     for (final file in files.entries) {
       final blob = await _dio.post('$base/git/blobs', data: {
@@ -1122,7 +1103,7 @@ class GitHubService {
       });
       tree.add({
         'path': file.key,
-        'mode': modes[file.key] ?? '100644',
+        'mode': '100644',
         'type': 'blob',
         'sha': blob.data['sha'],
       });

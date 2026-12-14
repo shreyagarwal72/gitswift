@@ -1,5 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'gs_test_app.dart';
+import 'package:gitswift/ui/surface.dart';
 import 'package:gitswift/utils/code_layout.dart';
 import 'package:gitswift/utils/time_ago.dart';
 import 'package:gitswift/widgets/code_view.dart';
@@ -20,8 +22,8 @@ void main() {
 
   testWidgets('CodeView builds only the lines on screen and finds text',
       (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
+    await tester.pumpWidget(gsTestApp(
+      home: GsPage(
         body: CodeView(
           lines: [for (var i = 0; i < 5000; i++) 'line $i'],
           picked: (_) => false,
@@ -31,15 +33,15 @@ void main() {
     ));
     expect(find.text('line 0'), findsOneWidget);
     expect(find.text('line 4999'), findsNothing);
-    await tester.enterText(find.byType(TextField), 'line 4999');
+    await tester.enterText(find.byType(EditableText), 'line 4999');
     await tester.pumpAndSettle();
     expect(find.text('1 of 1 lines'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('PagedList loads the next page on request', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
+    await tester.pumpWidget(gsTestApp(
+      home: GsPage(
         body: PagedList<int>(
           pageSize: 2,
           fetch: (page, _) async => page == 1 ? [1, 2] : [3],

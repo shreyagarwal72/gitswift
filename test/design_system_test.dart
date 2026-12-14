@@ -1,17 +1,19 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'gs_test_app.dart';
+import 'package:gitswift/ui/surface.dart';
 import 'package:gitswift/ui/controls.dart';
 import 'package:gitswift/ui/icons.dart';
 
 Widget _wrap(Widget child) =>
-    MaterialApp(home: Scaffold(body: Center(child: child)));
+    gsTestApp(home: GsPage(body: Center(child: child)));
 
 void main() {
   testWidgets('every glyph paints in duotone and single colour',
       (tester) async {
     await tester.pumpWidget(_wrap(Wrap(children: [
       for (final g in GsGlyph.values) GsIcon(g),
-      for (final g in GsGlyph.values) GsIcon(g, color: Colors.grey),
+      for (final g in GsGlyph.values) GsIcon(g, color: const Color(0xFF9E9E9E)),
     ])));
     expect(tester.takeException(), isNull);
     expect(find.byType(GsIcon), findsNWidgets(GsGlyph.values.length * 2));

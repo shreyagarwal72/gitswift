@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import '../ui/surface.dart';
+import '../ui/colors.dart';
 import '../ui/motion.dart';
 import '../explore/explore_query.dart';
 import '../explore/hidden_repos.dart';
@@ -55,9 +57,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   final List<String> _queue = [];
   int _workers = 0;
 
-  /// Pages fetched without the person asking. Capped to spare the rate limit.
-  int _autoFills = 0;
-
   @override
   void initState() {
     super.initState();
@@ -80,7 +79,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Future<void> _reload() async {
     _generation++;
     _queue.clear();
-    _autoFills = 0;
     setState(() {
       _items.clear();
       _page = 1;
@@ -142,10 +140,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   void _fillIfShort() {
     if (!mounted || _loading || !_hasMore || _error != null) return;
     if (_queue.isNotEmpty || _workers > 0) return;
-    if (_visible.length < 8 && _autoFills < 3) {
-      _autoFills++;
-      _loadMore();
-    }
+    if (_visible.length < 8) _loadMore();
   }
 
   static String _fullName(Map<String, dynamic> r) =>
@@ -322,7 +317,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
-    return Scaffold(
+    return GsPage(
       backgroundColor: g.bg,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -473,8 +468,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     : _error != null
                         ? GsButton('Retry', primary: false, onTap: _loadMore)
                         : _hasMore
-                            ? GsButton('Load more',
-                                primary: false, onTap: _loadMore)
+                            ? const SizedBox(height: 20)
                             : Text('That is everything GitHub returned.',
                                 style: g.caption),
               ),

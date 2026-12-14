@@ -1,5 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'gs_test_app.dart';
+import 'package:gitswift/ui/surface.dart';
 import 'package:gitswift/ui/timeline_view.dart';
 import 'package:gitswift/utils/timeline.dart';
 
@@ -10,8 +12,8 @@ Map<String, dynamic> _e(String event, [Map<String, dynamic> more = const {}]) =>
     {'event': event, 'actor': _me, 'created_at': '2026-01-02T10:00:00Z', ...more};
 
 Widget _wrap(List<TimelineEntry> entries, [void Function(String)? open]) =>
-    MaterialApp(
-      home: Scaffold(
+    gsTestApp(
+      home: GsPage(
         body: ListView(children: [
           for (final e in entries) TimelineEntryView(e, onOpen: open),
         ]),

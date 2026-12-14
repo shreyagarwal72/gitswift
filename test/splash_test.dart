@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'gs_test_app.dart';
 import 'package:gitswift/ui/splash/splash_gate.dart';
 import 'package:gitswift/ui/splash/splash_painter.dart';
 
 void main() {
-  Widget app(bool ready, VoidCallback onDone) => MaterialApp(
+  Widget app(bool ready, VoidCallback onDone) => gsTestApp(
         home: SplashGate(
             ready: ready, onDone: onDone, child: const Text('home')),
       );

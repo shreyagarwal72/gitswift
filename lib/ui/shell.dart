@@ -1,8 +1,10 @@
 import 'octo_state.dart';
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'colors.dart';
 import 'components.dart';
 import 'header.dart';
+import 'surface.dart';
 import 'tokens.dart';
 import 'icons.dart';
 
@@ -23,7 +25,7 @@ class GsScaffold extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => GsPage(
         backgroundColor: Gs.of(context).bg,
         body: Column(
           children: [
@@ -86,7 +88,7 @@ Future<T?> showGsDialog<T>(
           child: Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: Gs.l),
-              child: Material(
+              child: GsSurface(
                 color: g.surface,
                 borderRadius: BorderRadius.circular(Gs.radius),
                 child: Padding(
@@ -203,9 +205,7 @@ void showGsToast(BuildContext context, String message,
               offset: Offset(0, -24 * (1 - v)), child: child),
           child: Semantics(
             liveRegion: true,
-            child: Material(
-              color: Colors.transparent,
-              child: Container(
+            child: Container(
                 padding: const EdgeInsets.symmetric(
                     horizontal: Gs.l, vertical: Gs.s),
                 constraints: const BoxConstraints(minHeight: 52),
@@ -270,7 +270,6 @@ void showGsToast(BuildContext context, String message,
                     ),
                 ]),
               ),
-            ),
           ),
         ),
       );

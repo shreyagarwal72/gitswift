@@ -1,5 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'gs_test_app.dart';
+import 'package:gitswift/ui/surface.dart';
 import 'package:gitswift/ui/readme_view.dart';
 
 void main() {
@@ -50,13 +52,13 @@ void main() {
 ''';
 
     await tester.pumpWidget(
-      MaterialApp(
+      gsTestApp(
         home: MediaQuery(
           data: const MediaQueryData(
             size: Size(320, 640),
             textScaler: TextScaler.linear(2.0),
           ),
-          child: Scaffold(
+          child: GsPage(
             body: SingleChildScrollView(
               child: ReadmeView(
                 markdown: md,

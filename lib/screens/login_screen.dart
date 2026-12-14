@@ -1,5 +1,9 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import '../ui/text_input.dart';
+import '../ui/surface.dart';
+import '../ui/gs_app.dart';
+import '../ui/colors.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
@@ -212,9 +216,11 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           Text('Enter this code on GitHub', style: g.caption),
           const SizedBox(height: Gs.s),
-          SelectableText(
-            device.userCode,
-            style: g.title.copyWith(fontSize: Gs.fsBrand, letterSpacing: 3),
+          GsSelectable(
+            child: Text(
+              device.userCode,
+              style: g.title.copyWith(fontSize: Gs.fsBrand, letterSpacing: 3),
+            ),
           ),
           const SizedBox(height: Gs.m),
           SizedBox(
@@ -302,8 +308,8 @@ class _LoginScreenState extends State<LoginScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light
           .copyWith(statusBarColor: Colors.transparent),
-      child: Theme(
-        data: AppTheme.darkTheme,
+      child: GsBrightnessScope(
+        brightness: Brightness.dark,
         child: Builder(builder: _screen),
       ),
     );
@@ -317,7 +323,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final adding = Navigator.canPop(context);
     // With no browser sign-in the token box is the only way in.
     final tokenOpen = !browser || _useToken;
-    return Scaffold(
+    return GsPage(
       backgroundColor: LoginBackdrop.background,
       body: CustomPaint(
         painter: LoginBackdrop(),
@@ -596,7 +602,7 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 Text(label, style: g.caption),
                 const SizedBox(height: 4),
-                TextField(
+                GsTextInput(
                   controller: controller,
                   obscureText: secret && !_showToken,
                   autocorrect: false,
@@ -607,9 +613,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   },
                   style: g.body.copyWith(fontSize: Gs.fsHeading),
                   cursorColor: LoginBackdrop.orange,
-                  decoration: InputDecoration.collapsed(
-                      hintText: hint,
-                      hintStyle: g.caption.copyWith(fontSize: Gs.fsHeading)),
+                  hint: hint,
+                  hintStyle: g.caption.copyWith(fontSize: Gs.fsHeading),
                 ),
               ],
             ),

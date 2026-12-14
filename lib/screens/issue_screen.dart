@@ -1,6 +1,6 @@
 import '../services/link_router.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import '../ui/gs_markdown.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/shell.dart';
@@ -225,7 +225,7 @@ class _IssueScreenState extends State<IssueScreen> {
                       Text((entry['user']?['login'] ?? '').toString(),
                           style: g.heading),
                       const SizedBox(height: 8),
-                      MarkdownBody(
+                      GsMarkdown(
                         data: cleanGitHubMarkdown(
                             (entry['body'] ?? '_No description_').toString()),
                         onTapLink: (_, href, __) => openLink(href ?? ''),

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import '../ui/surface.dart';
 import '../services/app_lock_service.dart';
 import '../services/device_prefs.dart';
 import '../ui/components.dart';
@@ -147,7 +148,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
         widget.child,
         if (!_checked || _locked)
           Positioned.fill(
-            child: Material(
+            child: GsSurface(
               color: g.bg,
               child: Center(
                 child: !_checked

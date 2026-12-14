@@ -1,18 +1,20 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'gs_test_app.dart';
+import 'package:gitswift/ui/surface.dart';
 import 'package:gitswift/services/device_prefs.dart';
 import 'package:gitswift/ui/components.dart';
 import 'package:gitswift/ui/octo_state.dart';
 import 'package:gitswift/ui/shell.dart';
 import 'package:gitswift/widgets/settings_extras.dart';
 
-Widget _app(Widget child, {bool still = false}) => MaterialApp(
+Widget _app(Widget child, {bool still = false}) => gsTestApp(
       builder: (context, c) => MediaQuery(
           data: MediaQuery.of(context).copyWith(disableAnimations: still),
           child: c!),
-      home: Scaffold(body: Center(child: child)),
+      home: GsPage(body: Center(child: child)),
     );
 
 void main() {
@@ -71,9 +73,8 @@ void main() {
         (tester) async {
       await tester.pumpWidget(_app(
           Builder(
-              builder: (context) => TextButton(
-                  onPressed: () =>
-                      showGsToast(context, message, error: error),
+              builder: (context) => GestureDetector(
+                  onTap: () => showGsToast(context, message, error: error),
                   child: const Text('Go'))),
           still: true));
       await tester.tap(find.text('Go'));

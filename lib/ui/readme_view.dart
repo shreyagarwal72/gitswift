@@ -1,7 +1,10 @@
 import 'code_theme.dart';
 import '../theme/app_theme.dart';
 import '../services/link_router.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'surface.dart';
+import 'brightness.dart';
+import 'colors.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -126,7 +129,7 @@ class _ImageZoomScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GsPage(
       backgroundColor: Gs.obsidian,
       body: Stack(
         children: [
@@ -216,7 +219,7 @@ class ReadmeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GsBrightness.of(context) == Brightness.dark;
     final preprocessed = _preprocessMarkdown(markdown, isDark);
     final rawHtml = md.markdownToHtml(
       preprocessed,

@@ -5,7 +5,9 @@ import 'create_release_screen.dart';
 import 'release_screen.dart';
 import '../install/presentation/install_sheet.dart';
 import 'repo_tools_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import '../ui/surface.dart';
+import '../ui/colors.dart';
 import '../ui/readme_view.dart';
 import '../models/github_models.dart';
 import '../services/downloads.dart';
@@ -57,7 +59,8 @@ class RepoDetailScreen extends StatefulWidget {
 
 class _RepoDetailScreenState extends State<RepoDetailScreen>
     with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+  late final PageController _pages;
+  int _tab = 0;
   late GitHubService _gh;
   String _currentPath = '';
   String? _branch;
@@ -112,13 +115,8 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     super.initState();
     _branch = widget.initialBranch;
     _currentPath = widget.initialPath;
-    _tabController = TabController(
-        length: 5,
-        vsync: this,
-        initialIndex: widget.initialTab.clamp(0, 4))
-      ..addListener(() {
-        if (mounted) setState(() {});
-      });
+    _tab = widget.initialTab.clamp(0, 4);
+    _pages = PageController(initialPage: _tab);
     _gh = widget.github ?? GitHubService();
     _loadAll();
     _gh.getRepo(_owner, _name).then((info) {
@@ -228,7 +226,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _pages.dispose();
     super.dispose();
   }
 
@@ -360,8 +358,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                   github: _gh,
                   owner: _owner,
                   repo: _name,
-                  defaultBranch: _defaultBranch ?? '',
-                  head: _branch == _defaultBranch ? '' : _branch ?? '',
+                  defaultBranch: _branch ?? 'main',
                 )),
               );
             },
@@ -377,8 +374,8 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                   github: _gh,
                   owner: _owner,
                   repo: _name,
-                  base: _defaultBranch ?? '',
-                  head: _branch == _defaultBranch ? '' : _branch ?? '',
+                  base: _branch ?? 'main',
+                  head: _branch ?? 'main',
                 )),
               );
             },
@@ -408,7 +405,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   Widget build(BuildContext context) {
     final g = Gs.of(context);
     const tabs = ['Code', 'PRs & Issues', 'Commits', 'Releases', 'Actions'];
-    return Scaffold(
+    return GsPage(
       backgroundColor: g.bg,
       body: SafeArea(
         top: false,
@@ -443,13 +440,16 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
               padding: const EdgeInsets.symmetric(horizontal: Gs.l),
               child: GsTabs(
                 labels: tabs,
-                selected: _tabController.index,
-                onChanged: _tabController.animateTo,
+                selected: _tab,
+                onChanged: (i) => _pages.animateToPage(i,
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutCubic),
               ),
             ),
             const SizedBox(height: Gs.s),
-            Expanded(child: TabBarView(
-        controller: _tabController,
+            Expanded(child: PageView(
+        controller: _pages,
+        onPageChanged: (i) => setState(() => _tab = i),
         children: [
           _buildCodeTab(),
           _buildIssuesPrsTab(),

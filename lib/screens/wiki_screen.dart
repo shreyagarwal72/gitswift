@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import '../ui/gs_markdown.dart';
 import '../services/github_service.dart';
 import '../services/link_router.dart';
 import '../ui/components.dart';
@@ -90,7 +90,7 @@ class _WikiScreenState extends State<WikiScreen> {
               ]);
             }
             return ListView(padding: pad, children: [
-              MarkdownBody(
+              GsMarkdown(
                 data: wikiMarkdown(text, widget.owner, widget.repo),
                 onTapLink: (_, href, __) => openLink(href ?? ''),
               ),

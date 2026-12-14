@@ -1,7 +1,8 @@
 import 'account_tools_screen.dart';
 import 'api_list_screen.dart';
 import 'project_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import '../ui/surface.dart';
 import '../install/presentation/install_settings_screen.dart';
 import '../install/presentation/library_screen.dart';
 import '../services/auth_service.dart';
@@ -59,7 +60,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
-    return Scaffold(
+    return GsPage(
       backgroundColor: g.bg,
       body: Column(
         children: [
@@ -450,8 +451,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               Navigator.pop(ctx);
                               if (mounted) {
                                 setState(() {
-                                  _future = widget.github
-                                      .getAuthenticatedUser(refresh: true);
+                                  _future =
+                                      widget.github.getAuthenticatedUser();
                                 });
                               }
                               showGsToast(context, 'Profile updated');

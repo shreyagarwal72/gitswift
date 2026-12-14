@@ -1,9 +1,12 @@
 import '../services/device_prefs.dart';
 import 'octo_state.dart';
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'colors.dart';
 import 'icons.dart';
+import 'surface.dart';
+import 'text_input.dart';
 import 'tokens.dart';
 
 /// Press-to-shrink feedback used by every tappable component.
@@ -123,7 +126,6 @@ class GsButton extends StatelessWidget {
   }
 }
 
-/// Needs a Material ancestor (any Scaffold provides one).
 class GsInput extends StatelessWidget {
   final TextEditingController? controller;
   final String hint;
@@ -148,15 +150,15 @@ class GsInput extends StatelessWidget {
         color: g.sunken,
         borderRadius: BorderRadius.circular(Gs.radius),
       ),
-      child: TextField(
+      child: GsTextInput(
         controller: controller,
         maxLines: maxLines,
         obscureText: obscure,
         onChanged: onChanged,
         style: g.body,
         cursorColor: Gs.accent,
-        decoration:
-            InputDecoration.collapsed(hintText: hint, hintStyle: g.caption),
+        hint: hint,
+        hintStyle: g.caption,
       ),
     );
   }
@@ -401,7 +403,7 @@ Future<T?> showGsSheet<T>(BuildContext context, Widget child,
       ),
       pageBuilder: (context, _, __) => Align(
         alignment: Alignment.bottomCenter,
-        child: Material(
+        child: GsSurface(
           color: title == null ? Gs.of(context).surface : Gs.obsidian,
           borderRadius:
               const BorderRadius.vertical(top: Radius.circular(28)),
@@ -560,15 +562,15 @@ class GsSearchField extends StatelessWidget {
           GsIcon(GsGlyph.search, color: g.muted),
           const SizedBox(width: Gs.s),
           Expanded(
-            child: TextField(
+            child: GsTextInput(
               controller: controller,
               textInputAction: TextInputAction.search,
               onSubmitted: onSubmitted,
               onChanged: onChanged,
               style: g.body,
               cursorColor: Gs.accent,
-              decoration:
-                  InputDecoration.collapsed(hintText: hint, hintStyle: g.caption),
+              hint: hint,
+              hintStyle: g.caption,
             ),
           ),
         ],
@@ -802,7 +804,7 @@ class GsGroup extends StatelessWidget {
           ),
         for (var i = 0; i < children.length; i++) ...[
           if (i > 0) const SizedBox(height: 3),
-          Material(
+          GsSurface(
             color: g.surface,
             clipBehavior: Clip.antiAlias,
             borderRadius: BorderRadius.vertical(

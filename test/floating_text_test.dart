@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'gs_test_app.dart';
+import 'package:gitswift/ui/surface.dart';
 import 'package:gitswift/ui/floating_text.dart';
 
-Widget _wrap(String text) => MaterialApp(
-      home: Scaffold(
+Widget _wrap(String text) => gsTestApp(
+      home: GsPage(
         body: SizedBox(
           width: 200,
           child: FloatingText(text, style: const TextStyle(fontSize: 28)),

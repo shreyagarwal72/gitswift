@@ -1,6 +1,7 @@
 import '../services/link_router.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter/widgets.dart';
+import '../ui/text_input.dart';
+import '../ui/gs_markdown.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/shell.dart';
@@ -145,7 +146,7 @@ class _GuestPathState extends State<_GuestPath> {
             padding: const EdgeInsets.all(Gs.l),
             children: [
               if (widget.isFile)
-                SelectableText(data.text, style: g.code)
+                GsSelectable(child: Text(data.text, style: g.code))
               else ...[
                 GsGroup(children: [
                   for (final item in data.items)
@@ -168,7 +169,7 @@ class _GuestPathState extends State<_GuestPath> {
                 ]),
                 if (data.text.isNotEmpty) ...[
                   const SizedBox(height: Gs.l),
-                  MarkdownBody(
+                  GsMarkdown(
                     data: cleanGitHubMarkdown(data.text),
                     onTapLink: (_, href, __) => openLink(href ?? ''),
                   ),

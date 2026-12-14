@@ -1,6 +1,7 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter/widgets.dart';
+import 'text_input.dart';
+import 'gs_markdown.dart';
 import '../services/offline_queue.dart';
 import '../utils/emoji_map.dart';
 import '../utils/markdown_edit.dart';
@@ -226,7 +227,7 @@ class _GsMarkdownEditorState extends State<GsMarkdownEditor> {
             ),
             child: _c.text.trim().isEmpty
                 ? Text('Nothing to preview', style: g.caption)
-                : MarkdownBody(
+                : GsMarkdown(
                     data: replaceEmoji(cleanGitHubMarkdown(_c.text))),
           )
         else ...[
@@ -273,7 +274,7 @@ class _GsMarkdownEditorState extends State<GsMarkdownEditor> {
               color: g.sunken,
               borderRadius: BorderRadius.circular(Gs.radius),
             ),
-            child: TextField(
+            child: GsTextInput(
               controller: _c,
               focusNode: _focus,
               minLines: 6,
@@ -282,8 +283,8 @@ class _GsMarkdownEditorState extends State<GsMarkdownEditor> {
               textCapitalization: TextCapitalization.sentences,
               style: g.body,
               cursorColor: Gs.accent,
-              decoration: InputDecoration.collapsed(
-                  hintText: widget.hint, hintStyle: g.caption),
+              hint: widget.hint,
+              hintStyle: g.caption,
             ),
           ),
         ],

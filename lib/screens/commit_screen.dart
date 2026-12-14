@@ -1,5 +1,6 @@
 import '../ui/code_theme.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import '../ui/text_input.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/icons.dart';
@@ -76,7 +77,7 @@ class _CommitScreenState extends State<CommitScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SelectableText(message, style: g.body),
+                    GsSelectable(child: Text(message, style: g.body)),
                     const SizedBox(height: Gs.m),
                     Text(
                         [

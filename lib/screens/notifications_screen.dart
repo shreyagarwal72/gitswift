@@ -1,6 +1,8 @@
 import '../ui/octo_state.dart';
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import '../ui/surface.dart';
+import '../ui/colors.dart';
 import '../ui/motion.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -101,7 +103,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
-    return Scaffold(
+    return GsPage(
       backgroundColor: g.bg,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import '../ui/text_input.dart';
 import '../ui/motion.dart';
 import 'package:flutter/services.dart';
 import '../services/github_service.dart';
@@ -285,9 +286,11 @@ class _JobLogScreenState extends State<JobLogScreen> {
               if (errors.isNotEmpty) ...[
                 const SizedBox(height: Gs.m),
                 GsCard(
-                  child: SelectableText(
-                    errors.map((e) => e.replaceAll('##[error]', '')).join('\n'),
-                    style: g.code.copyWith(color: Gs.danger),
+                  child: GsSelectable(
+                    child: Text(
+                      errors.map((e) => e.replaceAll('##[error]', '')).join('\n'),
+                      style: g.code.copyWith(color: Gs.danger),
+                    ),
                   ),
                 ),
               ],
@@ -305,7 +308,7 @@ class _JobLogScreenState extends State<JobLogScreen> {
                 ),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: SelectableText.rich(
+                child: GsSelectable(child: Text.rich(
                   TextSpan(children: [
                     for (final l in shown)
                       TextSpan(
@@ -319,7 +322,7 @@ class _JobLogScreenState extends State<JobLogScreen> {
                         ),
                       ),
                   ]),
-                ),
+                )),
               ),
             ],
           );

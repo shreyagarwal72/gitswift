@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'gs_markdown.dart';
 import '../utils/emoji_map.dart';
 import '../utils/markdown_helper.dart';
 import '../utils/timeline.dart';
@@ -67,7 +67,7 @@ class TimelineEntryView extends StatelessWidget {
                 Text(note == null ? author : '$author $note', style: g.heading),
                 if (at != null) Text(_day(at), style: g.caption),
                 const SizedBox(height: Gs.s),
-                MarkdownBody(
+                GsMarkdown(
                   data: replaceEmoji(cleanGitHubMarkdown(
                       body.trim().isEmpty ? '_No description_' : body)),
                   onTapLink: (_, href, __) => onOpen?.call(href ?? ''),

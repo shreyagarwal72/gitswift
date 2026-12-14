@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../theme/app_theme.dart';
+import 'package:flutter/widgets.dart';
+import 'gs_app.dart';
+import 'colors.dart';
 import 'tokens.dart';
 import 'floating_text.dart';
 
@@ -114,7 +115,7 @@ class GsHeader extends StatelessWidget {
     // on the obsidian surface; light status bar icons to match.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: Theme(data: AppTheme.darkTheme, child: header),
+      child: GsBrightnessScope(brightness: Brightness.dark, child: header),
     );
   }
 }

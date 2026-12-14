@@ -1,5 +1,6 @@
 import '../services/device_prefs.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import '../ui/text_input.dart';
 import '../ui/readme_view.dart';
 import 'package:flutter/services.dart';
 import '../services/github_service.dart';
@@ -194,7 +195,7 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
               color: g.sunken,
               borderRadius: BorderRadius.circular(Gs.radius),
             ),
-            child: TextField(
+            child: GsTextInput(
               controller: _editorController,
               undoController: _undo,
               onChanged: (_) => setState(() {}),
@@ -204,10 +205,7 @@ class _CodeViewerScreenState extends State<CodeViewerScreen> {
               enableSuggestions: false,
               cursorColor: Gs.accent,
               style: g.code.copyWith(fontSize: Gs.fsSub, height: 1.5),
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.all(16),
-              ),
+              padding: const EdgeInsets.all(16),
             ),
           ),
         ),

@@ -1,6 +1,6 @@
 import '../services/link_router.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import '../ui/gs_markdown.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../ui/shell.dart';
 import '../utils/markdown_helper.dart';
@@ -36,7 +36,7 @@ class DetailScreen extends StatelessWidget {
       ],
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
-        child: MarkdownBody(
+        child: GsMarkdown(
           data: cleanGitHubMarkdown(body),
           selectable: true,
           onTapLink: (_, href, __) => openLink(href ?? ''),

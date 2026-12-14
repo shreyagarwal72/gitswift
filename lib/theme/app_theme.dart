@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
-import '../ui/tokens.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../ui/brightness.dart';
 
 class AppColors {
   static const Color white = Color(0xFFFFFFFF);
@@ -19,7 +19,7 @@ class AppColors {
   static const Color dartBlue = Color(0xFF00B4AB);
 
   static bool isDark(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark;
+      GsBrightness.of(context) == Brightness.dark;
   static Color bg(BuildContext context) =>
       isDark(context) ? obsidian : white;
   static Color surface(BuildContext context) =>
@@ -31,6 +31,9 @@ class AppColors {
   static Color borderCol(BuildContext context) =>
       isDark(context) ? const Color(0xFF2D2D2D) : border;
 }
+
+/// Light, dark, or whatever the phone is set to.
+enum ThemeMode { system, light, dark }
 
 class AppTheme {
   static final ValueNotifier<ThemeMode> themeMode =
@@ -87,36 +90,4 @@ class AppTheme {
 
   static Future<void> setDark(bool dark) =>
       setThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
-
-  static ThemeData get lightTheme {
-    return ThemeData(
-      useMaterial3: true,
-      scaffoldBackgroundColor: AppColors.white,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: Gs.accent,
-        primary: Gs.accent,
-        secondary: AppColors.obsidian,
-        surface: AppColors.white,
-      ),
-      fontFamily: uiFont,
-      fontFamilyFallback: const ['Roboto'],
-    );
-  }
-
-  static ThemeData get darkTheme {
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor:
-          amoled.value ? Colors.black : AppColors.obsidian,
-      colorScheme: ColorScheme.fromSeed(
-        brightness: Brightness.dark,
-        seedColor: Gs.accent,
-        primary: Gs.accent,
-        surface: AppColors.obsidianSurface,
-      ),
-      fontFamily: uiFont,
-      fontFamilyFallback: const ['Roboto'],
-    );
-  }
 }

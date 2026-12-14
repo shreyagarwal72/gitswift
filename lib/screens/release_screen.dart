@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import '../ui/gs_markdown.dart';
 import '../install/domain/asset_selector.dart';
 import '../install/presentation/install_sheet.dart';
 import '../services/downloads.dart';
@@ -112,7 +112,7 @@ class _ReleaseScreenState extends State<ReleaseScreen> {
               ),
               if (body.trim().isNotEmpty) ...[
                 const SizedBox(height: Gs.l),
-                MarkdownBody(
+                GsMarkdown(
                   data: cleanGitHubMarkdown(body),
                   selectable: true,
                   onTapLink: (_, href, __) => openLink(href ?? ''),

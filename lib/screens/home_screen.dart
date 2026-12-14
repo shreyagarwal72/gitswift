@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import '../ui/surface.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
 import '../services/home_data.dart';
@@ -112,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final g = Gs.of(context);
     final layout = _layout;
-    return Scaffold(
+    return GsPage(
       backgroundColor: g.bg,
       body: Column(
         children: [

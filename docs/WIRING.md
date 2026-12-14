@@ -54,7 +54,7 @@ Generated in **Phase 0** on branch `features-v2` (based on `main` `59b2eae`, whi
 ## Standalone features (branch `standalone-features`)
 | Feature | Where | Notes |
 | :--- | :--- | :--- |
-| Biometric app lock | `lib/services/app_lock_service.dart`, `lib/widgets/lock_gate.dart` (wrapped in `MaterialApp.builder`), `AppLockToggle` in `settings_extras.dart` | Needs `MainActivity` to be a `FlutterFragmentActivity` and an AppCompat launch theme; both are applied by `scripts/patch_android.py` |
+| Biometric app lock | `lib/services/app_lock_service.dart`, `lib/widgets/lock_gate.dart` (wrapped in `GsApp.builder`), `AppLockToggle` in `settings_extras.dart` | Needs `MainActivity` to be a `FlutterFragmentActivity` and an AppCompat launch theme; both are applied by `scripts/patch_android.py` |
 | Offline disk cache | `lib/services/disk_cache.dart`, used by `GitHubService._withDisk` for repos, contents, files, README, issues, comments, notifications | Scoped per token; cleared on sign-out; `OfflineCacheRow` in Settings |
 | Offline write queue | `OfflineQueue` / `OfflineSync` in `offline_queue.dart`; `runQueued` in `widgets/common.dart` | Used by star (`repo_detail_screen`, `explore_screen`) and comment (`issue_screen`). Replays on app resume and every 30 s while pending. Attached in `main.dart` `_setToken` |
 | Workflow run logs | `lib/screens/run_logs_screen.dart`, opened from `ActionsScreen` | `getRunJobs`, `getJobLogs`, `rerunFailedJobs` in `GitHubService` |
@@ -146,3 +146,8 @@ Settings: build failure alerts, reduce motion. App lock also sets FLAG_SECURE.
 | Hidden repos | `explore/hidden_repos.dart` | `hidden_repos.json`; "Show N hidden repositories" in the filter sheet |
 | Search paging | `GitHubService.searchReposPage` | Page, sort and per-page parameters |
 | Cards | `_RepoCard` | Owner picture, latest version and an Install button that opens `installFromRelease` |
+
+## Material-free foundation
+
+No file in `lib/` or `test/` imports `flutter/material.dart` (`scripts/check_material.sh` enforces it; the allowlist is empty).
+App shell: `GsApp` (WidgetsApp), `GsPage` (replaces Scaffold), `GsSurface` (replaces Material), `GsBrightness` / `GsBrightnessScope` (replace `Theme.of(c).brightness`), `GsTextInput` (replaces TextField), `GsSelectable` (replaces SelectableText), `GsMarkdown` (token-styled markdown). Tests use `gsTestApp` from `test/gs_test_app.dart`.
