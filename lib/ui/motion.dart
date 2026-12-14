@@ -38,6 +38,21 @@ class GsCrossfade extends StatelessWidget {
       );
 }
 
+/// Counts up an integer stat smoothly on first mount.
+class GsCountUp extends StatelessWidget {
+  final int value;
+  final TextStyle? style;
+  const GsCountUp(this.value, {super.key, this.style});
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<int>(
+        tween: IntTween(begin: 0, end: value),
+        duration: GsMotion.of(context, GsMotion.slow),
+        curve: GsMotion.standard,
+        builder: (_, v, __) => Text('$v', style: style),
+      );
+}
+
 /// Octo Pull: custom pull-to-refresh. The child must be scrollable.
 class GsRefresh extends StatefulWidget {
   final Future<void> Function() onRefresh;

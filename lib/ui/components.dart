@@ -202,8 +202,8 @@ class GsTabs extends StatelessWidget {
               label: labels[i],
               onTap: () => onChanged(i),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
+                duration: GsMotion.of(context, GsMotion.fast),
+                curve: GsMotion.standard,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 decoration: BoxDecoration(

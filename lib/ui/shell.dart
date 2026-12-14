@@ -329,7 +329,16 @@ Route<T> gsRoute<T>(Widget page) => PageRouteBuilder<T>(
               child: SlideTransition(
                 position: Tween(begin: const Offset(0.06, 0), end: Offset.zero)
                     .animate(curved),
-                child: child,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragEnd: (d) {
+                    if ((d.primaryVelocity ?? 0) > 420 &&
+                        Navigator.of(ctx).canPop()) {
+                      Navigator.of(ctx).pop();
+                    }
+                  },
+                  child: child,
+                ),
               ),
             ),
           ),
