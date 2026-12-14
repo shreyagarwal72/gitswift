@@ -44,8 +44,8 @@ class _GsToggleState extends State<GsToggle> {
           widget.onChanged(!widget.value);
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
+          duration: GsMotion.of(context, GsMotion.base),
+          curve: GsMotion.standard,
           width: 56,
           height: 32,
           padding: const EdgeInsets.all(4),
@@ -54,12 +54,12 @@ class _GsToggleState extends State<GsToggle> {
             borderRadius: BorderRadius.circular(16),
           ),
           child: AnimatedAlign(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
+            duration: GsMotion.of(context, GsMotion.base),
+            curve: GsMotion.standard,
             alignment:
                 widget.value ? Alignment.centerRight : Alignment.centerLeft,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
+              duration: GsMotion.of(context, GsMotion.fast),
               width: _pressed ? 28 : 24,
               height: 24,
               decoration: BoxDecoration(
@@ -183,8 +183,8 @@ class GsSegmented extends StatelessWidget {
         children: [
           if (n > 1)
             AnimatedAlign(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
+              duration: GsMotion.of(context, GsMotion.base),
+              curve: GsMotion.standard,
               alignment: Alignment(-1 + 2 * selectedIndex / (n - 1), 0),
               child: FractionallySizedBox(
                 widthFactor: 1 / n,
@@ -214,7 +214,7 @@ class GsSegmented extends StatelessWidget {
                       },
                       child: Center(
                         child: AnimatedDefaultTextStyle(
-                          duration: const Duration(milliseconds: 200),
+                          duration: GsMotion.of(context, GsMotion.fast),
                           style: TextStyle(
                             fontFamily: AppTheme.uiFont,
                             fontSize: Gs.fsLead,

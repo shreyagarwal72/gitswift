@@ -488,23 +488,24 @@ class _MainShellState extends State<MainShell> {
               if (show != _dockVisible) setState(() => _dockVisible = show);
               return false;
             },
-            child: AnimatedSwitcher(
-            duration: MediaQuery.of(context).disableAnimations
-                ? Duration.zero
-                : const Duration(milliseconds: 220),
-            switchInCurve: Curves.easeOutCubic,
-            transitionBuilder: (child, anim) => FadeTransition(
-              opacity: anim,
-              child: ScaleTransition(
-                scale: Tween<double>(begin: 0.98, end: 1.0).animate(anim),
-                child: child,
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey(_currentIndex),
+              tween: Tween(begin: 0.0, end: 1.0),
+              duration: GsMotion.of(context, GsMotion.base),
+              curve: GsMotion.standard,
+              builder: (_, v, child) => Opacity(
+                opacity: 0.35 + (0.65 * v),
+                child: Transform.scale(
+                  scale: 0.985 + (0.015 * v),
+                  child: child,
+                ),
+              ),
+              child: IndexedStack(
+                key: ValueKey('tabs-$_reloads'),
+                index: _currentIndex,
+                children: screens,
               ),
             ),
-            child: KeyedSubtree(
-              key: ValueKey('$_currentIndex-$_reloads'),
-              child: screens[_currentIndex],
-            ),
-          ),
           ),
           const Positioned(
               left: 20, right: 20, top: 0, child: OfflineBanner()),

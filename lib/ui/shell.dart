@@ -182,99 +182,41 @@ void showGsToast(BuildContext context, String message,
 
   final life = Duration(seconds: onUndo == null ? 3 : 4);
   late final OverlayEntry entry;
-  void close() {
+  final toastKey = GlobalKey<_GsToastOverlayState>();
+  void removeNow() {
     _toastTimer?.cancel();
-    entry.remove();
+    if (entry.mounted) entry.remove();
     if (_toast == entry) _toast = null;
   }
 
+  void close() {
+    _toastTimer?.cancel();
+    final st = toastKey.currentState;
+    if (st != null && st.mounted) {
+      st.dismiss(removeNow);
+    } else {
+      removeNow();
+    }
+  }
+
   entry = OverlayEntry(
-    builder: (ctx) {
-      final g = Gs.of(ctx);
-      final fg = error ? Colors.white : g.bg;
-      return Positioned(
-        left: Gs.l,
-        right: Gs.l,
-        top: MediaQuery.of(ctx).padding.top + 72,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: MediaQuery.of(ctx).disableAnimations
-              ? Duration.zero
-              : const Duration(milliseconds: 280),
-          curve: Curves.easeOutBack,
-          builder: (_, v, child) => Transform.translate(
-              offset: Offset(0, -24 * (1 - v)), child: child),
-          child: Semantics(
-            liveRegion: true,
-            child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: Gs.l, vertical: Gs.s),
-                constraints: const BoxConstraints(minHeight: 52),
-                decoration: BoxDecoration(
-                  color: error ? Gs.danger : g.text,
-                  borderRadius: BorderRadius.circular(Gs.pill),
-                  boxShadow: const [
-                    BoxShadow(
-                        color: Color(0x33000000),
-                        blurRadius: 20,
-                        offset: Offset(0, 6)),
-                  ],
-                ),
-                child: Row(children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    padding: const EdgeInsets.all(3),
-                    decoration:
-                        BoxDecoration(color: g.surface, shape: BoxShape.circle),
-                    child: GsOctoState(
-                        error ? OctoMood.broken : _toastMood(message),
-                        key: ValueKey('$error $message'),
-                        size: 34),
-                  ),
-                  const SizedBox(width: Gs.s),
-                  Expanded(
-                    child: Text(message,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: Gs.fsBody,
-                            fontWeight: FontWeight.w600,
-                            color: fg)),
-                  ),
-                  if (onUndo != null)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        _toastExpire = null;
-                        close();
-                        onUndo();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.all(Gs.s),
-                        child: Row(children: [
-                          SizedBox.square(
-                            dimension: 20,
-                            child: TweenAnimationBuilder<double>(
-                              tween: Tween(begin: 1, end: 0),
-                              duration: life,
-                              builder: (_, v, __) => CustomPaint(
-                                  painter: _CountdownPainter(v, fg)),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text('Undo',
-                              style: TextStyle(
-                                  color: fg, fontWeight: FontWeight.w800)),
-                        ]),
-                      ),
-                    ),
-                ]),
-              ),
-          ),
-        ),
-      );
-    },
+    builder: (ctx) => _GsToastOverlay(
+      key: toastKey,
+      message: message,
+      error: error,
+      life: life,
+      onUndo: onUndo == null
+          ? null
+          : () {
+              _toastExpire = null;
+              close();
+              onUndo();
+            },
+      onDismiss: () {
+        _toastExpire = null;
+        removeNow();
+      },
+    ),
   );
   _toast = entry;
   overlay.insert(entry);
@@ -284,6 +226,168 @@ void showGsToast(BuildContext context, String message,
     _toastExpire = null;
     expire?.call();
   });
+}
+
+class _GsToastOverlay extends StatefulWidget {
+  final String message;
+  final bool error;
+  final Duration life;
+  final VoidCallback? onUndo;
+  final VoidCallback onDismiss;
+  const _GsToastOverlay({
+    super.key,
+    required this.message,
+    required this.error,
+    required this.life,
+    required this.onUndo,
+    required this.onDismiss,
+  });
+
+  @override
+  State<_GsToastOverlay> createState() => _GsToastOverlayState();
+}
+
+class _GsToastOverlayState extends State<_GsToastOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  double _dragY = 0;
+  bool _dismissing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: GsMotion.base,
+      reverseDuration: GsMotion.fast,
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> dismiss(VoidCallback onDone) async {
+    if (_dismissing) return;
+    _dismissing = true;
+    if (!GsMotion.reduced(context)) {
+      await _ctrl.reverse();
+    }
+    onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    final fg = widget.error ? Colors.white : g.bg;
+    final reduced = GsMotion.reduced(context);
+    return Positioned(
+      left: Gs.l,
+      right: Gs.l,
+      top: MediaQuery.of(context).padding.top + 72,
+      child: AnimatedBuilder(
+        animation: _ctrl,
+        builder: (_, child) {
+          final v = reduced
+              ? 1.0
+              : CurvedAnimation(
+                  parent: _ctrl,
+                  curve: Curves.easeOutBack,
+                  reverseCurve: GsMotion.standard,
+                ).value;
+          return Opacity(
+            opacity: v.clamp(0.0, 1.0),
+            child: Transform.translate(
+              offset: Offset(0, -24 * (1 - v) + _dragY),
+              child: child,
+            ),
+          );
+        },
+        child: GestureDetector(
+          onVerticalDragUpdate: (d) {
+            if (d.delta.dy < 0 || _dragY < 0) {
+              setState(() => _dragY = (_dragY + d.delta.dy).clamp(-80.0, 0.0));
+            }
+          },
+          onVerticalDragEnd: (d) {
+            if (_dragY < -24 || (d.primaryVelocity ?? 0) < -300) {
+              dismiss(widget.onDismiss);
+            } else {
+              setState(() => _dragY = 0);
+            }
+          },
+          child: Semantics(
+            liveRegion: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: Gs.l, vertical: Gs.s),
+              constraints: const BoxConstraints(minHeight: 52),
+              decoration: BoxDecoration(
+                color: widget.error ? Gs.danger : g.text,
+                borderRadius: BorderRadius.circular(Gs.pill),
+                boxShadow: const [
+                  BoxShadow(
+                      color: Color(0x33000000),
+                      blurRadius: 20,
+                      offset: Offset(0, 6)),
+                ],
+              ),
+              child: Row(children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  padding: const EdgeInsets.all(3),
+                  decoration:
+                      BoxDecoration(color: g.surface, shape: BoxShape.circle),
+                  child: GsOctoState(
+                      widget.error
+                          ? OctoMood.broken
+                          : _toastMood(widget.message),
+                      key: ValueKey('${widget.error} ${widget.message}'),
+                      size: 34),
+                ),
+                const SizedBox(width: Gs.s),
+                Expanded(
+                  child: Text(widget.message,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: Gs.fsBody,
+                          fontWeight: FontWeight.w600,
+                          color: fg)),
+                ),
+                if (widget.onUndo != null)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onUndo,
+                    child: Padding(
+                      padding: const EdgeInsets.all(Gs.s),
+                      child: Row(children: [
+                        SizedBox.square(
+                          dimension: 20,
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 1, end: 0),
+                            duration: widget.life,
+                            builder: (_, v, __) => CustomPaint(
+                                painter: _CountdownPainter(v, fg)),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text('Undo',
+                            style: TextStyle(
+                                color: fg, fontWeight: FontWeight.w800)),
+                      ]),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _CountdownPainter extends CustomPainter {
@@ -309,7 +413,8 @@ class _CountdownPainter extends CustomPainter {
   bool shouldRepaint(_CountdownPainter old) => old.left != left;
 }
 
-/// Fade + slight slide page route used for all navigation.
+/// Fade + slight slide page route used for all navigation, with interactive
+/// swipe-back / predictive-back gesture support.
 Route<T> gsRoute<T>(Widget page) => PageRouteBuilder<T>(
       transitionDuration: GsMotion.base,
       reverseTransitionDuration: GsMotion.fast,
@@ -329,19 +434,83 @@ Route<T> gsRoute<T>(Widget page) => PageRouteBuilder<T>(
               child: SlideTransition(
                 position: Tween(begin: const Offset(0.06, 0), end: Offset.zero)
                     .animate(curved),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onHorizontalDragEnd: (d) {
-                    if ((d.primaryVelocity ?? 0) > 420 &&
-                        Navigator.of(ctx).canPop()) {
-                      Navigator.of(ctx).pop();
-                    }
-                  },
-                  child: child,
-                ),
+                child: _GsSwipeBackWrapper(child: child),
               ),
             ),
           ),
         );
       },
     );
+
+class _GsSwipeBackWrapper extends StatefulWidget {
+  final Widget child;
+  const _GsSwipeBackWrapper({required this.child});
+
+  @override
+  State<_GsSwipeBackWrapper> createState() => _GsSwipeBackWrapperState();
+}
+
+class _GsSwipeBackWrapperState extends State<_GsSwipeBackWrapper> {
+  double _dragX = 0;
+  bool _dragging = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final canPop = Navigator.of(context).canPop();
+    final width = MediaQuery.sizeOf(context).width;
+    final progress = (_dragX / (width * 0.45)).clamp(0.0, 1.0);
+    final scale = 1.0 - (progress * 0.04);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: canPop
+          ? (d) {
+              if (d.globalPosition.dx <= 64) {
+                setState(() => _dragging = true);
+              }
+            }
+          : null,
+      onHorizontalDragUpdate: canPop
+          ? (d) {
+              if (!_dragging) return;
+              setState(() {
+                _dragX = (_dragX + d.delta.dx).clamp(0.0, width);
+              });
+            }
+          : null,
+      onHorizontalDragEnd: canPop
+          ? (d) {
+              final vel = d.primaryVelocity ?? 0;
+              if (_dragging && (_dragX > width * 0.28 || vel > 420)) {
+                Navigator.of(context).pop();
+              } else if (!_dragging && vel > 420) {
+                Navigator.of(context).pop();
+              }
+              if (mounted) {
+                setState(() {
+                  _dragging = false;
+                  _dragX = 0;
+                });
+              }
+            }
+          : null,
+      onHorizontalDragCancel: () {
+        if (mounted) {
+          setState(() {
+            _dragging = false;
+            _dragX = 0;
+          });
+        }
+      },
+      child: AnimatedContainer(
+        duration: _dragging ? Duration.zero : GsMotion.of(context, GsMotion.fast),
+        curve: GsMotion.standard,
+        transform: Matrix4.identity()
+          ..translate(_dragX * 0.35)
+          ..scale(scale),
+        transformAlignment: Alignment.center,
+        child: widget.child,
+      ),
+    );
+  }
+}

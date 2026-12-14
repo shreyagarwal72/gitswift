@@ -75,6 +75,27 @@ class GsStagger extends StatelessWidget {
   }
 }
 
+/// Fade + size transition for [AnimatedList] inserts and removals.
+class GsAnimatedListItem extends StatelessWidget {
+  final Animation<double> animation;
+  final Widget child;
+  const GsAnimatedListItem({
+    super.key,
+    required this.animation,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (GsMotion.reduced(context)) return child;
+    final curved = CurvedAnimation(parent: animation, curve: GsMotion.standard);
+    return SizeTransition(
+      sizeFactor: curved,
+      child: FadeTransition(opacity: curved, child: child),
+    );
+  }
+}
+
 /// Octo Pull: custom pull-to-refresh. The child must be scrollable.
 class GsRefresh extends StatefulWidget {
   final Future<void> Function() onRefresh;

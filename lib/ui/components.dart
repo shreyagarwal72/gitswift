@@ -402,56 +402,135 @@ Future<T?> showGsSheet<T>(BuildContext context, Widget child,
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Close',
-      transitionDuration: const Duration(milliseconds: 220),
-      transitionBuilder: (_, a, __, c) => SlideTransition(
-        position: Tween(begin: const Offset(0, 1), end: Offset.zero)
-            .animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
-        child: c,
+      barrierColor: const Color(0x00000000),
+      transitionDuration: GsMotion.of(context, GsMotion.base),
+      transitionBuilder: (_, a, __, c) => c,
+      pageBuilder: (ctx, anim, __) => _GsDraggableSheet(
+        animation: anim,
+        title: title,
+        child: child,
       ),
-      pageBuilder: (context, _, __) => Align(
-        alignment: Alignment.bottomCenter,
-        child: GsSurface(
-          color: title == null ? Gs.of(context).surface : Gs.obsidian,
-          borderRadius:
-              const BorderRadius.vertical(top: Radius.circular(28)),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(Gs.l),
-              child: SizedBox(
-                width: double.infinity,
-                child: title == null
-                    ? child
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Center(
-                            child: Container(
-                              width: 48,
-                              height: 5,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF777777),
-                                borderRadius: BorderRadius.circular(Gs.pill),
+    );
+
+class _GsDraggableSheet extends StatefulWidget {
+  final Animation<double> animation;
+  final String? title;
+  final Widget child;
+  const _GsDraggableSheet({
+    required this.animation,
+    required this.title,
+    required this.child,
+  });
+
+  @override
+  State<_GsDraggableSheet> createState() => _GsDraggableSheetState();
+}
+
+class _GsDraggableSheetState extends State<_GsDraggableSheet> {
+  double _dragY = 0;
+  bool _dragging = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final curved = CurvedAnimation(
+      parent: widget.animation,
+      curve: GsMotion.standard,
+    );
+    final dragFactor = (1.0 - (_dragY / 320.0)).clamp(0.0, 1.0);
+    final scrimAlpha = 0.54 * curved.value * dragFactor;
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            onTap: () => Navigator.of(context).pop(),
+            child: ColoredBox(color: Color.fromRGBO(0, 0, 0, scrimAlpha)),
+          ),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: SlideTransition(
+            position: Tween(begin: const Offset(0, 1), end: Offset.zero)
+                .animate(curved),
+            child: GestureDetector(
+              onVerticalDragStart: (_) => setState(() => _dragging = true),
+              onVerticalDragUpdate: (d) {
+                setState(() {
+                  _dragY = (_dragY + d.delta.dy).clamp(0.0, 600.0);
+                });
+              },
+              onVerticalDragEnd: (d) {
+                final vel = d.primaryVelocity ?? 0;
+                if (_dragY > 90 || vel > 600) {
+                  Navigator.of(context).pop();
+                } else {
+                  setState(() {
+                    _dragging = false;
+                    _dragY = 0;
+                  });
+                }
+              },
+              onVerticalDragCancel: () => setState(() {
+                _dragging = false;
+                _dragY = 0;
+              }),
+              child: AnimatedContainer(
+                duration: _dragging
+                    ? Duration.zero
+                    : GsMotion.of(context, GsMotion.base),
+                curve: Curves.easeOutBack,
+                transform: Matrix4.translationValues(0, _dragY, 0),
+                child: GsSurface(
+                  color: widget.title == null
+                      ? Gs.of(context).surface
+                      : Gs.obsidian,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(28)),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.all(Gs.l),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: widget.title == null
+                            ? widget.child
+                            : Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Center(
+                                    child: Container(
+                                      width: 48,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF777777),
+                                        borderRadius:
+                                            BorderRadius.circular(Gs.pill),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: Gs.m),
+                                  Text(widget.title!,
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: Gs.fsLarge,
+                                          fontWeight: FontWeight.w800)),
+                                  const SizedBox(height: Gs.m),
+                                  widget.child,
+                                ],
                               ),
-                            ),
-                          ),
-                          const SizedBox(height: Gs.m),
-                          Text(title,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: Gs.fsLarge,
-                                  fontWeight: FontWeight.w800)),
-                          const SizedBox(height: Gs.m),
-                          child,
-                        ],
                       ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ),
+      ],
     );
+  }
+}
 
 /// Commit-line loader: commits light up one by one along a branch.
 /// Three commits when small; four and a side branch from size 28 up.
