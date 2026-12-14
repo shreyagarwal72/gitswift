@@ -723,15 +723,39 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
               ),
             ),
           ],
-          body: InteractiveViewer(
-            maxScale: 8,
-            child: Center(
-              child: GsNetImage(
-                (url ?? '').toString(),
-                fit: BoxFit.contain,
-                fallback: const Text('Could not load image'),
-              ),
-            ),
+          body: StatefulBuilder(
+            builder: (ctx, setBox) {
+              var dragY = 0.0;
+              return GestureDetector(
+                onVerticalDragUpdate: (d) => setBox(() {
+                  dragY = (dragY + d.delta.dy).clamp(-400.0, 400.0);
+                }),
+                onVerticalDragEnd: (d) {
+                  if (dragY.abs() > 90 ||
+                      (d.primaryVelocity?.abs() ?? 0) > 600) {
+                    Navigator.pop(ctx);
+                  } else {
+                    setBox(() => dragY = 0.0);
+                  }
+                },
+                child: Transform.translate(
+                  offset: Offset(0, dragY),
+                  child: Transform.scale(
+                    scale: (1.0 - (dragY.abs() / 600.0)).clamp(0.75, 1.0),
+                    child: InteractiveViewer(
+                      maxScale: 8,
+                      child: Center(
+                        child: GsNetImage(
+                          (url ?? '').toString(),
+                          fit: BoxFit.contain,
+                          fallback: const Text('Could not load image'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),

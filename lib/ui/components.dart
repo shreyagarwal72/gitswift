@@ -429,6 +429,7 @@ class _GsDraggableSheet extends StatefulWidget {
 class _GsDraggableSheetState extends State<_GsDraggableSheet> {
   double _dragY = 0;
   bool _dragging = false;
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
@@ -436,8 +437,9 @@ class _GsDraggableSheetState extends State<_GsDraggableSheet> {
       parent: widget.animation,
       curve: GsMotion.standard,
     );
-    final dragFactor = (1.0 - (_dragY / 320.0)).clamp(0.0, 1.0);
+    final dragFactor = (1.0 - (_dragY.clamp(0.0, 320.0) / 320.0)).clamp(0.0, 1.0);
     final scrimAlpha = 0.54 * curved.value * dragFactor;
+    final topRadius = _expanded ? 12.0 : 28.0;
 
     return Stack(
       children: [
@@ -456,16 +458,23 @@ class _GsDraggableSheetState extends State<_GsDraggableSheet> {
               onVerticalDragStart: (_) => setState(() => _dragging = true),
               onVerticalDragUpdate: (d) {
                 setState(() {
-                  _dragY = (_dragY + d.delta.dy).clamp(0.0, 600.0);
+                  _dragY = (_dragY + d.delta.dy).clamp(-120.0, 600.0);
                 });
               },
               onVerticalDragEnd: (d) {
                 final vel = d.primaryVelocity ?? 0;
                 if (_dragY > 90 || vel > 600) {
                   Navigator.of(context).pop();
+                } else if (_dragY < -45 || vel < -500) {
+                  setState(() {
+                    _dragging = false;
+                    _expanded = true;
+                    _dragY = 0;
+                  });
                 } else {
                   setState(() {
                     _dragging = false;
+                    if (_dragY > 30) _expanded = false;
                     _dragY = 0;
                   });
                 }
@@ -479,13 +488,13 @@ class _GsDraggableSheetState extends State<_GsDraggableSheet> {
                     ? Duration.zero
                     : GsMotion.of(context, GsMotion.base),
                 curve: Curves.easeOutBack,
-                transform: Matrix4.translationValues(0, _dragY, 0),
+                transform: Matrix4.translationValues(0, _dragY.clamp(0.0, 600.0), 0),
                 child: GsSurface(
                   color: widget.title == null
                       ? Gs.of(context).surface
                       : Gs.obsidian,
                   borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(28)),
+                      BorderRadius.vertical(top: Radius.circular(topRadius)),
                   child: SafeArea(
                     top: false,
                     child: Padding(
