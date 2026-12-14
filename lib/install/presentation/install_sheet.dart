@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../services/downloads.dart';
 import '../../services/error_log.dart';
 import '../../services/github_service.dart';
+import '../../services/live_updates_service.dart';
 import '../../ui/components.dart';
 import '../../ui/shell.dart';
 import '../../ui/tokens.dart';
@@ -124,6 +125,21 @@ class InstallJob {
 
   void _set(InstallState s) {
     if (!_closed) state.value = s;
+    if (s.phase == InstallPhase.downloading ||
+        s.phase == InstallPhase.installing) {
+      final pct = s.fraction == null ? null : (s.fraction! * 100).round();
+      LiveUpdatesService.instance.showLiveAction(
+        id: 9001,
+        title: '$owner/$repo $tag',
+        body: s.text,
+        shortCriticalText:
+            s.phase == InstallPhase.installing ? 'Installing' : '${pct ?? 0}%',
+        progress: pct,
+        max: pct == null ? null : 100,
+      );
+    } else if (s.phase == InstallPhase.done || s.phase == InstallPhase.failed) {
+      LiveUpdatesService.instance.cancelLiveAction(9001);
+    }
   }
 
   Future<void> start() async {
@@ -307,7 +323,10 @@ class InstallJob {
     final phase = state.value.phase;
     if (phase == InstallPhase.downloading) cancel();
     // While Android is installing, it still reads the file.
-    if (phase != InstallPhase.installing) await _removeFile();
+    if (phase != InstallPhase.installing) {
+      await _removeFile();
+      LiveUpdatesService.instance.cancelLiveAction(9001);
+    }
     _closed = true;
   }
 }

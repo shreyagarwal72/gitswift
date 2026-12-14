@@ -29,7 +29,7 @@ if os.path.exists(manifest):
             '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application',
             1,
         )
-    for perm in ("USE_BIOMETRIC", "REQUEST_INSTALL_PACKAGES", "QUERY_ALL_PACKAGES"):
+    for perm in ("USE_BIOMETRIC", "REQUEST_INSTALL_PACKAGES", "QUERY_ALL_PACKAGES", "POST_PROMOTED_NOTIFICATIONS"):
         if perm not in s:
             s = s.replace(
                 "<application",
@@ -233,6 +233,66 @@ class MainActivity : FlutterFragmentActivity() {
             registerReceiver(receiver, filter)
         }
         receiverRegistered = true
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gitswift/live_updates")
+            .setMethodCallHandler { call, result ->
+                val nm = getSystemService(android.app.NotificationManager::class.java)
+                when (call.method) {
+                    "canPostPromoted" -> {
+                        val ok = Build.VERSION.SDK_INT >= 36 && (nm?.canPostPromotedNotifications() == true)
+                        result.success(ok)
+                    }
+                    "showLiveAction" -> {
+                        val id = call.argument<Int>("id") ?: 9001
+                        val title = call.argument<String>("title") ?: "GitSwift"
+                        val body = call.argument<String>("body") ?: ""
+                        val shortText = call.argument<String>("shortCriticalText")
+                        val progress = call.argument<Int>("progress")
+                        val max = call.argument<Int>("max")
+                        val ongoing = call.argument<Boolean>("ongoing") ?: true
+                        if (nm != null) {
+                            val chId = "gitswift_live_actions"
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(chId) == null) {
+                                nm.createNotificationChannel(
+                                    android.app.NotificationChannel(
+                                        chId,
+                                        "Live Actions",
+                                        android.app.NotificationManager.IMPORTANCE_LOW
+                                    )
+                                )
+                            }
+                            val b = android.app.Notification.Builder(this, chId)
+                                .setSmallIcon(applicationInfo.icon)
+                                .setContentTitle(title)
+                                .setContentText(body)
+                                .setOngoing(ongoing)
+                                .setOnlyAlertOnce(true)
+                            b.extras.putBoolean("android.requestPromotedOngoing", true)
+                            if (Build.VERSION.SDK_INT >= 36) {
+                                b.setRequestPromotedOngoing(true)
+                                if (shortText != null) b.setShortCriticalText(shortText)
+                                if (progress != null && max != null && max > 0) {
+                                    val seg = android.app.Notification.ProgressStyle.Segment(max)
+                                    val style = android.app.Notification.ProgressStyle()
+                                        .addProgressSegment(seg)
+                                        .setProgress(progress.coerceIn(0, max))
+                                    b.setStyle(style)
+                                }
+                            } else if (progress != null && max != null && max > 0) {
+                                b.setProgress(max, progress.coerceIn(0, max), false)
+                            }
+                            nm.notify(id, b.build())
+                        }
+                        result.success(null)
+                    }
+                    "cancelLiveAction" -> {
+                        val id = call.argument<Int>("id") ?: 9001
+                        nm?.cancel(id)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
