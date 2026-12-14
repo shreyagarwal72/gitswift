@@ -493,6 +493,9 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onStop() {
         super.onStop()
+        incoming?.applyPendingIcon()
+    }
+        super.onStop()
         GsWidget.refresh(this)
     }
 
@@ -567,12 +570,20 @@ class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
 
     private fun component(name: String) = ComponentName(activity, "__PKG__." + name)
 
-    private fun currentIcon(): String = icons.firstOrNull {
+    private var pendingIcon: String? = null
+
+    private fun currentIcon(): String = pendingIcon ?: icons.firstOrNull {
         activity.packageManager.getComponentEnabledSetting(component(it)) ==
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED
     } ?: "IconDefault"
 
     private fun setIcon(name: String) {
+        pendingIcon = name
+    }
+
+    fun applyPendingIcon() {
+        val name = pendingIcon ?: return
+        pendingIcon = null
         // Enable the new one first so a launcher entry always exists.
         for (icon in listOf(name) + (icons - name)) {
             activity.packageManager.setComponentEnabledSetting(
