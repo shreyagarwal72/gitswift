@@ -568,32 +568,50 @@ class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
 
     private fun component(name: String) = ComponentName(activity, "__PKG__." + name)
 
-    private var pendingIcon: String? = null
+    private val iconPrefs by lazy {
+        activity.getSharedPreferences("gitswift_launcher_icon", Activity.MODE_PRIVATE)
+    }
 
-    private fun currentIcon(): String = pendingIcon ?: icons.firstOrNull {
+    private fun activeIcon(): String = icons.firstOrNull {
         activity.packageManager.getComponentEnabledSetting(component(it)) ==
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED
     } ?: "IconDefault"
 
+    private fun pendingIcon(): String? = iconPrefs.getString("pending_icon", null)
+
+    private fun currentIcon(): String = pendingIcon() ?: activeIcon()
+
+    // Store the choice only. The launcher component is intentionally not changed
+    // until MainActivity.onStop(), so the running app keeps its current icon.
     private fun setIcon(name: String) {
-        if (name in icons) pendingIcon = name
+        if (name in icons) iconPrefs.edit().putString("pending_icon", name).commit()
     }
 
     fun applyPendingIcon() {
-        val name = pendingIcon ?: return
-        pendingIcon = null
-        // Enable the new one first so a launcher entry always exists.
-        for (icon in listOf(name) + (icons - name)) {
-            try {
-                activity.packageManager.setComponentEnabledSetting(
-                    component(icon),
-                    if (icon == name) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                    else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP
+        val name = pendingIcon() ?: return
+        if (name !in icons) {
+            iconPrefs.edit().remove("pending_icon").commit()
+            return
+        }
+
+        val pm = activity.packageManager
+        val flags = PackageManager.DONT_KILL_APP
+        try {
+            // Enable the requested alias before disabling the old aliases, avoiding
+            // a moment with no MAIN/LAUNCHER activity registered.
+            pm.setComponentEnabledSetting(
+                component(name), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, flags
+            )
+            for (icon in icons) {
+                if (icon == name) continue
+                pm.setComponentEnabledSetting(
+                    component(icon), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, flags
                 )
-            } catch (_: Throwable) {
-                // Ignore if a launcher alias is missing or disabled by the OS.
             }
+            // Clear only after every component update has succeeded.
+            iconPrefs.edit().remove("pending_icon").commit()
+        } catch (_: Throwable) {
+            // Keep the pending choice so the next onStop can retry.
         }
     }
 
