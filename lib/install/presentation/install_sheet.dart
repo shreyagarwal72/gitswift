@@ -127,7 +127,7 @@ class InstallJob {
     if (!_closed) state.value = s;
     if (s.phase == InstallPhase.downloading ||
         s.phase == InstallPhase.installing) {
-      final pct = s.fraction == null ? null : (s.fraction! * 100).round();
+      final pct = s.progress == null ? null : (s.progress! * 100).round();
       LiveUpdatesService.instance.showLiveAction(
         id: 9001,
         title: '$owner/$repo $tag',
