@@ -33,11 +33,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _compact = false;
   bool _savedOnly = false;
   int _pageCount = 1;
+  int _loadGeneration = 0;
   bool _hasMore = false;
   bool _loadingMore = false;
   final _storage = const FlutterSecureStorage();
   // Kept on this device: GitHub's API has no saved notifications.
   Map<String, dynamic> _saved = {};
+  Future<void> _savedWrite = Future<void>.value();
+  late final Future<void> _savedLoad;
   late final Future<String> _savedKey =
       AuthService().activeAccount().then(AuthService.savedKey);
   late Future<List<Map<String, dynamic>>> _future;
@@ -46,54 +49,85 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     _load();
-    _savedKey.then((key) => _storage.read(key: key)).then((raw) {
-      if (raw != null && mounted) {
-        setState(() => _saved = Map<String, dynamic>.from(jsonDecode(raw)));
+    _savedLoad = _loadSaved();
+  }
+
+  Future<void> _loadSaved() async {
+    try {
+      final key = await _savedKey;
+      final raw = await _storage.read(key: key);
+      if (raw != null) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          _saved = Map<String, dynamic>.from(decoded);
+        }
       }
-    });
+    } catch (_) {
+      // A corrupt local saved list should not prevent Inbox from opening.
+      _saved = {};
+    } finally {
+      if (mounted) setState(() {});
+    }
   }
 
   Future<void> _toggleSaved(Map<String, dynamic> item) async {
+    // Wait for disk hydration so an early tap cannot overwrite saved items.
+    await _savedLoad;
     final id = item['id'].toString();
     setState(() {
       if (_saved.remove(id) == null) _saved[id] = item;
     });
-    await _storage.write(key: await _savedKey, value: jsonEncode(_saved));
+    final snapshot = jsonEncode(_saved);
+    _savedWrite = _savedWrite.then((_) async {
+      await _storage.write(key: await _savedKey, value: snapshot);
+    });
+    await _savedWrite;
   }
 
   void _load({bool refresh = false, bool more = false}) {
     if (more) {
-      _pageCount++;
-    } else {
-      _pageCount = 1;
+      if (_loadingMore || !_hasMore) return;
+      _loadingMore = true;
+      final nextPage = _pageCount + 1;
+      final generation = _loadGeneration;
+      _future = _future.then((existing) async {
+        final batch = await widget.github.getNotifications(
+          participating: _tab == 1,
+          all: _showRead,
+          refresh: refresh,
+          page: nextPage,
+        );
+        if (!mounted || generation != _loadGeneration) return existing;
+        _pageCount = nextPage;
+        _hasMore = batch.length >= 30;
+        return [...existing, ...batch];
+      }).whenComplete(() {
+        if (mounted) setState(() => _loadingMore = false);
+      });
+      return;
     }
-    _loadingMore = more;
+    _loadGeneration++;
+    _pageCount = 1;
+    _loadingMore = false;
+    _hasMore = false;
     _future = _fetch(
-        pages: _pageCount,
         participating: _tab == 1,
         all: _showRead,
         refresh: refresh);
   }
 
   Future<List<Map<String, dynamic>>> _fetch({
-    required int pages,
     required bool participating,
     required bool all,
     required bool refresh,
   }) async {
-    final items = <Map<String, dynamic>>[];
-    var hasMore = false;
-    for (var page = 1; page <= pages; page++) {
-      final batch = await widget.github.getNotifications(
-          participating: participating,
-          all: all,
-          refresh: refresh,
-          page: page);
-      items.addAll(batch);
-      hasMore = batch.length >= 30;
-      if (!hasMore) break;
-    }
-    _hasMore = hasMore;
+    final items = await widget.github.getNotifications(
+      participating: participating,
+      all: all,
+      refresh: refresh,
+      page: 1,
+    );
+    _hasMore = items.length >= 30;
     return items;
   }
 
@@ -160,7 +194,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 future: _future,
                 builder: (context, snapshot) {
                   const pad = EdgeInsets.fromLTRB(Gs.l, Gs.l, Gs.l, 120);
-                  if (snapshot.connectionState == ConnectionState.waiting &&
+                  if (!_savedOnly &&
+                      snapshot.connectionState == ConnectionState.waiting &&
                       !(_loadingMore && snapshot.hasData)) {
                     return ListView(
                       padding: pad,
@@ -172,7 +207,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       ],
                     );
                   }
-                  if (snapshot.hasError) {
+                  if (!_savedOnly && snapshot.hasError) {
                     return ListView(
                       padding: pad,
                       children: [
@@ -378,9 +413,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   /// Scrollable so pull-to-refresh still works on an empty list.
   Widget _emptyState(Gs g) {
-    final message = _tab == 2
-        ? 'No mentions right now.'
-        : 'No unread notifications right now.';
+    final message = _savedOnly
+        ? 'Notifications you save will appear here.'
+        : _tab == 2
+            ? 'No mentions right now.'
+            : _showRead
+                ? 'No notifications found.'
+                : 'No unread notifications right now.';
     return LayoutBuilder(
       builder: (context, c) => ListView(
         physics: const AlwaysScrollableScrollPhysics(),
