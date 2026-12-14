@@ -450,16 +450,81 @@ class _GsSwipeBackWrapper extends StatefulWidget {
   State<_GsSwipeBackWrapper> createState() => _GsSwipeBackWrapperState();
 }
 
-class _GsSwipeBackWrapperState extends State<_GsSwipeBackWrapper> {
+class _GsSwipeBackWrapperState extends State<_GsSwipeBackWrapper>
+    with WidgetsBindingObserver {
   double _dragX = 0;
+  double _backProgress = 0;
+  int _backEdge = 0; // 0 = left, 1 = right
   bool _dragging = false;
+  bool _systemBackActive = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent backEvent) {
+    if (!mounted || !Navigator.of(context).canPop()) return false;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return false;
+    setState(() {
+      _systemBackActive = true;
+      _backProgress = backEvent.progress;
+      _backEdge = backEvent.swipeEdge == SwipeEdge.right ? 1 : 0;
+    });
+    return true;
+  }
+
+  @override
+  void handleUpdateBackGestureProgress(PredictiveBackEvent backEvent) {
+    if (!_systemBackActive || !mounted) return;
+    setState(() {
+      _backProgress = backEvent.progress;
+      _backEdge = backEvent.swipeEdge == SwipeEdge.right ? 1 : 0;
+    });
+  }
+
+  @override
+  void handleCommitBackGesture() {
+    if (!_systemBackActive || !mounted) return;
+    setState(() {
+      _systemBackActive = false;
+      _backProgress = 0;
+    });
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  void handleCancelBackGesture() {
+    if (!_systemBackActive || !mounted) return;
+    setState(() {
+      _systemBackActive = false;
+      _backProgress = 0;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final canPop = Navigator.of(context).canPop();
     final width = MediaQuery.sizeOf(context).width;
-    final progress = (_dragX / (width * 0.45)).clamp(0.0, 1.0);
-    final scale = 1.0 - (progress * 0.04);
+    final dragProgress = (_dragX / (width * 0.45)).clamp(0.0, 1.0);
+    final progress = _systemBackActive ? _backProgress : dragProgress;
+    final scale = 1.0 - (progress * 0.08);
+    final shiftX = _systemBackActive
+        ? (_backEdge == 1 ? -progress * 36.0 : progress * 36.0)
+        : _dragX * 0.35;
+    final radius = progress * 28.0;
+    final active = _dragging || _systemBackActive;
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -503,13 +568,16 @@ class _GsSwipeBackWrapperState extends State<_GsSwipeBackWrapper> {
         }
       },
       child: AnimatedContainer(
-        duration: _dragging ? Duration.zero : GsMotion.of(context, GsMotion.fast),
+        duration: active ? Duration.zero : GsMotion.of(context, GsMotion.fast),
         curve: GsMotion.standard,
         transform: Matrix4.identity()
-          ..translate(_dragX * 0.35)
+          ..translate(shiftX)
           ..scale(scale),
         transformAlignment: Alignment.center,
-        child: widget.child,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: widget.child,
+        ),
       ),
     );
   }
