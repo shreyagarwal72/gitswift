@@ -17,6 +17,7 @@ import '../ui/tokens.dart';
 import '../utils/diff_parser.dart';
 import '../utils/pr_checks.dart';
 import '../utils/share_urls.dart';
+import '../widgets/ai_summary_sheet.dart';
 import '../widgets/common.dart';
 import '../widgets/share_actions.dart';
 
@@ -684,6 +685,37 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
     }
   }
 
+  /// Summarizes the PR from its title and changed files.
+  Future<void> _aiSummary() async {
+    List<Map<String, dynamic>> files;
+    try {
+      files = await _filesFuture;
+    } catch (_) {
+      files = const [];
+    }
+    if (!mounted) return;
+    final b = StringBuffer('${files.length} files changed.\n');
+    for (final f in files.take(60)) {
+      b.writeln('- ${f['filename']} (+${f['additions'] ?? 0} -${f['deletions'] ?? 0})');
+    }
+    var budget = 8000;
+    for (final f in files) {
+      final patch = (f['patch'] ?? '').toString();
+      if (patch.isEmpty || budget <= 0) continue;
+      final cut = patch.length > 1200 ? patch.substring(0, 1200) : patch;
+      b
+        ..writeln('\n### ${f['filename']}')
+        ..writeln(cut);
+      budget -= cut.length;
+    }
+    await showAiSummarySheet(
+      context,
+      kind: 'pull request',
+      title: widget.title,
+      body: b.toString(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
@@ -697,6 +729,11 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
       actions: [
         ShareButton(GitHubUrls(widget.github.apiBase)
             .pull(widget.owner, widget.repo, widget.number)),
+        GsIconButton(
+          GsGlyph.code,
+          label: 'AI summary',
+          onTap: _aiSummary,
+        ),
         GsIconButton(
           GsGlyph.file,
           label: 'Diff viewer',

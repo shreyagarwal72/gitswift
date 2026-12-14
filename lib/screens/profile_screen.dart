@@ -1,11 +1,11 @@
 import 'account_tools_screen.dart';
+import 'ai_settings_screen.dart';
 import 'api_list_screen.dart';
 import 'project_screen.dart';
 import 'package:flutter/widgets.dart';
 import '../ui/surface.dart';
 import '../install/presentation/install_settings_screen.dart';
 import '../install/presentation/library_screen.dart';
-import '../services/ai_summary_service.dart';
 import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../theme/app_theme.dart';
@@ -250,8 +250,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 GsRow(
                   glyph: GsGlyph.code,
-                  title: 'AI Summary Key (BYOK)',
-                  onTap: () => _editAiKey(context),
+                  title: 'AI Summary (BYOK)',
+                  subtitle: 'Provider, key and model',
+                  onTap: () => Navigator.push(
+                    context,
+                    gsRoute(const AiSettingsScreen()),
+                  ),
                 ),
                 GsRow(
                   glyph: GsGlyph.apps,
@@ -481,69 +485,4 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Future<void> _editAiKey(BuildContext context) async {
-    final cfg = await AiSummaryService.instance.getConfig();
-    if (!context.mounted) return;
-    var provider = cfg.provider;
-    final keyCtrl = TextEditingController(text: cfg.apiKey);
-    final urlCtrl = TextEditingController(text: cfg.baseUrl);
-    final modelCtrl = TextEditingController(text: cfg.model);
-    await showGsSheet<void>(
-      context,
-      StatefulBuilder(
-        builder: (ctx, setSheet) => Padding(
-          padding: EdgeInsets.fromLTRB(
-              Gs.l, Gs.l, Gs.l, MediaQuery.of(ctx).viewInsets.bottom + Gs.l),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('AI Summary (BYOK)', style: Gs.of(ctx).heading),
-                const SizedBox(height: Gs.s),
-                Wrap(
-                  spacing: Gs.s,
-                  runSpacing: Gs.s,
-                  children: [
-                    for (final p in AiProvider.values)
-                      GsButton(
-                        p.name.toUpperCase(),
-                        primary: provider == p,
-                        onTap: () => setSheet(() {
-                          provider = p;
-                          urlCtrl.text = AiConfig.defaultBaseUrl(p);
-                          modelCtrl.text = AiConfig.defaultModel(p);
-                        }),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: Gs.m),
-                GsInput(controller: keyCtrl, hint: 'API Key'),
-                const SizedBox(height: Gs.s),
-                GsInput(controller: urlCtrl, hint: 'Endpoint Base URL'),
-                const SizedBox(height: Gs.s),
-                GsInput(controller: modelCtrl, hint: 'Model'),
-                const SizedBox(height: Gs.l),
-                GsButton(
-                  'Save',
-                  onTap: () async {
-                    await AiSummaryService.instance.saveConfig(AiConfig(
-                      provider: provider,
-                      apiKey: keyCtrl.text,
-                      baseUrl: urlCtrl.text,
-                      model: modelCtrl.text,
-                    ));
-                    if (ctx.mounted) {
-                      Navigator.pop(ctx);
-                      showGsToast(context, 'AI settings saved');
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

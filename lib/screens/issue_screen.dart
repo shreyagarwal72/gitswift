@@ -7,6 +7,7 @@ import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/markdown_helper.dart';
 import '../utils/share_urls.dart';
+import '../widgets/ai_summary_sheet.dart';
 import '../widgets/common.dart';
 import '../widgets/share_actions.dart';
 import '../ui/icons.dart';
@@ -175,12 +176,37 @@ class _IssueScreenState extends State<IssueScreen> {
     }
   }
 
+  /// Summarizes the description and the discussion so far.
+  Future<void> _aiSummary() async {
+    List<Map<String, dynamic>> thread;
+    try {
+      thread = await _thread;
+    } catch (_) {
+      return;
+    }
+    if (!mounted || thread.isEmpty) return;
+    final first = thread.first;
+    final b = StringBuffer((first['body'] ?? '').toString());
+    for (final c in thread.skip(1).take(25)) {
+      b
+        ..writeln('\n\n${c['user']?['login'] ?? 'someone'} wrote:')
+        ..writeln((c['body'] ?? '').toString());
+    }
+    await showAiSummarySheet(
+      context,
+      kind: first['pull_request'] != null ? 'pull request' : 'issue',
+      title: (first['title'] ?? '').toString(),
+      body: b.toString(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
     return GsScaffold(
       title: '#${widget.number}',
       actions: [
+        GsIconButton(GsGlyph.code, label: 'AI summary', onTap: _aiSummary),
         GsIconButton(GsGlyph.more, label: 'Manage', onTap: _manage),
         GsIconButton(
           GsGlyph.addComment,
