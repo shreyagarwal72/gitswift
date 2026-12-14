@@ -35,6 +35,13 @@ class GsApp extends StatelessWidget {
         color: Gs.accent,
         debugShowCheckedModeBanner: false,
         home: home,
+        // Required by WidgetsApp whenever [home] is set; MaterialApp used to
+        // supply it.
+        pageRouteBuilder: <T>(RouteSettings settings, WidgetBuilder page) =>
+            PageRouteBuilder<T>(
+          settings: settings,
+          pageBuilder: (context, _, __) => page(context),
+        ),
         builder: (context, child) {
           final brightness =
               _resolve(themeMode, MediaQuery.platformBrightnessOf(context));
