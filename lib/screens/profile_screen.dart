@@ -30,7 +30,7 @@ import '../ui/icons.dart';
 class ProfileScreen extends StatefulWidget {
   final GitHubService github;
   final VoidCallback onSignOut;
-  final VoidCallback onAddAccount;
+  final void Function([Set<String> extras]) onAddAccount;
   final ValueChanged<AuthAccount> onSwitchAccount;
   final Future<void> Function(AuthAccount) onRemoveAccount;
 
@@ -53,7 +53,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   GitHubService get github => widget.github;
   VoidCallback get onSignOut => widget.onSignOut;
-  VoidCallback get onAddAccount => widget.onAddAccount;
+  void Function([Set<String> extras]) get onAddAccount => widget.onAddAccount;
   ValueChanged<AuthAccount> get onSwitchAccount => widget.onSwitchAccount;
   Future<void> Function(AuthAccount) get onRemoveAccount =>
       widget.onRemoveAccount;
@@ -284,7 +284,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   title: 'API and token',
                   onTap: () => Navigator.push(
                     context,
-                    gsRoute(TokenScreen(github: github)),
+                    gsRoute(TokenScreen(
+                        github: github, onGrant: onAddAccount)),
                   ),
                 ),
                 GsRow(

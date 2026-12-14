@@ -21,7 +21,13 @@ import 'guest_screen.dart';
 class LoginScreen extends StatefulWidget {
   final void Function(String token, Map<String, dynamic> user) onAuthenticated;
 
-  const LoginScreen({super.key, required this.onAuthenticated});
+  /// Extra permission labels already switched on when the screen opens.
+  final Set<String> initialExtras;
+
+  const LoginScreen(
+      {super.key,
+      required this.onAuthenticated,
+      this.initialExtras = const {}});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -45,6 +51,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    _extras.addAll(widget.initialExtras);
+    _showExtras = _extras.isNotEmpty;
     _tokenController.addListener(_onTokenChanged);
     _loadAccounts();
   }

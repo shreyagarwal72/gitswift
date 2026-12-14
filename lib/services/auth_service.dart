@@ -240,6 +240,15 @@ class AuthService {
     'Read packages': 'read:packages',
   };
 
+  /// Labels whose scopes are all in the `x-oauth-scopes` header [granted].
+  static Set<String> grantedExtras(String? granted) {
+    final have = (granted ?? '').split(',').map((s) => s.trim()).toSet();
+    return {
+      for (final e in extraScopes.entries)
+        if (e.value.split(' ').every(have.contains)) e.key,
+    };
+  }
+
   /// The scope string for a sign-in with the [extras] labels switched on.
   static String scopesFor(Set<String> extras) => [
         baseScopes,

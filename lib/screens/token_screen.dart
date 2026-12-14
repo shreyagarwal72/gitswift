@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/auth_service.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
+import '../ui/controls.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../utils/token_scopes.dart';
@@ -10,7 +12,12 @@ import '../widgets/common.dart';
 /// Remaining API calls, token scopes and a fine-grained token helper.
 class TokenScreen extends StatefulWidget {
   final GitHubService github;
-  const TokenScreen({super.key, required this.github});
+
+  /// Opens sign-in with these extra permissions switched on.
+  final void Function(Set<String> extras) onGrant;
+
+  const TokenScreen(
+      {super.key, required this.github, required this.onGrant});
 
   @override
   State<TokenScreen> createState() => _TokenScreenState();
@@ -19,6 +26,41 @@ class TokenScreen extends StatefulWidget {
 class _TokenScreenState extends State<TokenScreen> {
   late Future<({Map<String, dynamic> limits, String? scopes})> _future =
       widget.github.getRateLimit();
+
+  /// Extras ticked here that the token does not have yet.
+  final _wanted = <String>{};
+
+  /// Browser sign-in exists only for github.com builds with a client id.
+  bool get _canGrant =>
+      AuthService.clientId.isNotEmpty &&
+      widget.github.apiBase == GitHubService.defaultApi;
+
+  List<Widget> _extraPermissions(String? scopes) {
+    final have = AuthService.grantedExtras(scopes);
+    // No scope list means a fine-grained or app token; it cannot be upgraded.
+    if (!_canGrant || (scopes ?? '').isEmpty) return const [];
+    return [
+      GsGroup(label: 'Extra permissions', children: [
+        for (final name in AuthService.extraScopes.keys)
+          if (have.contains(name))
+            GsRow(title: name, subtitle: 'Allowed')
+          else
+            GsToggleRow(
+              title: name,
+              value: _wanted.contains(name),
+              onChanged: (on) => setState(
+                  () => on ? _wanted.add(name) : _wanted.remove(name)),
+            ),
+      ]),
+      if (_wanted.isNotEmpty) ...[
+        const SizedBox(height: Gs.s),
+        // The ones already allowed are asked for again so they are kept.
+        GsButton('Allow with GitHub',
+            onTap: () => widget.onGrant({...have, ..._wanted})),
+      ],
+      const SizedBox(height: Gs.l),
+    ];
+  }
 
   Future<void> _open(String path) async {
     final url = Uri.parse('${webBaseOf(widget.github.apiBase)}$path');
@@ -100,13 +142,7 @@ class _TokenScreenState extends State<TokenScreen> {
                   ),
               ]),
               const SizedBox(height: Gs.l),
-              const GsGroup(label: 'Extra permissions', children: [
-                GsRow(
-                    title: 'Turn them on only if you need them',
-                    subtitle: 'Profile, Add account, Extra permissions, then '
-                        'sign in with the browser again.'),
-              ]),
-              const SizedBox(height: Gs.l),
+              ..._extraPermissions(data.scopes),
               GsGroup(label: 'Fine-grained token', children: [
                 const GsRow(
                     title: '1. Pick repositories',

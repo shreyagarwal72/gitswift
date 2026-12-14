@@ -302,9 +302,10 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
     if (account != null) await _removeAccount(account);
   }
 
-  void _addAccount() {
+  void _addAccount([Set<String> extras = const {}]) {
     _navKey.currentState?.push(
       gsRoute(LoginScreen(
+          initialExtras: extras,
           onAuthenticated: (_, __) async =>
               _activate(await _auth.activeAccount()),
         ),
@@ -383,7 +384,7 @@ class _GitSwiftAppState extends State<GitSwiftApp> {
 class MainShell extends StatefulWidget {
   final GitHubService github;
   final VoidCallback onSignOut;
-  final VoidCallback onAddAccount;
+  final void Function([Set<String> extras]) onAddAccount;
   final ValueChanged<AuthAccount> onSwitchAccount;
   final Future<void> Function(AuthAccount) onRemoveAccount;
 

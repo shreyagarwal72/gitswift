@@ -11,6 +11,12 @@ void main() {
     expect(missingScopes(scopes.join(',')), isEmpty);
   });
 
+  test('granted extras are read from the scope header', () {
+    expect(AuthService.grantedExtras('repo, delete_repo, admin:public_key'),
+        {'Delete repositories'});
+    expect(AuthService.grantedExtras(null), isEmpty);
+  });
+
   test('extras are added only when chosen', () {
     expect(AuthService.scopesFor({'Delete repositories'}).split(' '),
         contains('delete_repo'));
