@@ -1,11 +1,13 @@
 import '../services/link_router.dart';
 import 'package:flutter/widgets.dart';
-import '../ui/gs_markdown.dart';
 import '../services/github_service.dart';
+import '../services/thread_loader.dart';
+import '../ui/composer_screen.dart';
+import '../ui/timeline_view.dart';
+import '../utils/timeline.dart';
 import '../ui/components.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
-import '../utils/markdown_helper.dart';
 import '../utils/share_urls.dart';
 import '../widgets/ai_summary_sheet.dart';
 import '../widgets/common.dart';
@@ -31,7 +33,7 @@ class IssueScreen extends StatefulWidget {
 }
 
 class _IssueScreenState extends State<IssueScreen> {
-  late Future<List<Map<String, dynamic>>> _thread;
+  late Future<GsThread> _thread;
 
   @override
   void initState() {
@@ -40,44 +42,35 @@ class _IssueScreenState extends State<IssueScreen> {
   }
 
   void _load() {
-    _thread = _fetch()..ignore();
-  }
-
-  /// The issue itself followed by its comments.
-  Future<List<Map<String, dynamic>>> _fetch() async {
-    final issue = await widget.github
-        .getIssue(widget.owner, widget.repo, widget.number);
-    final comments = await widget.github
-        .getIssueComments(widget.owner, widget.repo, widget.number);
-    return [issue, ...comments];
+    _thread = loadThread(
+        widget.github, widget.owner, widget.repo, widget.number)
+      ..ignore();
   }
 
   Future<void> _comment() async {
-    var text = '';
-    final send = await showGsDialog<bool>(
+    var participants = const <String>{};
+    try {
+      participants = (await _thread).participants;
+    } catch (_) {
+      // Writing still works when the thread failed to load.
+    }
+    if (!mounted) return;
+    final o = widget.owner, r = widget.repo, n = widget.number;
+    final sent = await openComposer(
       context,
-      title: 'Add comment',
-      content: GsInput(
-          hint: 'Write a comment', maxLines: 5, onChanged: (v) => text = v),
-      actions: (ctx) => [
-        GsButton('Comment', onTap: () => Navigator.pop(ctx, true)),
-        GsButton('Cancel', primary: false, onTap: () => Navigator.pop(ctx)),
-      ],
+      heading: 'Comment on #$n',
+      github: widget.github,
+      repo: '$o/$r',
+      draftKey: 'comment:$o/$r#$n',
+      participants: participants,
+      onSubmit: (ctx, result) => runQueued(
+        ctx,
+        'comment',
+        {'owner': o, 'repo': r, 'number': n, 'body': result.body},
+        () => widget.github.addIssueComment(o, r, n, result.body),
+      ),
     );
-    if (send != true || text.trim().isEmpty || !mounted) return;
-    final ok = await runQueued(
-      context,
-      'comment',
-      {
-        'owner': widget.owner,
-        'repo': widget.repo,
-        'number': widget.number,
-        'body': text.trim(),
-      },
-      () => widget.github.addIssueComment(
-          widget.owner, widget.repo, widget.number, text.trim()),
-    );
-    if (ok && mounted) setState(_load);
+    if (sent && mounted) setState(_load);
   }
 
   Future<void> _update(Future<void> Function() action) async {
@@ -130,7 +123,7 @@ class _IssueScreenState extends State<IssueScreen> {
     final o = widget.owner, r = widget.repo, n = widget.number;
     final Map<String, dynamic> issue;
     try {
-      issue = (await _thread).first;
+      issue = (await _thread).issue;
     } catch (_) {
       return;
     }
@@ -180,24 +173,26 @@ class _IssueScreenState extends State<IssueScreen> {
 
   /// Summarizes the description and the discussion so far.
   Future<void> _aiSummary() async {
-    List<Map<String, dynamic>> thread;
+    final GsThread thread;
     try {
       thread = await _thread;
     } catch (_) {
       return;
     }
-    if (!mounted || thread.isEmpty) return;
-    final first = thread.first;
-    final b = StringBuffer((first['body'] ?? '').toString());
-    for (final c in thread.skip(1).take(25)) {
+    if (!mounted) return;
+    final issue = thread.issue;
+    final b = StringBuffer((issue['body'] ?? '').toString());
+    // The first entry is the description itself.
+    for (final c
+        in thread.entries.skip(1).whereType<CommentEntry>().take(25)) {
       b
-        ..writeln('\n\n${c['user']?['login'] ?? 'someone'} wrote:')
-        ..writeln((c['body'] ?? '').toString());
+        ..writeln('\n\n${c.author} wrote:')
+        ..writeln(c.body);
     }
     await showAiSummarySheet(
       context,
-      kind: first['pull_request'] != null ? 'pull request' : 'issue',
-      title: (first['title'] ?? '').toString(),
+      kind: issue['pull_request'] != null ? 'pull request' : 'issue',
+      title: (issue['title'] ?? '').toString(),
       body: b.toString(),
     );
   }
@@ -219,7 +214,7 @@ class _IssueScreenState extends State<IssueScreen> {
         ShareButton(GitHubUrls(widget.github.apiBase)
             .issue(widget.owner, widget.repo, widget.number)),
       ],
-      body: FutureBuilder<List<Map<String, dynamic>>>(
+      body: FutureBuilder<GsThread>(
         future: _thread,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -243,24 +238,10 @@ class _IssueScreenState extends State<IssueScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(Gs.l, 0, Gs.l, 90),
             children: [
-              Text((thread.first['title'] ?? '').toString(), style: g.title),
-              for (final entry in thread) ...[
+              Text((thread.issue['title'] ?? '').toString(), style: g.title),
+              for (final entry in thread.entries) ...[
                 const SizedBox(height: Gs.m),
-                GsCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text((entry['user']?['login'] ?? '').toString(),
-                          style: g.heading),
-                      const SizedBox(height: 8),
-                      GsMarkdown(
-                        data: cleanGitHubMarkdown(
-                            (entry['body'] ?? '_No description_').toString()),
-                        onTapLink: (_, href, __) => openLink(href ?? ''),
-                      ),
-                    ],
-                  ),
-                ),
+                TimelineEntryView(entry, onOpen: openLink),
               ],
             ],
           );

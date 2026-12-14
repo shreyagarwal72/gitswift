@@ -407,6 +407,14 @@ class _MainShellState extends State<MainShell> {
   bool _dockVisible = true;
   bool _unread = false;
 
+  void _selectTab(int index) {
+    if (!mounted) return;
+    setState(() {
+      _currentIndex = index;
+      _dockVisible = true;
+    });
+  }
+
   Future<void> _checkUnread() async {
     try {
       final items = await widget.github.getNotifications();
@@ -420,21 +428,18 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
-    LinkRouter.instance.selectTab = (i) {
-      if (mounted) {
-        setState(() {
-          _currentIndex = i;
-          _dockVisible = true;
-        });
-      }
-    };
+    LinkRouter.instance.selectTab = _selectTab;
     _quietUpdateCheck();
     _checkUnread();
   }
 
   @override
   void dispose() {
-    LinkRouter.instance.selectTab = null;
+    // After an account switch the new shell registers before the old one is
+    // disposed, so only remove our own handler.
+    if (LinkRouter.instance.selectTab == _selectTab) {
+      LinkRouter.instance.selectTab = null;
+    }
     super.dispose();
   }
 
