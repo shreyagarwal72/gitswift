@@ -729,7 +729,7 @@ class GsDock extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(Gs.pill),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
         child: Container(
           padding: const EdgeInsets.all(Gs.s),
           decoration: BoxDecoration(
@@ -737,9 +737,9 @@ class GsDock extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0x14FFFFFF),
-                Color(0xBD1A1A1E),
-                Color(0xD1141418),
+                Color(0x22FFFFFF),
+                Color(0x7A16161A),
+                Color(0x94101014),
               ],
             ),
             borderRadius: BorderRadius.circular(Gs.pill),
