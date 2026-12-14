@@ -9,3 +9,5 @@
 
 3. **No `material.dart` in `lib/ui/`**:
    - `scripts/check_material.sh` blocks new `package:flutter/material.dart` imports. Always use `package:flutter/widgets.dart` and `Gs` tokens.
+
+- Never leave partial work: always wire every new screen, parameter, and service method end-to-end (UI trigger + caller + backend) in the same change.

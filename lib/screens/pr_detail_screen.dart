@@ -704,7 +704,16 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
             try {
               final files = await _filesFuture;
               if (!context.mounted || files.isEmpty) return;
-              await Navigator.push(context, gsRoute(DiffScreen(files: files)));
+              await Navigator.push(
+                  context,
+                  gsRoute(DiffScreen(
+                    files: files,
+                    github: widget.github,
+                    owner: widget.owner,
+                    repo: widget.repo,
+                    prNumber: widget.number,
+                    commitId: _pr?['head']?['sha']?.toString(),
+                  )));
             } catch (_) {
               // The list below already shows the error.
             }
