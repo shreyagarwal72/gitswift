@@ -230,8 +230,21 @@ class _JobLogScreenState extends State<JobLogScreen> {
   void _load() {
     _future = widget.github
         .getJobLogs(widget.owner, widget.repo, widget.job['id'] as int)
-        .catchError((_) =>
-            'Logs are not available yet (job may still be queued/running or logs expired).')
+        .catchError((_) {
+          final steps = (widget.job['steps'] as List? ?? const []);
+          if (steps.isEmpty) {
+            return 'Logs are not available yet (job may still be queued/running or logs expired).';
+          }
+          final buf = StringBuffer('Raw logs unavailable — showing job steps:\n\n');
+          for (final s in steps) {
+            if (s is! Map) continue;
+            final num = s['number'] ?? '';
+            final name = (s['name'] ?? '').toString();
+            final status = (s['conclusion'] ?? s['status'] ?? '').toString();
+            buf.writeln('$num. [$status] $name');
+          }
+          return buf.toString();
+        })
         .then((raw) => raw
             .split('\n')
             .map((l) => l.replaceFirst(_stamp, '').replaceAll(_ansi, ''))
