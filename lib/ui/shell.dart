@@ -5,6 +5,7 @@ import 'colors.dart';
 import 'components.dart';
 import 'header.dart';
 import 'surface.dart';
+import 'motion.dart';
 import 'tokens.dart';
 import 'icons.dart';
 
@@ -310,17 +311,27 @@ class _CountdownPainter extends CustomPainter {
 
 /// Fade + slight slide page route used for all navigation.
 Route<T> gsRoute<T>(Widget page) => PageRouteBuilder<T>(
-      transitionDuration: const Duration(milliseconds: 220),
-      reverseTransitionDuration: const Duration(milliseconds: 180),
+      transitionDuration: GsMotion.base,
+      reverseTransitionDuration: GsMotion.fast,
       pageBuilder: (_, __, ___) => page,
-      transitionsBuilder: (_, a, __, child) {
-        final curved = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
-        return FadeTransition(
-          opacity: curved,
-          child: SlideTransition(
-            position: Tween(begin: const Offset(0.06, 0), end: Offset.zero)
-                .animate(curved),
-            child: child,
+      transitionsBuilder: (ctx, a, secondary, child) {
+        if (GsMotion.reduced(ctx)) return child;
+        final curved = CurvedAnimation(parent: a, curve: GsMotion.standard);
+        final outCurved =
+            CurvedAnimation(parent: secondary, curve: GsMotion.standard);
+        return SlideTransition(
+          position: Tween(begin: Offset.zero, end: const Offset(-0.04, 0))
+              .animate(outCurved),
+          child: FadeTransition(
+            opacity: Tween(begin: 1.0, end: 0.72).animate(outCurved),
+            child: FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween(begin: const Offset(0.06, 0), end: Offset.zero)
+                    .animate(curved),
+                child: child,
+              ),
+            ),
           ),
         );
       },

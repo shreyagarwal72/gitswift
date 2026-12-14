@@ -740,7 +740,45 @@ class GsDock extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: r,
-        child: BackdropFilter(
+        child: GsMotion.reduced(context)
+            ? Container(
+                padding: const EdgeInsets.all(Gs.s),
+                decoration: BoxDecoration(
+                  borderRadius: r,
+                  color: Gs.obsidian,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      item(0),
+                      const SizedBox(width: 4),
+                      item(1),
+                      const SizedBox(width: 4),
+                      Pressable(
+                        label: 'Create',
+                        onTap: onAdd,
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16)),
+                          child: const GsIcon(GsGlyph.add,
+                              size: 26, color: Gs.obsidian),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      item(2),
+                      const SizedBox(width: 4),
+                      item(3),
+                    ],
+                  ),
+                ),
+              )
+            : BackdropFilter(
           // Blur, then lift saturation so colours behind the glass stay rich
           // instead of turning grey, like iOS-style vibrancy.
           filter: ImageFilter.compose(
