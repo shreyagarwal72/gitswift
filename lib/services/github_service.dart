@@ -138,6 +138,8 @@ class GitHubService {
           Future<List<Map<String, dynamic>>> Function() fetch) =>
       _withDisk(key, fetch, _decodeList);
 
+  void close() => _dio.close();
+
   Future<Map<String, dynamic>> getAuthenticatedUser(
       {bool refresh = false}) async {
     const key = 'auth_user';

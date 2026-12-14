@@ -36,6 +36,12 @@ class _GuestScreenState extends State<GuestScreen> {
   }
 
   @override
+  void dispose() {
+    _github.close();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return GsScaffold(
       title: 'Browse',
@@ -128,6 +134,12 @@ class _GuestPathState extends State<_GuestPath> {
       }
     }
     return (items: items, text: readme);
+  }
+
+  @override
+  void dispose() {
+    _github.close();
+    super.dispose();
   }
 
   @override
