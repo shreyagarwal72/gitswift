@@ -116,9 +116,11 @@ class _IssueScreenState extends State<IssueScreen> {
         GsButton('Cancel', primary: false, onTap: () => Navigator.pop(ctx)),
       ],
     );
+    final value = controller.text;
+    controller.dispose();
     if (save != true) return null;
     return [
-      for (final part in controller.text.split(','))
+      for (final part in value.split(','))
         if (part.trim().isNotEmpty) part.trim()
     ];
   }

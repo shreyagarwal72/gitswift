@@ -139,7 +139,7 @@ class _DiscussionsScreenState extends State<DiscussionsScreen> {
                             github: widget.github,
                             owner: widget.owner,
                             repo: widget.repo,
-                            number: d['number'] as int)),
+                            number: (d['number'] as num).toInt())),
                       ),
                     ),
                 ]),

@@ -59,7 +59,7 @@ class ComposerSources {
     }
     return [
       for (final i in found)
-        (number: i['number'] as int, title: '${i['title']}')
+        (number: (i['number'] as num).toInt(), title: '${i['title']}')
     ];
   }
 }

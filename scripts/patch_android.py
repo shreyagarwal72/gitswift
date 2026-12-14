@@ -65,24 +65,8 @@ strings_xml = """<resources>
 """
 open(os.path.join(values_dir, "strings.xml"), "w").write(strings_xml)
 
-shortcuts_dir = "android/app/src/main/res/xml"
-os.makedirs(shortcuts_dir, exist_ok=True)
-shortcuts_xml = """<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    <shortcut android:shortcutId="new_issue" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_new_issue_short" android:shortcutLongLabel="@string/shortcut_new_issue_long">
-        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://new_issue"/>
-    </shortcut>
-    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_search_short" android:shortcutLongLabel="@string/shortcut_search_long">
-        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://search"/>
-    </shortcut>
-    <shortcut android:shortcutId="notifications" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_notifications_short" android:shortcutLongLabel="@string/shortcut_notifications_long">
-        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://notifications"/>
-    </shortcut>
-    <shortcut android:shortcutId="my_work" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_my_work_short" android:shortcutLongLabel="@string/shortcut_my_work_long">
-        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://my_work"/>
-    </shortcut>
-</shortcuts>
-"""
-open(os.path.join(shortcuts_dir, "shortcuts.xml"), "w").write(shortcuts_xml)
+# Launcher shortcuts are added at runtime (addShortcuts in MainActivity);
+# no static shortcuts.xml is referenced by the manifest.
 
 gradle = "android/app/build.gradle.kts"
 if os.path.exists(gradle):
@@ -845,24 +829,8 @@ strings_xml = """<resources>
 """
 open(os.path.join(values_dir, "strings.xml"), "w").write(strings_xml)
 
-shortcuts_dir = "android/app/src/main/res/xml"
-os.makedirs(shortcuts_dir, exist_ok=True)
-shortcuts_xml = """<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    <shortcut android:shortcutId="new_issue" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_new_issue_short" android:shortcutLongLabel="@string/shortcut_new_issue_long">
-        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://new_issue"/>
-    </shortcut>
-    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_search_short" android:shortcutLongLabel="@string/shortcut_search_long">
-        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://search"/>
-    </shortcut>
-    <shortcut android:shortcutId="notifications" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_notifications_short" android:shortcutLongLabel="@string/shortcut_notifications_long">
-        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://notifications"/>
-    </shortcut>
-    <shortcut android:shortcutId="my_work" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_my_work_short" android:shortcutLongLabel="@string/shortcut_my_work_long">
-        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.gitswift.app" android:targetClass="dev.gitswift.app.MainActivity" android:data="gs_shortcut://my_work"/>
-    </shortcut>
-</shortcuts>
-"""
-open(os.path.join(shortcuts_dir, "shortcuts.xml"), "w").write(shortcuts_xml)
+# Launcher shortcuts are added at runtime (addShortcuts in MainActivity);
+# no static shortcuts.xml is referenced by the manifest.
 
 # --- Dark native launch screen, so the animated splash starts seamlessly ----
 res = "android/app/src/main/res"

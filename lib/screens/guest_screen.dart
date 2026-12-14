@@ -23,6 +23,12 @@ class _GuestScreenState extends State<GuestScreen> {
   final _query = TextEditingController();
   Future<List<Map<String, dynamic>>>? _results;
 
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
   void _search() {
     final q = _query.text.trim();
     if (q.isEmpty) return;

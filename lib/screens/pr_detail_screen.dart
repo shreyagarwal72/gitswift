@@ -112,7 +112,9 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
     Map<String, dynamic>? pull;
     try {
       pull = await gh.getPull(widget.owner, widget.repo, widget.number);
-    } catch (_) {}
+    } catch (e, stack) {
+      ErrorLog.add(e, stack);
+    }
     if (pull == null) {
       if (mounted) setState(() => _metaLoading = false);
       return;
@@ -650,6 +652,7 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
         GsButton('Cancel', primary: false, onTap: () => Navigator.pop(ctx)),
       ],
     );
+    controller.dispose();
     if (save != true || !mounted) return;
     setState(() {
       if (text.trim().isEmpty) {

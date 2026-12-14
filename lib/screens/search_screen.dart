@@ -68,7 +68,7 @@ class _SearchScreenState extends State<SearchScreen> {
           github: widget.github,
           owner: parts[parts.length - 2],
           repo: parts.last,
-          number: item['number'] as int,
+          number: (item['number'] as num).toInt(),
         )),
       ),
     );

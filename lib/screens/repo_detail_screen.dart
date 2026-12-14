@@ -753,7 +753,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
 
   Widget _issueRow(BuildContext context, Map<String, dynamic> item) {
     final isPr = item['pull_request'] != null;
-    final number = item['number'] as int;
+    final number = (item['number'] as num).toInt();
     // CI results are only fetched for open pull requests.
     final ci = isPr && _state == 0 ? _rollups[number] : null;
     final author = (item['user']?['login'] ?? '').toString();

@@ -47,7 +47,7 @@ class RunLogsScreen extends StatefulWidget {
 class _RunLogsScreenState extends State<RunLogsScreen> {
   late Future<List<Map<String, dynamic>>> _future;
 
-  int get _runId => widget.run['id'] as int;
+  int get _runId => (widget.run['id'] as num).toInt();
 
   @override
   void initState() {
@@ -229,7 +229,7 @@ class _JobLogScreenState extends State<JobLogScreen> {
 
   void _load() {
     _future = widget.github
-        .getJobLogs(widget.owner, widget.repo, widget.job['id'] as int)
+        .getJobLogs(widget.owner, widget.repo, (widget.job['id'] as num).toInt())
         .catchError((_) {
           final steps = (widget.job['steps'] as List? ?? const []);
           if (steps.isEmpty) {

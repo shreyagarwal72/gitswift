@@ -126,7 +126,7 @@ Map<int, String> parseRollups(Map<String, dynamic> data) {
     if (commits is! List || commits.isEmpty) continue;
     final state = commits.first?['commit']?['statusCheckRollup']?['state'];
     if (state != null && n['number'] is int) {
-      out[n['number'] as int] = state.toString();
+      out[(n['number'] as num).toInt()] = state.toString();
     }
   }
   return out;

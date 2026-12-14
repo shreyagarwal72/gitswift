@@ -27,6 +27,13 @@ class ActionsScreen extends StatefulWidget {
 
 class _ActionsScreenState extends State<ActionsScreen> {
   @override
+  void dispose() {
+    // The ongoing CI notification belongs to this screen only.
+    LiveUpdatesService.instance.cancelLiveAction(9002);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return PagedList<Map<String, dynamic>>(
       pageSize: 30,
@@ -55,7 +62,10 @@ class _ActionsScreenState extends State<ActionsScreen> {
       },
       empty: 'No workflow runs found',
       itemBuilder: (context, run) {
-            final conclusion = (run['conclusion'] ?? run['status'] ?? '').toString();
+            final status = (run['status'] ?? '').toString();
+            final isActive = status == 'in_progress' || status == 'queued';
+            final conclusion =
+                (run['conclusion'] ?? run['status'] ?? 'unknown').toString();
             final isSuccess = conclusion == 'success';
             final isFailure = conclusion == 'failure';
             final color = isSuccess
@@ -98,6 +108,21 @@ class _ActionsScreenState extends State<ActionsScreen> {
                       ],
                     ),
                   ),
+                  if (isActive)
+                    GsIconButton(
+                      GsGlyph.cancel,
+                      label: 'Cancel run',
+                      color: Gs.danger,
+                      onTap: () => runAction(
+                        context,
+                        () => widget.github.cancelWorkflowRun(
+                          widget.owner,
+                          widget.repo,
+                          (run['id'] as num).toInt(),
+                        ),
+                        success: 'Cancel requested',
+                      ),
+                    ),
                   if (isFailure)
                     GsIconButton(
                       GsGlyph.refresh,
@@ -108,7 +133,7 @@ class _ActionsScreenState extends State<ActionsScreen> {
                         () => widget.github.rerunWorkflow(
                           widget.owner,
                           widget.repo,
-                          run['id'] as int,
+                          (run['id'] as num).toInt(),
                         ),
                         success: 'Re-run triggered',
                       ),

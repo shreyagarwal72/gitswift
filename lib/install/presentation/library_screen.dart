@@ -119,7 +119,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
     try {
       installed = await _channel.getInstalledApp(app.packageName);
       if (installed != null) icon = await _channel.getAppIcon(app.packageName);
-    } catch (_) {}
+    } catch (e, stack) {
+      ErrorLog.add(e, stack);
+    }
     return LibraryEntry(tracked: app, installed: installed, icon: icon);
   }
 

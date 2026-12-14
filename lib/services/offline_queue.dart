@@ -269,16 +269,16 @@ class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
         break;
       case 'comment':
         await gh.addIssueComment(p['owner'] as String, p['repo'] as String,
-            p['number'] as int, p['body'] as String);
+            (p['number'] as num).toInt(), p['body'] as String);
         break;
       case 'state':
         await gh.updateIssue(
-            p['owner'] as String, p['repo'] as String, p['number'] as int,
+            p['owner'] as String, p['repo'] as String, (p['number'] as num).toInt(),
             state: p['state'] as String);
         break;
       case 'labels':
         await gh.updateIssue(
-            p['owner'] as String, p['repo'] as String, p['number'] as int,
+            p['owner'] as String, p['repo'] as String, (p['number'] as num).toInt(),
             labels: List<String>.from(p['labels'] as List));
         break;
     }

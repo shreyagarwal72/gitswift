@@ -259,9 +259,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _markAllRead(List<String> ids) async {
     await runAction(context, () async {
+      Object? failure;
       for (final id in ids) {
-        await widget.github.markNotificationRead(id);
+        try {
+          await widget.github.markNotificationRead(id);
+        } catch (e) {
+          failure ??= e;
+        }
       }
+      if (failure != null) throw failure;
     });
     // Reload even after a failure: some may already be marked.
     if (mounted) setState(() => _load(refresh: true));

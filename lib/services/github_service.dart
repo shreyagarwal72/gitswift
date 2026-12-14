@@ -170,23 +170,6 @@ class GitHubService {
     return data;
   }
 
-  Future<void> createPullRequestReviewComment({
-    required String owner,
-    required String repo,
-    required int prNumber,
-    required String body,
-    required String commitId,
-    required String path,
-    required int line,
-  }) async {
-    await _dio.post('/repos/$owner/$repo/pulls/$prNumber/comments', data: {
-      'body': body,
-      'commit_id': commitId,
-      'path': path,
-      'line': line,
-    });
-  }
-
   Future<List<Map<String, dynamic>>> getUserList(
     String path, {
     int page = 1,
@@ -362,19 +345,6 @@ class GitHubService {
     _cache.set(key, decoded);
     return decoded;
   }
-
-  Future<List<Map<String, dynamic>>> getPullRequests(
-    String owner,
-    String repo, {
-    String state = 'open',
-  }) =>
-      _listWithDisk('pulls_${owner}_${repo}_$state', () async {
-        final res = await _dio.get(
-          '/repos/$owner/$repo/pulls',
-          queryParameters: {'state': state, 'per_page': 25},
-        );
-        return List<Map<String, dynamic>>.from(res.data);
-      });
 
   Future<List<Map<String, dynamic>>> getPullRequestFiles(
     String owner,
@@ -676,28 +646,6 @@ class GitHubService {
       queryParameters: {'q': query, 'per_page': 20},
     );
     return List<Map<String, dynamic>>.from(res.data['items'] ?? []);
-  }
-
-  Future<void> addPrLineComment({
-    required String owner,
-    required String repo,
-    required int prNumber,
-    required String body,
-    required String commitId,
-    required String path,
-    required int line,
-    String side = 'RIGHT',
-  }) async {
-    await _dio.post(
-      '/repos/$owner/$repo/pulls/$prNumber/comments',
-      data: {
-        'body': body,
-        'commit_id': commitId,
-        'path': path,
-        'line': line,
-        'side': side,
-      },
-    );
   }
 
   Future<Map<String, dynamic>> getRepoTrafficViews(
@@ -1047,49 +995,6 @@ class GitHubService {
     ];
   }
 
-  Future<List<LinkItem>> getDiscussions(String owner, String repo) async {
-    final data = await _graphql(r"""
-      query($owner: String!, $repo: String!) {
-        repository(owner: $owner, name: $repo) {
-          discussions(first: 30) { nodes { title url category { name } } }
-        }
-      }""", {'owner': owner, 'repo': repo});
-    return [
-      for (final d in data['repository']['discussions']['nodes'] as List)
-        (
-          title: d['title'].toString(),
-          subtitle: d['category']['name'].toString(),
-          url: d['url'].toString(),
-        )
-    ];
-  }
-
-  Future<List<LinkItem>> getProjects() async {
-    try {
-      final data = await _graphql(r"""
-        query { viewer { projectsV2(first: 30) {
-          nodes { title url shortDescription }
-        } } }""");
-      return [
-        for (final p in data['viewer']['projectsV2']['nodes'] as List)
-          (
-            title: p['title'].toString(),
-            subtitle: (p['shortDescription'] ?? '').toString(),
-            url: p['url'].toString(),
-          )
-      ];
-    } catch (e) {
-      final msg = e.toString();
-      if (msg.contains('read:project') || msg.contains('INSUFFICIENT_SCOPES')) {
-        throw Exception(
-          'Missing "read:project" scope on your GitHub token.\n\n'
-          'To view GitHub Projects, update your token scopes at github.com/settings/tokens and enable "read:project".',
-        );
-      }
-      rethrow;
-    }
-  }
-
   Future<bool> isStarred(String owner, String repo) async {
     try {
       await _dio.get('/user/starred/$owner/$repo');
@@ -1155,6 +1060,4 @@ class GitHubService {
     await _dio.patch('$base/git/refs/heads/${_encodePath(name)}',
         data: {'sha': newCommit.data['sha']});
   }
-
-  void clearSessionCache() => _cache.clear();
 }

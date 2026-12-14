@@ -32,7 +32,7 @@ Future<void> _approve(GitHubService github, Json item) {
   return github.submitPrReview(
       owner: parts[0],
       repo: parts[1],
-      prNumber: item['number'] as int,
+      prNumber: (item['number'] as num).toInt(),
       event: 'APPROVE');
 }
 
@@ -148,7 +148,7 @@ class _DependabotScreenState extends State<DependabotScreen> {
       try {
         await _approve(widget.github, item);
         await widget.github
-            .mergePullRequest(parts[0], parts[1], item['number'] as int);
+            .mergePullRequest(parts[0], parts[1], (item['number'] as num).toInt());
         done++;
       } catch (_) {
         failed++;
@@ -200,7 +200,7 @@ class _DependabotScreenState extends State<DependabotScreen> {
                   for (final item in items)
                     Pressable(
                       onTap: () => setState(() {
-                        final id = item['id'] as int;
+                        final id = (item['id'] as num).toInt();
                         if (_picked.remove(id) == null) _picked[id] = item;
                       }),
                       child: Padding(
