@@ -42,7 +42,8 @@ class _PressableState extends State<Pressable> {
                 },
           child: AnimatedScale(
             scale: _down ? 0.96 : 1,
-            duration: const Duration(milliseconds: 100),
+            duration: GsMotion.of(context, GsMotion.fast),
+            curve: _down ? GsMotion.standard : Curves.easeOutBack,
             child: widget.child,
           ),
         ),

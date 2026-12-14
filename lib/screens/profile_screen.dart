@@ -15,6 +15,7 @@ import '../widgets/profile_activity.dart';
 import '../widgets/settings_extras.dart';
 import '../widgets/update_row.dart';
 import '../ui/header.dart';
+import '../ui/net_image.dart';
 import '../ui/controls.dart';
 import '../ui/floating_text.dart';
 import '../ui/tokens.dart';
@@ -93,12 +94,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ClipRRect(
                             borderRadius: BorderRadius.circular(18),
                             child: avatarUrl.isNotEmpty
-                                ? Image.network(
+                                ? GsNetImage(
                                     avatarUrl,
                                     width: 56,
                                     height: 56,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Container(
+                                    fallback: Container(
                                       width: 56,
                                       height: 56,
                                       alignment: Alignment.center,
