@@ -1,15 +1,19 @@
 import 'package:flutter/widgets.dart';
+import 'tokens.dart';
 
 /// Circuit-style git branches in the corners of the sign-in screen.
 class LoginBackdrop extends CustomPainter {
   static const background = Color(0xFF0B0B0B);
   static const orange = Color(0xFFFF6B00);
 
+  final Color accent;
+  const LoginBackdrop({this.accent = Gs.accent});
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
     final line = Paint()
-      ..color = orange.withOpacity(0.35)
+      ..color = accent.withValues(alpha: 0.35)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 2.5;
