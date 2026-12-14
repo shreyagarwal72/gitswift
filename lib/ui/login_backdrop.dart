@@ -6,14 +6,14 @@ class LoginBackdrop extends CustomPainter {
   static const background = Color(0xFF0B0B0B);
   static const orange = Color(0xFFFF6B00);
 
-  final Color accent;
-  const LoginBackdrop({this.accent = Gs.accent});
+  final Color? accent;
+  const LoginBackdrop({this.accent});
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
     final line = Paint()
-      ..color = accent.withValues(alpha: 0.35)
+      ..color = (accent ?? Gs.accent).withValues(alpha: 0.35)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 2.5;
