@@ -47,6 +47,7 @@ jobs:
             flutter create --no-pub --platforms=android .
             rm -f test/widget_test.dart
             python3 scripts/patch_android.py
+            python3 scripts/app_icons.py
           fi
 
       - name: Use the release tag as the app version

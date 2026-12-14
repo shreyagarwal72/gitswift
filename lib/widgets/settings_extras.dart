@@ -97,9 +97,13 @@ class _AppIconPickerState extends State<AppIconPicker> {
         children: [
           Text('App icon', style: g.heading),
           const SizedBox(height: Gs.s),
-          Wrap(
-            spacing: Gs.m,
-            runSpacing: Gs.m,
+          GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: Gs.m,
+            crossAxisSpacing: Gs.s,
+            childAspectRatio: 0.78,
             children: [
               for (final (id, label, asset) in _icons)
                 Semantics(
@@ -108,29 +112,30 @@ class _AppIconPickerState extends State<AppIconPicker> {
                   child: GestureDetector(
                     onTap: () => _pick(id),
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(3),
+                          padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(19),
-                            border: Border.all(
-                              width: 2,
-                              color: id == _selected
-                                  ? Gs.accent
-                                  : const Color(0x00000000),
-                            ),
+                            borderRadius: BorderRadius.circular(18),
+                            color: id == _selected
+                                ? g.surface
+                                : const Color(0x00000000),
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(14),
                             child: asset.endsWith('.svg')
-                                ? SvgPicture.asset(asset, width: 56, height: 56)
-                                : Image.asset(asset, width: 56, height: 56),
+                                ? SvgPicture.asset(asset, width: 52, height: 52)
+                                : Image.asset(asset, width: 52, height: 52),
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: Gs.fsTiny, color: g.muted)),
+                                fontSize: Gs.fsTiny,
+                                color: id == _selected ? Gs.accent : g.muted)),
                       ],
                     ),
                   ),
