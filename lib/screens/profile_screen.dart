@@ -249,7 +249,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
                 GsRow(
-                  glyph: GsGlyph.sparkle,
+                  glyph: GsGlyph.info,
                   title: 'AI Summary Key (BYOK)',
                   onTap: () => _editAiKey(context),
                 ),
@@ -384,41 +384,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Future<void> _editAiKey(BuildContext context) async {
-    final existing = await AiSummaryService.instance.getApiKey() ?? '';
-    if (!context.mounted) return;
-    final ctrl = TextEditingController(text: existing);
-    await showGsSheet<void>(
-      context,
-      Padding(
-        padding: EdgeInsets.fromLTRB(
-            Gs.l, Gs.l, Gs.l, MediaQuery.of(context).viewInsets.bottom + Gs.l),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('AI Summary Key (BYOK)', style: Gs.of(context).heading),
-            const SizedBox(height: Gs.s),
-            Text('Paste a Gemini API key to summarize PRs, Issues, and Releases.',
-                style: Gs.of(context).caption),
-            const SizedBox(height: Gs.m),
-            GsInput(controller: ctrl, hint: 'AIza...'),
-            const SizedBox(height: Gs.l),
-            GsButton(
-              'Save',
-              onTap: () async {
-                await AiSummaryService.instance.setApiKey(ctrl.text);
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  showGsToast(context, 'AI key saved');
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   Widget _stat(Gs g, String label, String value, {VoidCallback? onTap}) {
     final col = Column(
@@ -438,41 +403,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Future<void> _editAiKey(BuildContext context) async {
-    final existing = await AiSummaryService.instance.getApiKey() ?? '';
-    if (!context.mounted) return;
-    final ctrl = TextEditingController(text: existing);
-    await showGsSheet<void>(
-      context,
-      Padding(
-        padding: EdgeInsets.fromLTRB(
-            Gs.l, Gs.l, Gs.l, MediaQuery.of(context).viewInsets.bottom + Gs.l),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('AI Summary Key (BYOK)', style: Gs.of(context).heading),
-            const SizedBox(height: Gs.s),
-            Text('Paste a Gemini API key to summarize PRs, Issues, and Releases.',
-                style: Gs.of(context).caption),
-            const SizedBox(height: Gs.m),
-            GsInput(controller: ctrl, hint: 'AIza...'),
-            const SizedBox(height: Gs.l),
-            GsButton(
-              'Save',
-              onTap: () async {
-                await AiSummaryService.instance.setApiKey(ctrl.text);
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  showGsToast(context, 'AI key saved');
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   Future<void> _editProfile(
       BuildContext context, Map<String, dynamic> user) async {

@@ -122,7 +122,7 @@ class _ReleaseScreenState extends State<ReleaseScreen> {
               const SizedBox(height: Gs.l),
               GsRow(
                 card: true,
-                glyph: GsGlyph.sparkle,
+                glyph: GsGlyph.info,
                 title: 'AI Summary',
                 onTap: () => showAiSummarySheet(
                   context,

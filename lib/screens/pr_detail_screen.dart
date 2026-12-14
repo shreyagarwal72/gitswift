@@ -712,7 +712,6 @@ class _PrDetailScreenState extends State<PrDetailScreen> {
                     owner: widget.owner,
                     repo: widget.repo,
                     prNumber: widget.number,
-                    commitId: _pr?['head']?['sha']?.toString(),
                   )));
             } catch (_) {
               // The list below already shows the error.

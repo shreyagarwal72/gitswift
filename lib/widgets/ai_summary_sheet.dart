@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import '../services/ai_summary_service.dart';
 import '../ui/components.dart';
-import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import 'common.dart';
 
