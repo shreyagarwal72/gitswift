@@ -201,7 +201,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                GsTextField(
+                GsInput(
                   hint: 'Filter files by path...',
                   autofocus: true,
                   onChanged: (v) => setSheet(() => query = v),
