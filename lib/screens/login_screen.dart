@@ -679,7 +679,7 @@ class _LoginScreenState extends State<LoginScreen> {
           height: 54,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: filled ? LoginBackdrop.orange : g.surface,
+            color: filled ? LoginBackdrop.orange : Gs.of(context).surface,
             borderRadius: BorderRadius.circular(Gs.pill),
           ),
           child: busy
