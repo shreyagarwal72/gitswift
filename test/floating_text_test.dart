@@ -6,9 +6,13 @@ import 'package:gitswift/ui/floating_text.dart';
 
 Widget _wrap(String text) => gsTestApp(
       home: GsPage(
-        body: SizedBox(
-          width: 200,
-          child: FloatingText(text, style: const TextStyle(fontSize: 28)),
+        // Align loosens the page's constraints so the width really is 200.
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 200,
+            child: FloatingText(text, style: const TextStyle(fontSize: 28)),
+          ),
         ),
       ),
     );
