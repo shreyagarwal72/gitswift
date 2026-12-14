@@ -53,6 +53,9 @@ class OfflineQueue {
   List<QueuedAction> get pending => List.unmodifiable(_pending);
   int get count => _pending.length;
 
+  /// Changes GitHub refused for good since the person last looked.
+  int rejected = 0;
+
   int countFor(String? account) =>
       _pending.where((a) => a.account == account).length;
 
@@ -133,14 +136,27 @@ class OfflineQueue {
         _pending.remove(action);
       } catch (e) {
         if (isOfflineError(e)) break;
-        final code = e is DioException ? e.response?.statusCode : null;
-        final retryable = code == 408 || code == 429 || (code ?? 0) >= 500;
-        if (!retryable) _pending.remove(action);
+        final response = e is DioException ? e.response : null;
+        final code = response?.statusCode;
+        // Rate limits and an expired login pass; keep everything for later.
+        if (code == 401 || code == 429 || _isRateLimit(response)) break;
+        final retryable = code == 408 || (code ?? 0) >= 500;
+        if (!retryable) {
+          _pending.remove(action);
+          rejected++;
+        }
       }
     }
     await _save();
     return synced;
   }
+
+  static bool _isRateLimit(Response? r) =>
+      r != null &&
+      r.statusCode == 403 &&
+      (r.headers.value('x-ratelimit-remaining') == '0' ||
+          r.headers.value('retry-after') != null ||
+          '${r.data}'.toLowerCase().contains('rate limit'));
 
   Future<void> clear() async {
     _pending.clear();
@@ -171,6 +187,13 @@ class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
 
   int get pendingCount => queue.countFor(_account);
 
+  int get rejectedCount => queue.rejected;
+
+  void dismissRejected() {
+    queue.rejected = 0;
+    notifyListeners();
+  }
+
   Future<void>? _loading;
 
   /// Read once: reloading during a replay could send an action twice.
@@ -195,6 +218,9 @@ class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> forget(String account) async {
     await _load();
     await queue.clearFor(account);
+    await _loadDrafts();
+    _drafts.removeWhere((k, _) => k.startsWith('$account:'));
+    await _saveDrafts();
     notifyListeners();
   }
 
@@ -283,17 +309,45 @@ class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => flush());
   }
 
+  static const _draftsKey = 'gitswift_drafts';
+  static const _draftStorage = FlutterSecureStorage();
   final Map<String, String> _drafts = {};
+  Future<void>? _draftsLoading;
 
-  Future<String?> readDraft(String key) async => _drafts['$_account:$key'];
+  Future<void> _loadDrafts() => _draftsLoading ??= () async {
+        try {
+          final raw = await _draftStorage.read(key: _draftsKey);
+          if (raw == null || raw.isEmpty) return;
+          for (final e in (jsonDecode(raw) as Map).entries) {
+            _drafts.putIfAbsent('${e.key}', () => '${e.value}');
+          }
+        } catch (_) {
+          // Drafts are a convenience; never block the editor.
+        }
+      }();
+
+  Future<void> _saveDrafts() async {
+    try {
+      await _draftStorage.write(key: _draftsKey, value: jsonEncode(_drafts));
+    } catch (_) {}
+  }
+
+  Future<String?> readDraft(String key) async {
+    final k = '$_account:$key';
+    await _loadDrafts();
+    return _drafts[k];
+  }
 
   Future<void> writeDraft(String key, String text) async {
+    // Taken before waiting: the account may change meanwhile.
     final k = '$_account:$key';
+    await _loadDrafts();
     if (text.isEmpty) {
       _drafts.remove(k);
     } else {
       _drafts[k] = text;
     }
+    await _saveDrafts();
   }
 
   @override

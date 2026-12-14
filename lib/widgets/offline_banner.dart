@@ -12,11 +12,16 @@ class OfflineBanner extends StatelessWidget {
         animation: Listenable.merge([offlineNow, OfflineSync.instance]),
         builder: (context, _) {
           final pending = OfflineSync.instance.pendingCount;
-          if (!offlineNow.value && pending == 0) return const SizedBox.shrink();
+          final rejected = OfflineSync.instance.rejectedCount;
+          if (!offlineNow.value && pending == 0 && rejected == 0) {
+            return const SizedBox.shrink();
+          }
           final g = Gs.of(context);
           final text = [
             if (offlineNow.value) 'Offline: showing saved data',
             if (pending > 0) '$pending change${pending == 1 ? '' : 's'} pending',
+            if (rejected > 0)
+              '$rejected saved change${rejected == 1 ? '' : 's'} refused by GitHub (tap to hide)',
           ].join(' · ');
           return SafeArea(
             bottom: false,
@@ -25,10 +30,15 @@ class OfflineBanner extends StatelessWidget {
               child: Material(
                 color: g.sunken,
                 borderRadius: BorderRadius.circular(Gs.radius),
-                child: Padding(
-                  padding: const EdgeInsets.all(Gs.s),
-                  child: Text(text,
-                      textAlign: TextAlign.center, style: g.caption),
+                child: GestureDetector(
+                  onTap: rejected > 0
+                      ? OfflineSync.instance.dismissRejected
+                      : null,
+                  child: Padding(
+                    padding: const EdgeInsets.all(Gs.s),
+                    child: Text(text,
+                        textAlign: TextAlign.center, style: g.caption),
+                  ),
                 ),
               ),
             ),

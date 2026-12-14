@@ -19,8 +19,8 @@ class CompareScreen extends StatefulWidget {
     required this.github,
     required this.owner,
     required this.repo,
-    this.base = 'main',
-    this.head = 'main',
+    this.base = '',
+    this.head = '',
   });
 
   @override
@@ -30,15 +30,37 @@ class CompareScreen extends StatefulWidget {
 class _CompareScreenState extends State<CompareScreen> {
   late final TextEditingController _base = TextEditingController(text: widget.base);
   late final TextEditingController _head = TextEditingController(text: widget.head);
-  late Future<Map<String, dynamic>> _future;
+  Future<Map<String, dynamic>>? _future;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    if (_base.text.isEmpty) {
+      _loadBase();
+    } else {
+      _load();
+    }
   }
 
+  Future<void> _loadBase() async {
+    try {
+      final info = await widget.github.getRepo(widget.owner, widget.repo);
+      if (!mounted || _base.text.isNotEmpty) return;
+      setState(() {
+        _base.text = (info['default_branch'] ?? '').toString();
+        _load();
+      });
+    } catch (_) {
+      // The person can type the branch.
+    }
+  }
+
+  /// Does nothing until both branches are filled in.
   void _load() {
+    if (_base.text.trim().isEmpty || _head.text.trim().isEmpty) {
+      _future = null;
+      return;
+    }
     _future = widget.github.compareRefs(
       widget.owner,
       widget.repo,
@@ -77,6 +99,10 @@ class _CompareScreenState extends State<CompareScreen> {
           FutureBuilder<Map<String, dynamic>>(
             future: _future,
             builder: (context, snap) {
+              if (_future == null) {
+                return Text('Enter both branches, then tap Compare.',
+                    style: g.caption);
+              }
               if (snap.connectionState == ConnectionState.waiting) {
                 return const GsSkeleton(height: 120);
               }
@@ -95,7 +121,9 @@ class _CompareScreenState extends State<CompareScreen> {
                     style: g.heading,
                   ),
                   const SizedBox(height: Gs.m),
-                  for (final f in files.take(30))
+                  if (files.length > 100)
+                    Text('Showing the first 100 files.', style: g.caption),
+                  for (final f in files.take(100))
                     Padding(
                       padding: const EdgeInsets.only(bottom: Gs.s),
                       child: GsRow(

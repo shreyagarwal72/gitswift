@@ -4,6 +4,7 @@ import '../ui/components.dart';
 import '../ui/controls.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
+import '../widgets/common.dart';
 
 /// Create a new GitHub Release with tag, title, notes, and pre-release toggle.
 class CreateReleaseScreen extends StatefulWidget {
@@ -57,7 +58,7 @@ class _CreateReleaseScreenState extends State<CreateReleaseScreen> {
       showGsToast(context, 'Release $tag published');
       Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) showGsToast(context, 'Failed: $e', error: true);
+      if (mounted) showGsToast(context, friendlyError(e), error: true);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

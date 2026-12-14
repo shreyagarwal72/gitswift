@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' show DartPluginRegistrant;
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:path_provider/path_provider.dart';
@@ -56,28 +55,6 @@ String? alertAccount(String? payload) {
   return (thread: payload, url: null);
 }
 
-/// A short vibration and a brief "Merged" notification, since a background
-/// task has no screen to vibrate from. Android's own settings still apply.
-Future<void> _mergeBuzz(String what) async {
-  try {
-    if (await _storage.read(key: 'gitswift_haptics') == 'false') return;
-    await (await _plugin()).show(
-      what.hashCode & 0x7fffffff,
-      'Merged',
-      what,
-      NotificationDetails(
-        android: AndroidNotificationDetails('merged', 'Merge confirmations',
-            playSound: false,
-            importance: Importance.high,
-            vibrationPattern: Int64List.fromList([0, 40]),
-            timeoutAfter: 4000),
-      ),
-    );
-  } catch (e, stack) {
-    ErrorLog.add(e, stack);
-  }
-}
-
 /// "Mark as done" and "Mute" buttons; runs even when the app is closed.
 @pragma('vm:entry-point')
 void alertAction(NotificationResponse response) async {
@@ -113,23 +90,22 @@ void alertAction(NotificationResponse response) async {
       await github.rerunFailedJobs(o, r, int.parse(target.id!));
     }
     if (n == null) return;
-    if (action == 'approve') {
-      await github.submitPrReview(
-          owner: o, repo: r, prNumber: n, event: 'APPROVE');
-    }
-    if (action == 'merge') {
-      final pull = await github.getPull(o, r, n);
-      if (pull['mergeable'] == true) {
-        await github.mergePullRequest(o, r, n);
-        await _mergeBuzz('$o/$r #$n');
-      }
-    }
     final reply = response.input?.trim() ?? '';
     if (action == 'reply' && reply.isNotEmpty) {
       await github.addIssueComment(o, r, n, reply);
     }
   } catch (e, stack) {
     ErrorLog.add(e, stack);
+    try {
+      await (await _plugin()).show(
+        2,
+        'GitSwift could not do that',
+        'Open the app and try again.',
+        const NotificationDetails(
+          android: AndroidNotificationDetails('failed', 'Failed actions'),
+        ),
+      );
+    } catch (_) {}
   }
 }
 
@@ -332,15 +308,10 @@ List<AndroidNotificationAction> _actionsFor(Map<String, dynamic> n) {
   final type = n['subject']?['type'];
   const reply = AndroidNotificationAction('reply', 'Reply',
       inputs: [AndroidNotificationActionInput(label: 'Reply')]);
-  if (type == 'PullRequest') {
-    return const [
-      AndroidNotificationAction('approve', 'Approve'),
-      AndroidNotificationAction('merge', 'Merge'),
-      reply,
-    ];
-  }
+  // Approving and merging happen in the app only, behind its lock and a
+  // confirmation.
   return [
-    if (type == 'Issue') reply,
+    if (type == 'Issue' || type == 'PullRequest') reply,
     const AndroidNotificationAction('done', 'Mark as done'),
     const AndroidNotificationAction('mute', 'Mute'),
   ];

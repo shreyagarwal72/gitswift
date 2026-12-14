@@ -32,5 +32,8 @@ class CacheService {
 
   void invalidate(String key) => _store.remove(key);
 
+  void invalidatePrefix(String prefix) =>
+      _store.removeWhere((key, _) => key.startsWith(prefix));
+
   void clear() => _store.clear();
 }

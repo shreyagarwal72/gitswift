@@ -4,20 +4,24 @@ import '../ui/components.dart';
 import '../ui/controls.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
+import '../widgets/common.dart';
 
 /// Wizard to create a new Pull Request from a head branch into a base branch.
 class CreatePrScreen extends StatefulWidget {
   final GitHubService github;
   final String owner;
   final String repo;
+  /// Empty asks GitHub for the default branch.
   final String defaultBranch;
+  final String head;
 
   const CreatePrScreen({
     super.key,
     required this.github,
     required this.owner,
     required this.repo,
-    this.defaultBranch = 'main',
+    this.defaultBranch = '',
+    this.head = '',
   });
 
   @override
@@ -36,6 +40,19 @@ class _CreatePrScreenState extends State<CreatePrScreen> {
   void initState() {
     super.initState();
     _base.text = widget.defaultBranch;
+    _head.text = widget.head;
+    if (_base.text.isEmpty) _loadBase();
+  }
+
+  Future<void> _loadBase() async {
+    try {
+      final info = await widget.github.getRepo(widget.owner, widget.repo);
+      if (mounted && _base.text.isEmpty) {
+        _base.text = (info['default_branch'] ?? '').toString();
+      }
+    } catch (_) {
+      // The field stays empty for the person to fill in.
+    }
   }
 
   @override
@@ -65,12 +82,13 @@ class _CreatePrScreenState extends State<CreatePrScreen> {
         head: head,
         base: base,
         body: _body.text.trim(),
+        draft: _draft,
       );
       if (!mounted) return;
       showGsToast(context, 'Pull request created');
       Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) showGsToast(context, 'Failed: $e', error: true);
+      if (mounted) showGsToast(context, friendlyError(e), error: true);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

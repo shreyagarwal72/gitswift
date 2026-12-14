@@ -65,6 +65,20 @@ class _EditorScreenState extends State<EditorScreen> {
   String? _current;
   bool _busy = false;
 
+  /// Text each file had when opened; null for a new file.
+  final Map<String, String?> _original = {};
+  bool _wasDirty = false;
+
+  List<String> get _changed => [
+        for (final e in _files.entries)
+          if (e.value.text != _original[e.key]) e.key
+      ];
+
+  void _onEdit() {
+    final dirty = _changed.isNotEmpty;
+    if (dirty != _wasDirty && mounted) setState(() => _wasDirty = dirty);
+  }
+
   @override
   void dispose() {
     for (final c in _files.values) {
@@ -83,6 +97,7 @@ class _EditorScreenState extends State<EditorScreen> {
       return;
     }
     var content = '';
+    var missing = false;
     final ok = await runAction(context, () async {
       try {
         content = await widget.github.getFileContent(
@@ -91,12 +106,20 @@ class _EditorScreenState extends State<EditorScreen> {
       } catch (e) {
         // A missing file starts empty; anything else is a real error.
         if (!e.toString().contains('404')) rethrow;
+        missing = true;
       }
     });
     if (!ok || !mounted) return;
+    if (missing) {
+      final create = await gsConfirm(context, 'Create a new file?',
+          message: '$path does not exist on this branch.', confirm: 'Create');
+      if (!create || !mounted) return;
+    }
     setState(() {
-      _files[path] = CodeController(text: content);
+      _original[path] = missing ? null : content;
+      _files[path] = CodeController(text: content)..addListener(_onEdit);
       _current = path;
+      _wasDirty = _changed.isNotEmpty;
     });
   }
 
@@ -116,12 +139,23 @@ class _EditorScreenState extends State<EditorScreen> {
     }
     final result = await Navigator.push<String>(
         context, gsRoute(ConflictScreen(chunks: chunks)));
-    if (result != null && mounted) setState(() => controller.text = result);
+    if (result != null && mounted) controller.text = result;
+  }
+
+  Future<void> _confirmLeave() async {
+    final leave = await gsConfirm(context, 'Discard unsaved changes?',
+        confirm: 'Discard', cancel: 'Keep editing');
+    if (leave && mounted) Navigator.pop(context);
   }
 
   Future<void> _commit() async {
+    final changed = _changed;
+    if (changed.isEmpty) {
+      showGsToast(context, 'Nothing has changed.');
+      return;
+    }
     final v = await askFields(
-        context, 'Commit ${_files.length} file(s)', ['Message'],
+        context, 'Commit ${changed.length} file(s)', ['Message'],
         action: 'Commit');
     if (v == null || v[0].isEmpty || !mounted) return;
     setState(() => _busy = true);
@@ -133,8 +167,8 @@ class _EditorScreenState extends State<EditorScreen> {
               branch: widget.branch,
               message: v[0],
               files: {
-                for (final e in _files.entries)
-                  e.key: utf8.encode(e.value.text)
+                for (final path in changed)
+                  path: utf8.encode(_files[path]!.text)
               },
             ),
         buzz: true,
@@ -147,7 +181,12 @@ class _EditorScreenState extends State<EditorScreen> {
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
-    return GsScaffold(
+    return PopScope(
+      canPop: !_wasDirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: GsScaffold(
       title: 'Editor',
       actions: [
         GsIconButton(GsGlyph.add, label: 'Open file', onTap: _open),
@@ -158,7 +197,7 @@ class _EditorScreenState extends State<EditorScreen> {
           ? null
           : Padding(
               padding: const EdgeInsets.all(Gs.m),
-              child: GsButton('Commit ${_files.length} file(s)',
+              child: GsButton('Commit',
                   loading: _busy, onTap: _busy ? null : _commit),
             ),
       body: _current == null
@@ -213,6 +252,7 @@ class _EditorScreenState extends State<EditorScreen> {
                 ),
               ),
             ]),
+      ),
     );
   }
 }

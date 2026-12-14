@@ -161,17 +161,22 @@ class AuthService {
 
   /// Null when signed out.
   Future<AuthAccount?> activeAccount() async {
-    try {
-      final accounts = await getAccounts();
-      if (accounts.isEmpty) return null;
-      final id = await _storage.read(key: _activeKey);
-      return accounts.firstWhere((a) => a.id == id,
-          orElse: () => accounts.first);
-    } catch (_) {
-      // Unreadable encrypted storage (e.g. restored backup): start fresh.
-      await _storage.deleteAll();
-      return null;
+    // A failed read must never erase anything: this also runs in background
+    // tasks, where one bad read would sign out every account.
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final accounts = await getAccounts();
+        if (accounts.isEmpty) return null;
+        final id = await _storage.read(key: _activeKey);
+        return accounts.firstWhere((a) => a.id == id,
+            orElse: () => accounts.first);
+      } catch (_) {
+        if (attempt == 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        }
+      }
     }
+    return null;
   }
 
   Future<void> saveSession({
@@ -180,6 +185,17 @@ class AuthService {
     String avatarUrl = '',
     String apiBase = 'https://api.github.com',
   }) async {
+    // Only a deliberate sign-in may reset storage that cannot be read at all
+    // (e.g. a restored backup).
+    try {
+      await getAccounts();
+    } catch (_) {
+      try {
+        await getAccounts();
+      } catch (_) {
+        await _storage.deleteAll();
+      }
+    }
     await _migrate();
     await _upsert(AuthAccount(
         username: username,

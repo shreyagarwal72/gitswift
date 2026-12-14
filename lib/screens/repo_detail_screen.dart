@@ -360,7 +360,8 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                   github: _gh,
                   owner: _owner,
                   repo: _name,
-                  defaultBranch: _branch ?? 'main',
+                  defaultBranch: _defaultBranch ?? '',
+                  head: _branch == _defaultBranch ? '' : _branch ?? '',
                 )),
               );
             },
@@ -376,8 +377,8 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                   github: _gh,
                   owner: _owner,
                   repo: _name,
-                  base: _branch ?? 'main',
-                  head: _branch ?? 'main',
+                  base: _defaultBranch ?? '',
+                  head: _branch == _defaultBranch ? '' : _branch ?? '',
                 )),
               );
             },
