@@ -75,6 +75,15 @@ void successBuzz() {
   if (haptics.value) HapticFeedback.mediumImpact();
 }
 
+/// Semantic haptic helpers that respect [haptics.value].
+class GsHaptics {
+  static void tap() => buzz(HapticFeedback.lightImpact);
+  static void select() => buzz(HapticFeedback.selectionClick);
+  static void confirm() => buzz(HapticFeedback.mediumImpact);
+  static void heavy() => buzz(HapticFeedback.heavyImpact);
+  static void error() => buzz(HapticFeedback.vibrate);
+}
+
 Future<void> loadReduceMotion() async {
   try {
     reduceMotion.value = await _storage.read(key: _motionKey) == 'true';

@@ -464,8 +464,10 @@ class _GsDraggableSheetState extends State<_GsDraggableSheet> {
               onVerticalDragEnd: (d) {
                 final vel = d.primaryVelocity ?? 0;
                 if (_dragY > 90 || vel > 600) {
+                  GsHaptics.select();
                   Navigator.of(context).pop();
                 } else if (_dragY < -45 || vel < -500) {
+                  GsHaptics.select();
                   setState(() {
                     _dragging = false;
                     _expanded = true;
