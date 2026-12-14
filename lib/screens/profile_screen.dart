@@ -92,8 +92,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     children: [
                       Row(
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(18),
+                          Hero(
+                            tag: 'avatar-$login',
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(18),
                             child: avatarUrl.isNotEmpty
                                 ? GsNetImage(
                                     avatarUrl,
@@ -133,6 +135,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       ),
                                     ),
                                   ),
+                          ),
                           ),
                           const SizedBox(width: Gs.m),
                           Expanded(

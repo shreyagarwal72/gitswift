@@ -84,12 +84,15 @@ class _UserScreenState extends State<UserScreen> {
                   children: [
                     Row(children: [
                       if (avatar.isNotEmpty)
-                        ClipOval(
-                          child: GsNetImage(avatar,
-                              width: 56,
-                              height: 56,
-                              fallback:
-                                  const SizedBox(width: 56, height: 56)),
+                        Hero(
+                          tag: 'avatar-${widget.login}',
+                          child: ClipOval(
+                            child: GsNetImage(avatar,
+                                width: 56,
+                                height: 56,
+                                fallback:
+                                    const SizedBox(width: 56, height: 56)),
+                          ),
                         ),
                       const SizedBox(width: Gs.m),
                       Expanded(
