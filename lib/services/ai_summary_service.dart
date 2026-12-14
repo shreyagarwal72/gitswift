@@ -270,7 +270,8 @@ class AiSummaryService {
       case AiProvider.gemini:
         final cands = data['candidates'];
         final cand = cands is List && cands.isNotEmpty ? cands.first : null;
-        final parts = cand is Map ? (cand['content'] as Map?)?['parts'] : null;
+        final parts =
+            (cand is Map) ? (cand['content'] as Map?)?['parts'] : null;
         if (parts is List) {
           text = parts
               .whereType<Map>()
@@ -303,7 +304,7 @@ class AiSummaryService {
         }
       default:
         final choices = data['choices'];
-        final msg = choices is List && choices.isNotEmpty
+        final msg = (choices is List && choices.isNotEmpty)
             ? (choices.first as Map?)?['message']
             : null;
         if (msg is Map) {
