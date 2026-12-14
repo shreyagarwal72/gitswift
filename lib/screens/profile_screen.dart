@@ -249,7 +249,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
                 GsRow(
-                  glyph: GsGlyph.info,
+                  glyph: GsGlyph.code,
                   title: 'AI Summary Key (BYOK)',
                   onTap: () => _editAiKey(context),
                 ),
