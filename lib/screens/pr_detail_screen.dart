@@ -2,6 +2,7 @@ import '../ui/code_theme.dart';
 import '../ui/merge_celebration.dart';
 import 'package:flutter/widgets.dart';
 import '../ui/colors.dart';
+import '../ui/extra_components.dart';
 import '../ui/motion.dart';
 import '../services/github_pr.dart';
 import '../services/github_service.dart';
@@ -1022,6 +1023,15 @@ class _DiffFileState extends State<_DiffFile>
             value: widget.viewed,
             onChanged: (_) => widget.onViewed(f['filename'].toString()),
           ),
+          if (((f['additions'] as int? ?? 0) + (f['deletions'] as int? ?? 0)) >
+              0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Gs.m, 0, Gs.m, Gs.s),
+              child: GsDiffStatBar(
+                additions: f['additions'] as int? ?? 0,
+                deletions: f['deletions'] as int? ?? 0,
+              ),
+            ),
           AnimatedSize(
             duration: GsMotion.of(context, GsMotion.base),
             curve: GsMotion.standard,
