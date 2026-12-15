@@ -450,7 +450,6 @@ class _GsDraggableSheetState extends State<_GsDraggableSheet> {
       curve: GsMotion.standard,
     );
     final dragFactor = (1.0 - (_dragY.clamp(0.0, 320.0) / 320.0)).clamp(0.0, 1.0);
-    final scrimAlpha = 0.54 * curved.value * dragFactor;
     final topRadius = _expanded ? 12.0 : 28.0;
 
     return Stack(
@@ -458,7 +457,13 @@ class _GsDraggableSheetState extends State<_GsDraggableSheet> {
         Positioned.fill(
           child: GestureDetector(
             onTap: () => Navigator.of(context).pop(),
-            child: ColoredBox(color: Color.fromRGBO(0, 0, 0, scrimAlpha)),
+            child: AnimatedBuilder(
+              animation: curved,
+              builder: (_, __) => ColoredBox(
+                color: Color.fromRGBO(
+                    0, 0, 0, 0.54 * curved.value * dragFactor),
+              ),
+            ),
           ),
         ),
         Align(
