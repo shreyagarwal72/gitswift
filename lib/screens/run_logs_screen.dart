@@ -385,7 +385,7 @@ class _ArtifactsSection extends StatelessWidget {
               children: [
                 for (final a in items)
                   GsRow(
-                    glyph: GsGlyph.download,
+                    glyph: GsGlyph.file,
                     title: (a['name'] ?? 'Artifact').toString(),
                     subtitle: _sizeLabel(a['size_in_bytes'] as int? ?? 0),
                     onTap: () async {
