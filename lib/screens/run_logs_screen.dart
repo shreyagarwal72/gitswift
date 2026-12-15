@@ -398,10 +398,8 @@ class _ArtifactsSection extends StatelessWidget {
                         context,
                         github,
                         DownloadRequest(
-                          url:
-                              '${github.apiBase}/repos/$owner/$repo/actions/artifacts/$id/zip',
-                          fileName: '$name.zip',
-                          totalBytes: size,
+                          '${github.apiBase}/repos/$owner/$repo/actions/artifacts/$id/zip',
+                          '$name.zip',
                         ),
                       );
                     },
