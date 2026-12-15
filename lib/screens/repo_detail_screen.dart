@@ -239,39 +239,44 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
     if (!mounted) return;
     Map<String, String>? picked;
     if (templates.isNotEmpty) {
+      final g = Gs.of(context);
       picked = await showGsSheet<Map<String, String>>(
         context,
-        title: 'Choose issue template',
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text('Choose issue template', style: g.title),
+              const SizedBox(height: 10),
               for (final t in templates)
-                GsTap(
+                GestureDetector(
                   onTap: () => Navigator.of(context).pop(t),
+                  behavior: HitTestBehavior.opaque,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(t['name'] ?? 'Template', style: GsText.bodyStrong),
+                        Text(t['name'] ?? 'Template',
+                            style: g.body.copyWith(fontWeight: FontWeight.w600)),
                         if ((t['about'] ?? '').isNotEmpty)
                           Text(
                             t['about']!,
-                            style: GsText.caption.copyWith(color: GsColors.mutedOf(context)),
+                            style: g.caption.copyWith(color: g.muted),
                           ),
                       ],
                     ),
                   ),
                 ),
-              const GsDivider(),
-              GsTap(
+              GestureDetector(
                 onTap: () => Navigator.of(context).pop(<String, String>{}),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 10),
-                  child: Text('Blank issue', style: GsText.bodyStrong),
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Text('Blank issue',
+                      style: g.body.copyWith(fontWeight: FontWeight.w600)),
                 ),
               ),
             ],

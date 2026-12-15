@@ -5,10 +5,11 @@ import '../ui/components.dart';
 import '../ui/controls.dart';
 import '../ui/extra_components.dart';
 import '../ui/icons.dart';
+import '../ui/net_image.dart';
 import '../ui/shell.dart';
-import '../ui/text_input.dart';
-import '../ui/theme.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/dialogs.dart';
 
 class CollaboratorsScreen extends StatefulWidget {
   final GitHubService github;
@@ -68,14 +69,16 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
   Future<void> _addCollaborator() async {
     final searchCtrl = TextEditingController();
     List<Map<String, dynamic>> results = [];
-    String selectedPerm = 'push';
+    const perms = ['pull', 'push', 'maintain', 'admin'];
+    const permLabels = ['Read', 'Write', 'Maintain', 'Admin'];
+    var permIdx = 1;
     bool searching = false;
 
     await showGsSheet<void>(
       context,
-      title: 'Add collaborator',
-      child: StatefulBuilder(
+      StatefulBuilder(
         builder: (ctx, setSheet) {
+          final g = Gs.of(ctx);
           Future<void> doSearch() async {
             final q = searchCtrl.text.trim();
             if (q.isEmpty) return;
@@ -92,34 +95,31 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
           }
 
           return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Text('Add collaborator', style: g.title),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
-                      child: GsTextField(
+                      child: GsInput(
                         controller: searchCtrl,
                         hint: 'Search GitHub username...',
                         onSubmitted: (_) => doSearch(),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    GsButton(label: 'Search', size: GsButtonSize.sm, onPressed: doSearch),
+                    GsButton('Search', onTap: doSearch),
                   ],
                 ),
                 const SizedBox(height: 10),
-                GsSegmented<String>(
-                  value: selectedPerm,
-                  onChanged: (v) => setSheet(() => selectedPerm = v),
-                  items: const [
-                    GsSegment(value: 'pull', label: 'Read'),
-                    GsSegment(value: 'push', label: 'Write'),
-                    GsSegment(value: 'maintain', label: 'Maintain'),
-                    GsSegment(value: 'admin', label: 'Admin'),
-                  ],
+                GsSegmented(
+                  options: permLabels,
+                  selectedIndex: permIdx,
+                  onChanged: (i) => setSheet(() => permIdx = i),
                 ),
                 const SizedBox(height: 12),
                 if (searching)
@@ -131,30 +131,32 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
                   ...results.map((u) {
                     final login = (u['login'] ?? '').toString();
                     final avatar = (u['avatar_url'] ?? '').toString();
-                    return GsTap(
+                    final perm = perms[permIdx];
+                    return GestureDetector(
                       onTap: () async {
                         Navigator.of(ctx).pop();
                         GsHaptics.tap();
                         final ok = await runAction(
                           context,
-                          'Invited $login ($selectedPerm)',
                           () => widget.github.addCollaborator(
                             widget.owner,
                             widget.repo,
                             login,
-                            permission: selectedPerm,
+                            permission: perm,
                           ),
+                          success: 'Invited $login ($perm)',
                         );
                         if (ok) _load();
                       },
+                      behavior: HitTestBehavior.opaque,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Row(
                           children: [
-                            GsAvatar(url: avatar, name: login, size: 32),
+                            GsNetImage(avatar, width: 32, height: 32, radius: 16),
                             const SizedBox(width: 10),
-                            Expanded(child: Text(login, style: GsText.bodyStrong)),
-                            GsIcon(GsIcons.plus, size: 16, color: AppTheme.accentColor(ctx)),
+                            Expanded(child: Text(login, style: g.body.copyWith(fontWeight: FontWeight.w600))),
+                            GsIcon(GsGlyph.add, size: 16, color: g.accent),
                           ],
                         ),
                       ),
@@ -179,8 +181,8 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
     if (!sure || !mounted) return;
     final ok = await runAction(
       context,
-      'Removed $login',
       () => widget.github.removeCollaborator(widget.owner, widget.repo, login),
+      success: 'Removed $login',
     );
     if (ok) _load();
   }
@@ -197,21 +199,19 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final g = Gs.of(context);
     return GsScaffold(
       title: 'Collaborators',
       actions: [
-        GsButton(
-          label: 'Add',
-          size: GsButtonSize.sm,
-          onPressed: _addCollaborator,
-        ),
+        GsButton('Add', onTap: _addCollaborator),
       ],
       body: _loading
           ? const Center(child: GsSpinner())
           : _error != null
               ? GsEmptyState(
-                  icon: GsIcons.alert,
+                  glyph: GsGlyph.warning,
                   title: _error!,
+                  subtitle: 'Pull to retry or tap below.',
                   actionLabel: 'Retry',
                   onAction: _load,
                 )
@@ -219,107 +219,99 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                   children: [
                     if (_invitations.isNotEmpty) ...[
-                      Text('Pending Invitations',
-                          style: GsText.label.copyWith(color: GsColors.mutedOf(context))),
+                      Text('Pending Invitations', style: g.caption.copyWith(color: g.muted)),
                       const SizedBox(height: 8),
-                      GsCard(
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          children: [
-                            for (var i = 0; i < _invitations.length; i++) ...[
-                              if (i > 0) const GsDivider(),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                child: Row(
-                                  children: [
-                                    GsAvatar(
-                                      url: (_invitations[i]['invitee']?['avatar_url'] ?? '').toString(),
-                                      name: (_invitations[i]['invitee']?['login'] ?? '?').toString(),
-                                      size: 32,
+                      GsGroupCard(
+                        children: [
+                          for (final inv in _invitations)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              child: Row(
+                                children: [
+                                  GsNetImage(
+                                    (inv['invitee']?['avatar_url'] ?? '').toString(),
+                                    width: 32,
+                                    height: 32,
+                                    radius: 16,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          (inv['invitee']?['login'] ?? 'User').toString(),
+                                          style: g.body.copyWith(fontWeight: FontWeight.w600),
+                                        ),
+                                        Text(
+                                          'Invited (${inv['permissions'] ?? 'write'})',
+                                          style: g.caption.copyWith(color: g.muted),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            (_invitations[i]['invitee']?['login'] ?? 'User').toString(),
-                                            style: GsText.bodyStrong,
-                                          ),
-                                          Text(
-                                            'Invited (${_invitations[i]['permissions'] ?? 'write'})',
-                                            style: GsText.caption.copyWith(color: GsColors.mutedOf(context)),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    GsIconButton(
-                                      icon: GsIcons.close,
-                                      onPressed: () async {
-                                        final id = _invitations[i]['id'] as int?;
-                                        if (id == null) return;
-                                        final ok = await runAction(
-                                          context,
-                                          'Invitation cancelled',
-                                          () => widget.github.cancelInvitation(widget.owner, widget.repo, id),
-                                        );
-                                        if (ok) _load();
-                                      },
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                  GsIconButton(
+                                    GsGlyph.close,
+                                    label: 'Cancel invitation',
+                                    onTap: () async {
+                                      final id = inv['id'] as int?;
+                                      if (id == null) return;
+                                      final ok = await runAction(
+                                        context,
+                                        () => widget.github.cancelInvitation(widget.owner, widget.repo, id),
+                                        success: 'Invitation cancelled',
+                                      );
+                                      if (ok) _load();
+                                    },
+                                  ),
+                                ],
                               ),
-                            ],
-                          ],
-                        ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 18),
                     ],
                     Text('Collaborators (${_collaborators.length})',
-                        style: GsText.label.copyWith(color: GsColors.mutedOf(context))),
+                        style: g.caption.copyWith(color: g.muted)),
                     const SizedBox(height: 8),
                     if (_collaborators.isEmpty)
                       const GsEmptyState(
-                        icon: GsIcons.user,
+                        glyph: GsGlyph.person,
                         title: 'No collaborators yet',
                         subtitle: 'Tap Add to invite contributors to this repository.',
                       )
                     else
-                      GsCard(
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          children: [
-                            for (var i = 0; i < _collaborators.length; i++) ...[
-                              if (i > 0) const GsDivider(),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                child: Row(
-                                  children: [
-                                    GsAvatar(
-                                      url: (_collaborators[i]['avatar_url'] ?? '').toString(),
-                                      name: (_collaborators[i]['login'] ?? '?').toString(),
-                                      size: 34,
+                      GsGroupCard(
+                        children: [
+                          for (final c in _collaborators)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              child: Row(
+                                children: [
+                                  GsNetImage(
+                                    (c['avatar_url'] ?? '').toString(),
+                                    width: 34,
+                                    height: 34,
+                                    radius: 17,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      (c['login'] ?? '').toString(),
+                                      style: g.body.copyWith(fontWeight: FontWeight.w600),
                                     ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        (_collaborators[i]['login'] ?? '').toString(),
-                                        style: GsText.bodyStrong,
-                                      ),
-                                    ),
-                                    GsStatusPill(label: _roleOf(_collaborators[i])),
-                                    const SizedBox(width: 6),
-                                    GsIconButton(
-                                      icon: GsIcons.trash,
-                                      onPressed: () => _remove(
-                                          (_collaborators[i]['login'] ?? '').toString()),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                  GsStatusPill(label: _roleOf(c)),
+                                  const SizedBox(width: 6),
+                                  GsIconButton(
+                                    GsGlyph.delete,
+                                    label: 'Remove collaborator',
+                                    onTap: () => _remove((c['login'] ?? '').toString()),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ],
-                        ),
+                            ),
+                        ],
                       ),
                   ],
                 ),

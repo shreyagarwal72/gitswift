@@ -1,13 +1,14 @@
 import 'package:flutter/widgets.dart';
 import '../services/device_prefs.dart';
 import '../services/github_service.dart';
+import '../ui/colors.dart';
 import '../ui/components.dart';
 import '../ui/controls.dart';
 import '../ui/icons.dart';
 import '../ui/shell.dart';
-import '../ui/text_input.dart';
-import '../ui/theme.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/dialogs.dart';
 
 class RepoSettingsScreen extends StatefulWidget {
   final GitHubService github;
@@ -57,7 +58,7 @@ class _RepoSettingsScreenState extends State<RepoSettingsScreen> {
   Future<void> _save() async {
     setState(() => _saving = true);
     GsHaptics.tap();
-    final ok = await runAction(context, 'Repository settings saved', () async {
+    final ok = await runAction(context, () async {
       await widget.github.updateRepo(_owner, _name, {
         'description': _desc.text.trim(),
         'homepage': _homepage.text.trim(),
@@ -73,7 +74,7 @@ class _RepoSettingsScreenState extends State<RepoSettingsScreen> {
           .where((e) => e.isNotEmpty)
           .toList();
       await widget.github.replaceTopics(_owner, _name, topicList);
-    });
+    }, success: 'Repository settings saved');
     if (mounted) {
       setState(() => _saving = false);
       if (ok) Navigator.of(context).pop(true);
@@ -101,28 +102,28 @@ class _RepoSettingsScreenState extends State<RepoSettingsScreen> {
     final full = '$_owner/$_name';
     final confirmed = await showGsSheet<bool>(
       context,
-      title: 'Delete $full',
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text('Delete $full', style: Gs.of(context).title),
+            const SizedBox(height: 8),
             Text(
               'This permanently deletes the repository, issues, and all code. Type $full to confirm.',
-              style: GsText.body.copyWith(color: GsColors.mutedOf(context)),
+              style: Gs.of(context).body.copyWith(color: Gs.of(context).muted),
             ),
             const SizedBox(height: 12),
-            GsTextField(controller: confirmCtrl, hint: full),
+            GsInput(controller: confirmCtrl, hint: full),
             const SizedBox(height: 14),
             GsButton(
-              label: 'Delete repository',
-              tone: GsButtonTone.danger,
-              onPressed: () {
+              'Delete repository',
+              onTap: () {
                 if (confirmCtrl.text.trim() == full) {
                   Navigator.of(context).pop(true);
                 } else {
-                  gsSnack(context, 'Type $full exactly to confirm', isError: true);
+                  showGsToast(context, 'Type $full exactly to confirm');
                 }
               },
             ),
@@ -132,9 +133,9 @@ class _RepoSettingsScreenState extends State<RepoSettingsScreen> {
     );
     confirmCtrl.dispose();
     if (confirmed != true || !mounted) return;
-    final ok = await runAction(context, 'Repository deleted', () async {
+    final ok = await runAction(context, () async {
       await widget.github.deleteRepo(_owner, _name);
-    });
+    }, success: 'Repository deleted');
     if (ok && mounted) {
       Navigator.of(context).pop('deleted');
     }
@@ -142,160 +143,107 @@ class _RepoSettingsScreenState extends State<RepoSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppTheme.accentColor(context);
+    final g = Gs.of(context);
     return GsScaffold(
       title: 'Repository Settings',
       actions: [
         GsButton(
-          label: _saving ? 'Saving...' : 'Save',
-          size: GsButtonSize.sm,
-          onPressed: _saving ? null : _save,
+          _saving ? 'Saving...' : 'Save',
+          onTap: _saving ? null : _save,
         ),
       ],
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          Text('General', style: GsText.label.copyWith(color: GsColors.mutedOf(context))),
+          Text('General', style: g.caption.copyWith(color: g.muted)),
           const SizedBox(height: 8),
           GsCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Description', style: GsText.caption),
+                Text('Description', style: g.caption),
                 const SizedBox(height: 6),
-                GsTextField(controller: _desc, hint: 'Short repository description', maxLines: 2),
+                GsInput(controller: _desc, hint: 'Short repository description', maxLines: 2),
                 const SizedBox(height: 12),
-                Text('Website / Homepage', style: GsText.caption),
+                Text('Website / Homepage', style: g.caption),
                 const SizedBox(height: 6),
-                GsTextField(controller: _homepage, hint: 'https://...'),
+                GsInput(controller: _homepage, hint: 'https://...'),
                 const SizedBox(height: 12),
-                Text('Topics (comma separated)', style: GsText.caption),
+                Text('Topics (comma separated)', style: g.caption),
                 const SizedBox(height: 6),
-                GsTextField(controller: _topics, hint: 'flutter, android, gitswift'),
+                GsInput(controller: _topics, hint: 'flutter, android, gitswift'),
               ],
             ),
           ),
           const SizedBox(height: 18),
-          Text('Visibility & Features', style: GsText.label.copyWith(color: GsColors.mutedOf(context))),
+          Text('Visibility & Features', style: g.caption.copyWith(color: g.muted)),
           const SizedBox(height: 8),
-          GsCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                _SwitchRow(
-                  icon: GsIcons.lock,
-                  title: 'Private repository',
-                  subtitle: _isPrivate ? 'Only visible to collaborators' : 'Publicly visible on GitHub',
-                  value: _isPrivate,
-                  onChanged: _toggleVisibility,
-                ),
-                const GsDivider(),
-                _SwitchRow(
-                  icon: GsIcons.issue,
-                  title: 'Issues',
-                  subtitle: 'Enable issue tracking',
-                  value: _hasIssues,
-                  onChanged: (v) => setState(() => _hasIssues = v),
-                ),
-                const GsDivider(),
-                _SwitchRow(
-                  icon: GsIcons.book,
-                  title: 'Wiki',
-                  subtitle: 'Enable repository wiki',
-                  value: _hasWiki,
-                  onChanged: (v) => setState(() => _hasWiki = v),
-                ),
-                const GsDivider(),
-                _SwitchRow(
-                  icon: GsIcons.grid,
-                  title: 'Projects',
-                  subtitle: 'Enable repository projects',
-                  value: _hasProjects,
-                  onChanged: (v) => setState(() => _hasProjects = v),
-                ),
-              ],
-            ),
+          GsGroupCard(
+            children: [
+              GsToggleRow(
+                title: 'Private repository',
+                subtitle: _isPrivate ? 'Only visible to collaborators' : 'Publicly visible on GitHub',
+                value: _isPrivate,
+                onChanged: _toggleVisibility,
+              ),
+              GsToggleRow(
+                title: 'Issues',
+                subtitle: 'Enable issue tracking',
+                value: _hasIssues,
+                onChanged: (v) => setState(() => _hasIssues = v),
+              ),
+              GsToggleRow(
+                title: 'Wiki',
+                subtitle: 'Enable repository wiki',
+                value: _hasWiki,
+                onChanged: (v) => setState(() => _hasWiki = v),
+              ),
+              GsToggleRow(
+                title: 'Projects',
+                subtitle: 'Enable repository projects',
+                value: _hasProjects,
+                onChanged: (v) => setState(() => _hasProjects = v),
+              ),
+            ],
           ),
           const SizedBox(height: 18),
-          Text('Danger Zone', style: GsText.label.copyWith(color: GsColors.danger)),
+          Text('Danger Zone', style: g.caption.copyWith(color: GsColors.red)),
           const SizedBox(height: 8),
-          GsCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                _SwitchRow(
-                  icon: GsIcons.archive,
-                  title: 'Archive repository',
-                  subtitle: 'Mark as read-only',
-                  value: _archived,
-                  onChanged: (v) => setState(() => _archived = v),
-                ),
-                const GsDivider(),
-                GsTap(
-                  onTap: _deleteRepo,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                    child: Row(
-                      children: [
-                        GsIcon(GsIcons.trash, color: GsColors.danger, size: 18),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Delete this repository',
-                                  style: GsText.bodyStrong.copyWith(color: GsColors.danger)),
-                              Text('Permanently delete $_owner/$_name',
-                                  style: GsText.caption.copyWith(color: GsColors.mutedOf(context))),
-                            ],
-                          ),
+          GsGroupCard(
+            children: [
+              GsToggleRow(
+                title: 'Archive repository',
+                subtitle: 'Mark as read-only',
+                value: _archived,
+                onChanged: (v) => setState(() => _archived = v),
+              ),
+              GestureDetector(
+                onTap: _deleteRepo,
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  child: Row(
+                    children: [
+                      const GsIcon(GsGlyph.delete, color: GsColors.red, size: 18),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Delete this repository',
+                                style: g.body.copyWith(color: GsColors.red, fontWeight: FontWeight.w600)),
+                            Text('Permanently delete $_owner/$_name',
+                                style: g.caption.copyWith(color: g.muted)),
+                          ],
                         ),
-                        GsIcon(GsIcons.chevronRight, color: accent, size: 16),
-                      ],
-                    ),
+                      ),
+                      GsIcon(GsGlyph.chevronRight, color: g.muted, size: 16),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SwitchRow extends StatelessWidget {
-  final GsIconData icon;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  const _SwitchRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          GsIcon(icon, size: 18, color: GsColors.mutedOf(context)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: GsText.bodyStrong),
-                Text(subtitle, style: GsText.caption.copyWith(color: GsColors.mutedOf(context))),
-              ],
-            ),
-          ),
-          GsToggle(value: value, onChanged: onChanged),
         ],
       ),
     );
