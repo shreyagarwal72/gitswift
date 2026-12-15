@@ -457,6 +457,15 @@ class GitHubService {
     return List<Map<String, dynamic>>.from(res.data['jobs'] ?? []);
   }
 
+  Future<List<Map<String, dynamic>>> getRunArtifacts(
+      String owner, String repo, int runId) async {
+    final res = await _dio.get(
+      '/repos/$owner/$repo/actions/runs/$runId/artifacts',
+      queryParameters: {'per_page': 50},
+    );
+    return List<Map<String, dynamic>>.from(res.data['artifacts'] ?? []);
+  }
+
   /// Plain-text log of one job. GitHub answers with a redirect to a signed
   /// storage URL; the token must not be sent there, so the redirect is
   /// followed by hand with a clean client.

@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../ui/text_input.dart';
 import '../ui/motion.dart';
 import 'package:flutter/services.dart';
@@ -120,6 +121,13 @@ class _RunLogsScreenState extends State<RunLogsScreen> {
                 ],
                 if (jobs.isNotEmpty)
                   Text('Tap a job to read its log.', style: g.caption),
+                if (widget.run['id'] is int)
+                  _ArtifactsSection(
+                    github: widget.github,
+                    owner: widget.owner,
+                    repo: widget.repo,
+                    runId: widget.run['id'] as int,
+                  ),
               ],
             ),
           );
@@ -344,5 +352,64 @@ class _JobLogScreenState extends State<JobLogScreen> {
         },
       ),
     );
+  }
+}
+
+class _ArtifactsSection extends StatelessWidget {
+  final GitHubService github;
+  final String owner;
+  final String repo;
+  final int runId;
+  const _ArtifactsSection({
+    required this.github,
+    required this.owner,
+    required this.repo,
+    required this.runId,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Gs.of(context);
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: github.getRunArtifacts(owner, repo, runId),
+      builder: (_, snap) {
+        final items = snap.data ?? const [];
+        if (items.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: Gs.l),
+            Text('Artifacts', style: g.heading),
+            const SizedBox(height: Gs.s),
+            GsGroup(
+              children: [
+                for (final a in items)
+                  GsRow(
+                    glyph: GsGlyph.download,
+                    title: (a['name'] ?? 'Artifact').toString(),
+                    subtitle: _sizeLabel(a['size_in_bytes'] as int? ?? 0),
+                    onTap: () async {
+                      final id = a['id'];
+                      if (id == null) return;
+                      final url = Uri.parse(
+                          'https://github.com/$owner/$repo/actions/runs/$runId/artifacts/$id');
+                      await launchUrl(url,
+                          mode: LaunchMode.externalApplication);
+                    },
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  String _sizeLabel(int bytes) {
+    if (bytes <= 0) return 'ZIP';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(1)} KB · ZIP';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB · ZIP';
   }
 }
