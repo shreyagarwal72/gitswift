@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/widgets.dart';
 import '../services/downloads.dart';
 import '../widgets/download_sheet.dart';
@@ -48,6 +49,7 @@ class RunLogsScreen extends StatefulWidget {
 
 class _RunLogsScreenState extends State<RunLogsScreen> {
   late Future<List<Map<String, dynamic>>> _future;
+  Timer? _poll;
 
   int get _runId => (widget.run['id'] as num).toInt();
 
@@ -55,6 +57,17 @@ class _RunLogsScreenState extends State<RunLogsScreen> {
   void initState() {
     super.initState();
     _load();
+    if (widget.run['status'] != 'completed') {
+      _poll = Timer.periodic(const Duration(seconds: 6), (_) {
+        if (mounted) setState(_load);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
   }
 
   void _load() => _future =

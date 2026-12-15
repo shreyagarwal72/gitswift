@@ -498,6 +498,35 @@ class GitHubService {
     await _dio.post('/repos/$owner/$repo/actions/runs/$runId/cancel');
   }
 
+  Future<List<Map<String, dynamic>>> getWorkflows(
+      String owner, String repo) async {
+    final res = await _dio.get(
+      '/repos/$owner/$repo/actions/workflows',
+      queryParameters: {'per_page': 50},
+    );
+    return List<Map<String, dynamic>>.from(res.data['workflows'] ?? []);
+  }
+
+  Future<void> dispatchWorkflow(
+    String owner,
+    String repo,
+    Object workflowId,
+    String ref, {
+    Map<String, String>? inputs,
+  }) async {
+    await _dio.post(
+      '/repos/$owner/$repo/actions/workflows/$workflowId/dispatches',
+      data: {
+        'ref': ref,
+        if (inputs != null && inputs.isNotEmpty) 'inputs': inputs,
+      },
+    );
+  }
+
+  Future<void> deleteWorkflowRun(String owner, String repo, int runId) async {
+    await _dio.delete('/repos/$owner/$repo/actions/runs/$runId');
+  }
+
   static const gistsPerPage = 30;
 
   Future<List<Map<String, dynamic>>> getUserGists({int page = 1}) async {
