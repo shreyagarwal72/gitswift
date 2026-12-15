@@ -12,6 +12,8 @@ Review, merge, watch builds and install releases without opening a browser.
 
 <a href="https://github.com/shreyagarwal72/gitswift/releases/latest"><img src="assets/readme/download.svg" width="220" alt="Download APK"></a>
 
+[![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=gitswift)
+
 For 64-bit (arm64) Android phones
 
 </div>
