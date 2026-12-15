@@ -67,6 +67,16 @@ For 64-bit (arm64) Android phones
 </tr>
 </table>
 
+## Screenshots
+
+<img src="assets/readme/gitswift-1-home.png" width="100%" alt="GitSwift Home screen" />
+
+<img src="assets/readme/gitswift-2-pull-request.png" width="100%" alt="GitSwift Pull Request screen" />
+
+<img src="assets/readme/gitswift-3-explore.png" width="100%" alt="GitSwift Explore screen" />
+
+<img src="assets/readme/gitswift-4-notifications.png" width="100%" alt="GitSwift Notifications screen" />
+
 ## Everything you can do
 
 | Area | Features |
