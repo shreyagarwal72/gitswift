@@ -411,7 +411,7 @@ Future<void> _failedRuns(GitHubService github, AuthAccount account,
 Future<FlutterLocalNotificationsPlugin> _plugin() async {
   final plugin = FlutterLocalNotificationsPlugin();
   await plugin.initialize(
-    const InitializationSettings(
+    settings: const InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
     ),
     onDidReceiveBackgroundNotificationResponse: alertAction,
@@ -438,7 +438,7 @@ class AlertsService {
     try {
       final plugin = FlutterLocalNotificationsPlugin();
       await plugin.initialize(
-        const InitializationSettings(
+        settings: const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         ),
         onDidReceiveNotificationResponse: handle,
