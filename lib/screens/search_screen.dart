@@ -2,6 +2,7 @@ import '../services/link_router.dart';
 import 'package:flutter/widgets.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
+import '../ui/extra_components.dart';
 import '../ui/controls.dart';
 import '../ui/icons.dart';
 import '../ui/shell.dart';
@@ -97,6 +98,32 @@ class _SearchScreenState extends State<SearchScreen> {
                 _tab = i;
                 _results = null;
               });
+              _run();
+            },
+          ),
+          const SizedBox(height: Gs.s),
+          GsFilterBar(
+            options: const ['is:open', 'is:pr', 'sort:stars', 'author:@me'],
+            selected: {
+              if (_query.contains('is:open')) 0,
+              if (_query.contains('is:pr')) 1,
+              if (_query.contains('sort:stars')) 2,
+              if (_query.contains('author:@me')) 3,
+            },
+            onToggle: (i) {
+              const tokens = ['is:open', 'is:pr', 'sort:stars', 'author:@me'];
+              final tok = tokens[i];
+              setState(() {
+                if (_query.contains(tok)) {
+                  _query = _query.replaceAll(tok, '').trim();
+                } else {
+                  _query = _query.trim().isEmpty ? tok : '${_query.trim()} $tok';
+                }
+              });
+              _run();
+            },
+            onClear: () {
+              setState(() => _query = '');
               _run();
             },
           ),
