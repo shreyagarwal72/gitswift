@@ -393,7 +393,6 @@ class _ArtifactsSection extends StatelessWidget {
                       final id = a['id'];
                       if (id == null) return;
                       final name = (a['name'] ?? 'artifact').toString();
-                      final size = a['size_in_bytes'] as int?;
                       startDownload(
                         context,
                         github,
