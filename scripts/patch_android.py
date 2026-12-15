@@ -496,11 +496,12 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        incoming?.applyPendingIcon()
+        if (!isChangingConfigurations) incoming?.applyPendingIcon()
         GsWidget.refresh(this)
     }
 
     override fun onDestroy() {
+        if (!isChangingConfigurations) incoming?.applyPendingIcon()
         if (receiverRegistered) {
             unregisterReceiver(receiver)
             receiverRegistered = false
