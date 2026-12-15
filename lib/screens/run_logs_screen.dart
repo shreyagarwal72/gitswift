@@ -102,18 +102,35 @@ class _RunLogsScreenState extends State<RunLogsScreen> {
             child: ListView(
               padding: const EdgeInsets.all(Gs.l),
               children: [
-                if (failed)
+                if (failed || widget.run['status'] == 'completed')
                   Padding(
                     padding: const EdgeInsets.only(bottom: Gs.m),
-                    child: Row(
+                    child: Wrap(
+                      spacing: Gs.s,
+                      runSpacing: Gs.s,
                       children: [
-                        GsButton('Re-run failed jobs',
-                            onTap: () => runAction(
+                        if (failed)
+                          GsButton('Re-run failed jobs',
+                              onTap: () => runAction(
+                                    context,
+                                    () => widget.github.rerunFailedJobs(
+                                        widget.owner, widget.repo, _runId),
+                                    success: 'Re-run triggered',
+                                  )),
+                        if (widget.run['status'] == 'completed')
+                          GsButton('Delete run',
+                              primary: false,
+                              onTap: () async {
+                                final ok = await runAction(
                                   context,
-                                  () => widget.github.rerunFailedJobs(
+                                  () => widget.github.deleteWorkflowRun(
                                       widget.owner, widget.repo, _runId),
-                                  success: 'Re-run triggered',
-                                )),
+                                  success: 'Run deleted',
+                                );
+                                if (ok && context.mounted) {
+                                  Navigator.pop(context, true);
+                                }
+                              }),
                       ],
                     ),
                   ),
