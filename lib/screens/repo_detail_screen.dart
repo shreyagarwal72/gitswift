@@ -285,12 +285,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
       );
       if (picked == null || !mounted) return;
     }
-    final input = await askTitleBody(
-      context,
-      'New issue',
-      initialTitle: picked?['title'] ?? '',
-      initialBody: picked?['body'] ?? '',
-    );
+    final input = await askTitleBody(context, 'New issue');
     if (input == null || !mounted) return;
     final ok = await runQueued(
       context,
@@ -635,7 +630,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             ),
           ),
           GsIconButton(
-            GsGlyph.settings,
+            GsGlyph.more,
             label: 'Repository settings',
             color: Colors.white,
             onTap: () async {
@@ -643,7 +638,12 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                 context,
                 gsRoute(RepoSettingsScreen(
                   github: _gh,
-                  repo: widget.repo.toJson(),
+                  repo: {
+                    'owner': {'login': _owner},
+                    'name': _name,
+                    'description': widget.repo.description,
+                    'private': widget.repo.isPrivate,
+                  },
                 )),
               );
               if (res == 'deleted' && mounted) {

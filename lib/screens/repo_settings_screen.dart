@@ -182,38 +182,33 @@ class _RepoSettingsScreenState extends State<RepoSettingsScreen> {
             children: [
               GsToggleRow(
                 title: 'Private repository',
-                subtitle: _isPrivate ? 'Only visible to collaborators' : 'Publicly visible on GitHub',
                 value: _isPrivate,
                 onChanged: _toggleVisibility,
               ),
               GsToggleRow(
                 title: 'Issues',
-                subtitle: 'Enable issue tracking',
                 value: _hasIssues,
                 onChanged: (v) => setState(() => _hasIssues = v),
               ),
               GsToggleRow(
                 title: 'Wiki',
-                subtitle: 'Enable repository wiki',
                 value: _hasWiki,
                 onChanged: (v) => setState(() => _hasWiki = v),
               ),
               GsToggleRow(
                 title: 'Projects',
-                subtitle: 'Enable repository projects',
                 value: _hasProjects,
                 onChanged: (v) => setState(() => _hasProjects = v),
               ),
             ],
           ),
           const SizedBox(height: 18),
-          Text('Danger Zone', style: g.caption.copyWith(color: GsColors.red)),
+          Text('Danger Zone', style: g.caption.copyWith(color: Colors.red)),
           const SizedBox(height: 8),
           GsGroupCard(
             children: [
               GsToggleRow(
                 title: 'Archive repository',
-                subtitle: 'Mark as read-only',
                 value: _archived,
                 onChanged: (v) => setState(() => _archived = v),
               ),
@@ -224,20 +219,19 @@ class _RepoSettingsScreenState extends State<RepoSettingsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   child: Row(
                     children: [
-                      const GsIcon(GsGlyph.delete, color: GsColors.red, size: 18),
+                      const GsIcon(GsGlyph.close, color: Colors.red, size: 18),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text('Delete this repository',
-                                style: g.body.copyWith(color: GsColors.red, fontWeight: FontWeight.w600)),
+                                style: g.body.copyWith(color: Colors.red, fontWeight: FontWeight.w600)),
                             Text('Permanently delete $_owner/$_name',
                                 style: g.caption.copyWith(color: g.muted)),
                           ],
                         ),
                       ),
-                      GsIcon(GsGlyph.chevronRight, color: g.muted, size: 16),
                     ],
                   ),
                 ),

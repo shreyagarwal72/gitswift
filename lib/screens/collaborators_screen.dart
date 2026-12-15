@@ -108,7 +108,6 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
                       child: GsInput(
                         controller: searchCtrl,
                         hint: 'Search GitHub username...',
-                        onSubmitted: (_) => doSearch(),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -153,10 +152,10 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Row(
                           children: [
-                            GsNetImage(avatar, width: 32, height: 32, radius: 16),
+                            ClipOval(child: GsNetImage(avatar, width: 32, height: 32)),
                             const SizedBox(width: 10),
                             Expanded(child: Text(login, style: g.body.copyWith(fontWeight: FontWeight.w600))),
-                            GsIcon(GsGlyph.add, size: 16, color: g.accent),
+                            GsIcon(GsGlyph.add, size: 16, color: g.ink),
                           ],
                         ),
                       ),
@@ -208,12 +207,10 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
       body: _loading
           ? const Center(child: GsSpinner())
           : _error != null
-              ? GsEmptyState(
-                  glyph: GsGlyph.warning,
+              ? GsState(
                   title: _error!,
-                  subtitle: 'Pull to retry or tap below.',
-                  actionLabel: 'Retry',
-                  onAction: _load,
+                  message: 'Pull to retry or tap below.',
+                  action: GsButton('Retry', onTap: _load),
                 )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -228,11 +225,12 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                               child: Row(
                                 children: [
-                                  GsNetImage(
-                                    (inv['invitee']?['avatar_url'] ?? '').toString(),
-                                    width: 32,
-                                    height: 32,
-                                    radius: 16,
+                                  ClipOval(
+                                    child: GsNetImage(
+                                      (inv['invitee']?['avatar_url'] ?? '').toString(),
+                                      width: 32,
+                                      height: 32,
+                                    ),
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
@@ -275,10 +273,9 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
                         style: g.caption.copyWith(color: g.muted)),
                     const SizedBox(height: 8),
                     if (_collaborators.isEmpty)
-                      const GsEmptyState(
-                        glyph: GsGlyph.person,
+                      const GsState(
                         title: 'No collaborators yet',
-                        subtitle: 'Tap Add to invite contributors to this repository.',
+                        message: 'Tap Add to invite contributors to this repository.',
                       )
                     else
                       GsGroupCard(
@@ -288,11 +285,12 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                               child: Row(
                                 children: [
-                                  GsNetImage(
-                                    (c['avatar_url'] ?? '').toString(),
-                                    width: 34,
-                                    height: 34,
-                                    radius: 17,
+                                  ClipOval(
+                                    child: GsNetImage(
+                                      (c['avatar_url'] ?? '').toString(),
+                                      width: 34,
+                                      height: 34,
+                                    ),
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
@@ -301,10 +299,10 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
                                       style: g.body.copyWith(fontWeight: FontWeight.w600),
                                     ),
                                   ),
-                                  GsStatusPill(label: _roleOf(c)),
+                                  Text(_roleOf(c), style: g.caption.copyWith(color: g.muted)),
                                   const SizedBox(width: 6),
                                   GsIconButton(
-                                    GsGlyph.delete,
+                                    GsGlyph.close,
                                     label: 'Remove collaborator',
                                     onTap: () => _remove((c['login'] ?? '').toString()),
                                   ),
