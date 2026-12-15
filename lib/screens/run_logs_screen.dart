@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../services/downloads.dart';
+import '../widgets/download_sheet.dart';
 import '../ui/text_input.dart';
 import '../ui/motion.dart';
 import 'package:flutter/services.dart';
@@ -388,13 +389,21 @@ class _ArtifactsSection extends StatelessWidget {
                     glyph: GsGlyph.file,
                     title: (a['name'] ?? 'Artifact').toString(),
                     subtitle: _sizeLabel(a['size_in_bytes'] as int? ?? 0),
-                    onTap: () async {
+                    onTap: () {
                       final id = a['id'];
                       if (id == null) return;
-                      final url = Uri.parse(
-                          'https://github.com/$owner/$repo/actions/runs/$runId/artifacts/$id');
-                      await launchUrl(url,
-                          mode: LaunchMode.externalApplication);
+                      final name = (a['name'] ?? 'artifact').toString();
+                      final size = a['size_in_bytes'] as int?;
+                      startDownload(
+                        context,
+                        github,
+                        DownloadRequest(
+                          url:
+                              '${github.apiBase}/repos/$owner/$repo/actions/artifacts/$id/zip',
+                          fileName: '$name.zip',
+                          totalBytes: size,
+                        ),
+                      );
                     },
                   ),
               ],
