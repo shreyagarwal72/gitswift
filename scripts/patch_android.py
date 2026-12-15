@@ -211,6 +211,12 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            window.attributes = window.attributes.apply {
+                preferredDisplayModeId = 0
+                preferredRefreshRate = 0f
+            }
+        }
         incoming = Incoming(this, flutterEngine.dartExecutor.binaryMessenger)
         val filter = IntentFilter(resultAction)
         if (Build.VERSION.SDK_INT >= 33) {
