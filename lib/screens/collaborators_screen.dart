@@ -3,13 +3,11 @@ import '../services/device_prefs.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/controls.dart';
-import '../ui/extra_components.dart';
 import '../ui/icons.dart';
 import '../ui/net_image.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
-import '../widgets/dialogs.dart';
 
 class CollaboratorsScreen extends StatefulWidget {
   final GitHubService github;
