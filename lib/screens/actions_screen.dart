@@ -55,7 +55,7 @@ class _ActionsScreenState extends State<ActionsScreen> {
             children: [
               for (final w in active)
                 GsRow(
-                  glyph: GsGlyph.bolt,
+                  glyph: GsGlyph.check,
                   title: (w['name'] ?? 'Workflow').toString(),
                   subtitle: (w['path'] ?? '').toString(),
                   onTap: () => Navigator.pop(context, w),
