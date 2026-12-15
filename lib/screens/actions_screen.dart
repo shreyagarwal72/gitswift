@@ -55,7 +55,7 @@ class _ActionsScreenState extends State<ActionsScreen> {
             children: [
               for (final w in active)
                 GsRow(
-                  glyph: GsGlyph.play,
+                  glyph: GsGlyph.bolt,
                   title: (w['name'] ?? 'Workflow').toString(),
                   subtitle: (w['path'] ?? '').toString(),
                   onTap: () => Navigator.pop(context, w),
@@ -82,10 +82,12 @@ class _ActionsScreenState extends State<ActionsScreen> {
   @override
   Widget build(BuildContext context) {
     return PagedList<Map<String, dynamic>>(
-      header: Padding(
-        padding: const EdgeInsets.only(bottom: Gs.m),
-        child: GsButton('Run workflow', onTap: _runWorkflow),
-      ),
+      header: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: Gs.m),
+          child: GsButton('Run workflow', onTap: _runWorkflow),
+        ),
+      ],
       pageSize: 30,
       fetch: (page, _) async {
         final runs = await widget.github
