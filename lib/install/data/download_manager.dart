@@ -79,7 +79,9 @@ class DownloadManager {
       uri.scheme == 'https' &&
       (allowedHosts.contains(uri.host) ||
           uri.host == apiHost ||
-          uri.host == 'codeload.$apiHost');
+          uri.host == 'codeload.$apiHost' ||
+          uri.host.endsWith('.blob.core.windows.net') ||
+          uri.host.endsWith('.actions.githubusercontent.com'));
 
   /// Follows redirects by hand so every hop is checked against the allow
   /// list and the token is only ever sent to api.github.com.
