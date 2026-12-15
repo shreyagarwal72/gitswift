@@ -66,6 +66,8 @@ class _AppIconPickerState extends State<AppIconPicker> {
     ('IconMono', 'Mono', 'assets/icons/mono.svg'),
   ];
   String _selected = 'IconDefault';
+  // Why the last change failed, if it did.
+  String? _error;
 
   @override
   void initState() {
@@ -77,6 +79,8 @@ class _AppIconPickerState extends State<AppIconPicker> {
     try {
       final name = await _channel.invokeMethod<String>('getIcon');
       if (mounted && name != null) setState(() => _selected = name);
+      final error = await _channel.invokeMethod<String>('iconError');
+      if (mounted) setState(() => _error = error);
     } catch (_) {
       // Not on Android, or running in a test.
     }
@@ -85,7 +89,10 @@ class _AppIconPickerState extends State<AppIconPicker> {
   Future<void> _pick(String name) => runAction(context, () async {
         await _channel.invokeMethod<void>('setIcon', name);
         if (mounted) {
-          setState(() => _selected = name);
+          setState(() {
+            _selected = name;
+            _error = null;
+          });
           showGsToast(
               context, 'Icon updated — it will apply after you close the app.');
         }
@@ -100,6 +107,7 @@ class _AppIconPickerState extends State<AppIconPicker> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('App icon', style: g.heading),
+          if (_error != null) Text('Last change failed: $_error'),
           const SizedBox(height: Gs.s),
           GridView.count(
             crossAxisCount: 4,

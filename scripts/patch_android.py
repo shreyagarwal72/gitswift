@@ -549,6 +549,8 @@ class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
                 result.success(null)
             } else if (call.method == "getIcon") {
                 result.success(currentIcon())
+            } else if (call.method == "iconError") {
+                result.success(iconPrefs.getString("icon_error", null))
             } else if (call.method == "setIcon") {
                 val name = call.arguments as? String
                 if (name != null && name in icons) {
@@ -587,7 +589,9 @@ class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
     // Store the choice only. The launcher component is intentionally not changed
     // until MainActivity.onStop(), so the running app keeps its current icon.
     private fun setIcon(name: String) {
-        if (name in icons) iconPrefs.edit().putString("pending_icon", name).commit()
+        if (name in icons) {
+            iconPrefs.edit().putString("pending_icon", name).remove("icon_error").commit()
+        }
     }
 
     fun applyPendingIcon() {
@@ -599,22 +603,33 @@ class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
 
         val pm = activity.packageManager
         val flags = PackageManager.DONT_KILL_APP
+        val on = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        val off = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        // The new alias comes first, so there is always a launcher entry.
+        val order = listOf(name) + icons.filter { it != name }
         try {
-            // Enable the requested alias before disabling the old aliases, avoiding
-            // a moment with no MAIN/LAUNCHER activity registered.
-            pm.setComponentEnabledSetting(
-                component(name), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, flags
-            )
-            for (icon in icons) {
-                if (icon == name) continue
-                pm.setComponentEnabledSetting(
-                    component(icon), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, flags
-                )
+            if (Build.VERSION.SDK_INT >= 33) {
+                // One atomic change: the app cannot be stopped half way through.
+                pm.setComponentEnabledSettings(order.map {
+                    PackageManager.ComponentEnabledSetting(
+                        component(it), if (it == name) on else off, flags
+                    )
+                })
+            } else {
+                for (icon in order) {
+                    pm.setComponentEnabledSetting(
+                        component(icon), if (icon == name) on else off, flags
+                    )
+                }
+            }
+            check(pm.getComponentEnabledSetting(component(name)) == on) {
+                "Android did not enable the icon"
             }
             // Clear only after every component update has succeeded.
-            iconPrefs.edit().remove("pending_icon").commit()
-        } catch (_: Throwable) {
+            iconPrefs.edit().remove("pending_icon").remove("icon_error").commit()
+        } catch (e: Throwable) {
             // Keep the pending choice so the next onStop can retry.
+            iconPrefs.edit().putString("icon_error", e.toString()).commit()
         }
     }
 
