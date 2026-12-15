@@ -33,9 +33,59 @@ class _ActionsScreenState extends State<ActionsScreen> {
     super.dispose();
   }
 
+  Future<void> _runWorkflow() async {
+    var workflows = <Map<String, dynamic>>[];
+    final ok = await runAction(context, () async {
+      workflows = await widget.github.getWorkflows(widget.owner, widget.repo);
+    });
+    if (!ok || !mounted) return;
+    final active =
+        workflows.where((w) => w['state'] == 'active').toList();
+    if (active.isEmpty) {
+      showGsToast(context, 'No active workflows found.');
+      return;
+    }
+    final picked = await showGsSheet<Map<String, dynamic>>(
+      context,
+      ConstrainedBox(
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.6),
+        child: SingleChildScrollView(
+          child: GsGroup(
+            children: [
+              for (final w in active)
+                GsRow(
+                  glyph: GsGlyph.play,
+                  title: (w['name'] ?? 'Workflow').toString(),
+                  subtitle: (w['path'] ?? '').toString(),
+                  onTap: () => Navigator.pop(context, w),
+                ),
+            ],
+          ),
+        ),
+      ),
+      title: 'Run workflow',
+    );
+    if (picked == null || !mounted) return;
+    await runAction(
+      context,
+      () => widget.github.dispatchWorkflow(
+        widget.owner,
+        widget.repo,
+        picked['id'],
+        'main',
+      ),
+      success: 'Workflow dispatched',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return PagedList<Map<String, dynamic>>(
+      header: Padding(
+        padding: const EdgeInsets.only(bottom: Gs.m),
+        child: GsButton('Run workflow', onTap: _runWorkflow),
+      ),
       pageSize: 30,
       fetch: (page, _) async {
         final runs = await widget.github
