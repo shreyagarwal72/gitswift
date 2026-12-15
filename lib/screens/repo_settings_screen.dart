@@ -1,14 +1,12 @@
 import 'package:flutter/widgets.dart';
 import '../services/device_prefs.dart';
 import '../services/github_service.dart';
-import '../ui/colors.dart';
 import '../ui/components.dart';
 import '../ui/controls.dart';
 import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
-import '../widgets/dialogs.dart';
 
 class RepoSettingsScreen extends StatefulWidget {
   final GitHubService github;
