@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'github_service.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -269,6 +270,16 @@ extension GitHubTools on GitHubService {
 
   Future<void> deleteCodespace(String name) =>
       http.delete('/user/codespaces/${_e(name)}');
+
+  Future<bool> isGistStarred(String id) async {
+    try {
+      await http.get('/gists/${_e(id)}/star');
+      return true;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return false;
+      rethrow;
+    }
+  }
 
   Future<void> deleteGist(String id) => http.delete('/gists/${_e(id)}');
 
