@@ -15,7 +15,7 @@ Review, merge, watch builds and install releases without opening a browser.
 
 [![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=gitswift)
 
-For 64-bit (arm64) Android phones
+For Android phones (Universal, arm64-v8a, armeabi-v7a, x86_64)
 
 </div>
 
