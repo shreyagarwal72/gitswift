@@ -74,8 +74,8 @@ class _UploadScreenState extends State<UploadScreen> {
 
   Future<void> _pick() async {
     final result = await FilePicker.pickFiles(allowMultiple: true);
-    if (result != null && mounted) {
-      setState(() => _picked = result.files);
+    if (result.isNotEmpty && mounted) {
+      setState(() => _picked = result);
       _onEdit();
     }
   }
