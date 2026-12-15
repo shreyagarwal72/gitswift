@@ -166,10 +166,13 @@ class AccentPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.all(Gs.m),
-        child: GsSegmented(
-          options: const ['Orange', 'Blue', 'Green', 'Purple'],
-          selectedIndex: AppTheme.accent.value,
-          onChanged: AppTheme.setAccent,
+        child: ValueListenableBuilder<int>(
+          valueListenable: AppTheme.accent,
+          builder: (_, idx, __) => GsSegmented(
+            options: const ['Orange', 'Blue', 'Green', 'Purple'],
+            selectedIndex: idx,
+            onChanged: AppTheme.setAccent,
+          ),
         ),
       );
 }
