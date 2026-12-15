@@ -592,10 +592,32 @@ class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
         activity.getSharedPreferences("gitswift_launcher_icon", Activity.MODE_PRIVATE)
     }
 
-    private fun activeIcon(): String = icons.firstOrNull {
-        activity.packageManager.getComponentEnabledSetting(component(it)) ==
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-    } ?: "IconDefault"
+    // True when the alias is on. A manifest-enabled alias that was never
+    // changed reports DEFAULT, so read the manifest value for that case.
+    private fun isOn(name: String): Boolean {
+        val pm = activity.packageManager
+        return try {
+            when (pm.getComponentEnabledSetting(component(name))) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT ->
+                    pm.getActivityInfo(component(name), 0).enabled
+                else -> false
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    // Aliases this build really has. One missing from the manifest must not
+    // break switching between the others.
+    private fun registered(name: String): Boolean = try {
+        activity.packageManager.getActivityInfo(component(name), PackageManager.MATCH_DISABLED_COMPONENTS)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun activeIcon(): String = icons.firstOrNull { isOn(it) } ?: "IconDefault"
 
     private fun pendingIcon(): String? = iconPrefs.getString("pending_icon", null)
 
@@ -621,7 +643,12 @@ class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
         val on = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         val off = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         // The new alias comes first, so there is always a launcher entry.
-        val order = listOf(name) + icons.filter { it != name }
+        if (!registered(name)) {
+            iconPrefs.edit().remove("pending_icon")
+                .putString("icon_error", name + " is not in this build's manifest").commit()
+            return
+        }
+        val order = listOf(name) + icons.filter { it != name && registered(it) }
         try {
             if (Build.VERSION.SDK_INT >= 33) {
                 // One atomic change: the app cannot be stopped half way through.
@@ -637,7 +664,7 @@ class Incoming(private val activity: Activity, messenger: BinaryMessenger) {
                     )
                 }
             }
-            check(pm.getComponentEnabledSetting(component(name)) == on) {
+            check(isOn(name)) {
                 "Android did not enable the icon"
             }
             // Clear only after every component update has succeeded.

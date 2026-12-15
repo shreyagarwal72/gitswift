@@ -1,5 +1,6 @@
 """Launcher icon choices. One source for the in-app SVG previews and Android vectors."""
 import os
+import re
 
 O, K, W = "#FF6B00", "#121212", "#FFFFFF"
 HEAD = "M292 420C292 280 390 190 512 190S732 280 732 420C732 540 650 610 512 610S292 540 292 420Z"
@@ -133,19 +134,22 @@ def patch_android(res="android/app/src/main/res",
 
     with open(manifest) as f:
         s = f.read()
-    if "activity-alias" in s:
-        return
+    # Idempotent: drop every alias we own, then write the full current set, so
+    # icons added later still reach a manifest that was patched before.
+    s = re.sub(r"<activity-alias\b.*?</activity-alias>\s*", "", s, flags=re.S)
     # The aliases own the launcher entry, so MainActivity must give it up.
-    launcher = 'android.intent.category.LAUNCHER'
-    start = s.rfind("<intent-filter", 0, s.index(launcher))
-    end = s.index("</intent-filter>", start) + len("</intent-filter>")
-    s = s[:start] + s[end:]
+    launcher = "android.intent.category.LAUNCHER"
+    if launcher in s:
+        start = s.rfind("<intent-filter", 0, s.index(launcher))
+        end = s.index("</intent-filter>", start) + len("</intent-filter>")
+        s = s[:start] + s[end:]
     aliases = alias("IconDefault", "@mipmap/ic_launcher", True)
     aliases += "".join(alias(class_name(k), f"@mipmap/ic_{k}", False) for k in ICONS)
     s = s.replace("</application>", aliases + "</application>", 1)
     with open(manifest, "w") as f:
         f.write(s)
 
-
 if __name__ == "__main__":
     write_svgs()
+    if os.path.exists("android/app/src/main/AndroidManifest.xml"):
+        patch_android()

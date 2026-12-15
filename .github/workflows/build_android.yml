@@ -47,8 +47,9 @@ jobs:
             flutter create --no-pub --platforms=android .
             rm -f test/widget_test.dart
             python3 scripts/patch_android.py
-            python3 scripts/app_icons.py
           fi
+          # Always refresh the icon aliases, even for an android/ that was patched earlier.
+          python3 scripts/app_icons.py
 
       - name: Use the release tag as the app version
         if: startsWith(github.ref, 'refs/tags/v')
