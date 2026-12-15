@@ -18,7 +18,7 @@ dependencies:
   workmanager: ^0.10.10
   markdown: ^7.4.0
   html: ^0.15.8
-  flutter_svg: ^2.6.0
+  flutter_svg: ^2.5.1
   local_auth: ^3.0.3
   path_provider: ^2.1.6
   package_info_plus: ^10.2.2
