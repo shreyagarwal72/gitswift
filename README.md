@@ -11,6 +11,7 @@
 Review, merge, watch builds and install releases without opening a browser.
 
 <a href="https://github.com/shreyagarwal72/gitswift/releases/latest"><img src="assets/readme/download.svg" width="220" alt="Download APK"></a>
+<a href="https://gitswift.pages.dev"><img src="assets/readme/website.svg" width="220" alt="Visit Website"></a>
 
 [![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=gitswift)
 
