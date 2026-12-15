@@ -42,6 +42,16 @@ class _CreatePrScreenState extends State<CreatePrScreen> {
     _base.text = widget.defaultBranch;
     _head.text = widget.head;
     if (_base.text.isEmpty) _loadBase();
+    _loadPrTemplate();
+  }
+
+  Future<void> _loadPrTemplate() async {
+    try {
+      final tpl = await widget.github.getPrTemplate(widget.owner, widget.repo);
+      if (mounted && tpl != null && tpl.isNotEmpty && _body.text.isEmpty) {
+        setState(() => _body.text = tpl);
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadBase() async {

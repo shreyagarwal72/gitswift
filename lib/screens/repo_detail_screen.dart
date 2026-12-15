@@ -6,6 +6,8 @@ import 'release_screen.dart';
 import '../install/presentation/install_sheet.dart';
 import 'repo_tools_screen.dart';
 import 'package:flutter/widgets.dart';
+import 'collaborators_screen.dart';
+import 'repo_settings_screen.dart';
 import '../ui/surface.dart';
 import '../ui/colors.dart';
 import '../ui/readme_view.dart';
@@ -233,7 +235,57 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
   }
 
   Future<void> _newIssue() async {
-    final input = await askTitleBody(context, 'New issue');
+    final templates = await _gh.getIssueTemplates(_owner, _name);
+    if (!mounted) return;
+    Map<String, String>? picked;
+    if (templates.isNotEmpty) {
+      picked = await showGsSheet<Map<String, String>>(
+        context,
+        title: 'Choose issue template',
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final t in templates)
+                GsTap(
+                  onTap: () => Navigator.of(context).pop(t),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(t['name'] ?? 'Template', style: GsText.bodyStrong),
+                        if ((t['about'] ?? '').isNotEmpty)
+                          Text(
+                            t['about']!,
+                            style: GsText.caption.copyWith(color: GsColors.mutedOf(context)),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              const GsDivider(),
+              GsTap(
+                onTap: () => Navigator.of(context).pop(<String, String>{}),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Text('Blank issue', style: GsText.bodyStrong),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (picked == null || !mounted) return;
+    }
+    final input = await askTitleBody(
+      context,
+      'New issue',
+      initialTitle: picked?['title'] ?? '',
+      initialBody: picked?['body'] ?? '',
+    );
     if (input == null || !mounted) return;
     final ok = await runQueued(
       context,
@@ -563,6 +615,38 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             label: 'Find file',
             color: Colors.white,
             onTap: _showFileFinder,
+          ),
+          GsIconButton(
+            GsGlyph.person,
+            label: 'Collaborators',
+            color: Colors.white,
+            onTap: () => Navigator.push(
+              context,
+              gsRoute(CollaboratorsScreen(
+                github: _gh,
+                owner: _owner,
+                repo: _name,
+              )),
+            ),
+          ),
+          GsIconButton(
+            GsGlyph.settings,
+            label: 'Repository settings',
+            color: Colors.white,
+            onTap: () async {
+              final res = await Navigator.push(
+                context,
+                gsRoute(RepoSettingsScreen(
+                  github: _gh,
+                  repo: widget.repo.toJson(),
+                )),
+              );
+              if (res == 'deleted' && mounted) {
+                Navigator.of(context).pop();
+              } else if (res == true && mounted) {
+                setState(_loadAll);
+              }
+            },
           ),
         ],
       );

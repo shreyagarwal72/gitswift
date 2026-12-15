@@ -540,6 +540,130 @@ class GitHubService {
         '/repos/$owner/$repo/git/refs/heads/${Uri.encodeComponent(branch)}');
   }
 
+  Future<Map<String, dynamic>> updateRepo(
+      String owner, String repo, Map<String, dynamic> data) async {
+    final res = await _dio.patch('/repos/$owner/$repo', data: data);
+    return Map<String, dynamic>.from(res.data);
+  }
+
+  Future<void> deleteRepo(String owner, String repo) async {
+    await _dio.delete('/repos/$owner/$repo');
+  }
+
+  Future<void> replaceTopics(
+      String owner, String repo, List<String> topics) async {
+    await _dio.put('/repos/$owner/$repo/topics', data: {'names': topics});
+  }
+
+  Future<List<Map<String, dynamic>>> getCollaborators(
+      String owner, String repo) async {
+    final res = await _dio.get('/repos/$owner/$repo/collaborators',
+        queryParameters: {'per_page': 100});
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  Future<void> addCollaborator(String owner, String repo, String username,
+      {String permission = 'push'}) async {
+    await _dio.put('/repos/$owner/$repo/collaborators/$username',
+        data: {'permission': permission});
+  }
+
+  Future<void> removeCollaborator(
+      String owner, String repo, String username) async {
+    await _dio.delete('/repos/$owner/$repo/collaborators/$username');
+  }
+
+  Future<List<Map<String, dynamic>>> getPendingInvitations(
+      String owner, String repo) async {
+    final res = await _dio.get('/repos/$owner/$repo/invitations',
+        queryParameters: {'per_page': 100});
+    return List<Map<String, dynamic>>.from(res.data);
+  }
+
+  Future<void> cancelInvitation(
+      String owner, String repo, int invitationId) async {
+    await _dio.delete('/repos/$owner/$repo/invitations/$invitationId');
+  }
+
+  Future<List<Map<String, String>>> getIssueTemplates(
+      String owner, String repo) async {
+    try {
+      final res = await _dio.get('/repos/$owner/$repo/contents/.github/ISSUE_TEMPLATE');
+      if (res.data is! List) return const [];
+      final out = <Map<String, String>>[];
+      for (final item in res.data as List) {
+        if (item is! Map) continue;
+        final name = (item['name'] ?? '').toString();
+        if (name == 'config.yml' || name == 'config.yaml') continue;
+        if (!name.endsWith('.md') && !name.endsWith('.yml') && !name.endsWith('.yaml')) {
+          continue;
+        }
+        try {
+          final fileRes = await _dio.get('/repos/$owner/$repo/contents/${item['path']}');
+          final raw = (fileRes.data['content'] ?? '').toString().replaceAll('\n', '');
+          final text = utf8.decode(base64Decode(raw));
+          out.add(_parseIssueTemplate(name, text));
+        } catch (_) {}
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Map<String, String> _parseIssueTemplate(String fileName, String text) {
+    var title = fileName.replaceAll(RegExp(r'\.(md|ya?ml)$'), '');
+    var about = '';
+    var issueTitle = '';
+    var body = text;
+    if (text.startsWith('---')) {
+      final end = text.indexOf('\n---', 3);
+      if (end != -1) {
+        final fm = text.substring(3, end);
+        body = text.substring(end + 4).trimLeft();
+        for (final line in fm.split('\n')) {
+          final idx = line.indexOf(':');
+          if (idx == -1) continue;
+          final k = line.substring(0, idx).trim();
+          final v = line.substring(idx + 1).trim().replaceAll(RegExp(r'''^["']|["']$'''), '');
+          if (k == 'name' && v.isNotEmpty) title = v;
+          if (k == 'about' && v.isNotEmpty) about = v;
+          if (k == 'title' && v.isNotEmpty) issueTitle = v;
+        }
+      }
+    } else if (fileName.endsWith('.yml') || fileName.endsWith('.yaml')) {
+      for (final line in text.split('\n')) {
+        final idx = line.indexOf(':');
+        if (idx == -1) continue;
+        final k = line.substring(0, idx).trim();
+        final v = line.substring(idx + 1).trim().replaceAll(RegExp(r'''^["']|["']$'''), '');
+        if (k == 'name' && v.isNotEmpty) title = v;
+        if (k == 'description' && v.isNotEmpty) about = v;
+        if (k == 'title' && v.isNotEmpty) issueTitle = v;
+      }
+    }
+    return {
+      'name': title,
+      'about': about,
+      'title': issueTitle,
+      'body': body,
+    };
+  }
+
+  Future<String?> getPrTemplate(String owner, String repo) async {
+    for (final path in const [
+      '.github/PULL_REQUEST_TEMPLATE.md',
+      '.github/pull_request_template.md',
+    ]) {
+      try {
+        final res = await _dio.get('/repos/$owner/$repo/contents/$path');
+        final raw = (res.data['content'] ?? '').toString().replaceAll('\n', '');
+        if (raw.isNotEmpty) return utf8.decode(base64Decode(raw));
+      } catch (_) {}
+    }
+    return null;
+  }
+
   static const gistsPerPage = 30;
 
   Future<List<Map<String, dynamic>>> getUserGists({int page = 1}) async {
