@@ -100,10 +100,10 @@ void alertAction(NotificationResponse response) async {
     ErrorLog.add(e, stack);
     try {
       await (await _plugin()).show(
-        2,
-        'GitSwift could not do that',
-        'Open the app and try again.',
-        const NotificationDetails(
+      id: 2,
+      title: 'GitSwift could not do that',
+      body: 'Open the app and try again.',
+      notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails('failed', 'Failed actions'),
         ),
       );
@@ -211,10 +211,10 @@ Future<void> _weeklyDigest(GitHubService github, AuthAccount account,
   }
   if (lines.isEmpty) return;
   await plugin.show(
-    1,
-    'This week in your starred repos',
-    '${lines.length} new releases',
-    NotificationDetails(
+      id: 1,
+      title: 'This week in your starred repos',
+      body: '${lines.length} new releases',
+      notificationDetails: NotificationDetails(
       android: AndroidNotificationDetails('digest', 'Weekly release digest',
           styleInformation: BigTextStyleInformation(lines.join('\n'))),
     ),
@@ -239,10 +239,10 @@ Future<void> _appUpdates(GitHubService github, AuthAccount account,
     if (await _storage.read(key: toldKey) == tag) continue;
     final name = app.label.isEmpty ? app.repo : app.label;
     await plugin.show(
-      toldKey.hashCode & 0x7fffffff,
-      'Update available: $name',
-      '${app.tag} → $tag',
-      const NotificationDetails(
+      id: toldKey.hashCode & 0x7fffffff,
+      title: 'Update available: $name',
+      body: '${app.tag} → $tag',
+      notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails('app_updates', 'App updates'),
       ),
       payload: jsonEncode({
@@ -316,10 +316,10 @@ Future<void> _checkAccount(GitHubService github, AuthAccount account,
   for (final n in fresh.take(5)) {
     final repo = (n['repository']?['full_name'] ?? 'GitHub').toString();
     await plugin.show(
-      '$login/${n['id']}'.hashCode & 0x7fffffff,
-      repo,
-      (n['subject']?['title'] ?? 'New notification').toString(),
-      NotificationDetails(
+      id: '$login/${n['id']}'.hashCode & 0x7fffffff,
+      title: repo,
+      body: (n['subject']?['title'] ?? 'New notification').toString(),
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(channel, channelName,
             groupKey: '$login/$repo',
             number: unread,
@@ -328,10 +328,10 @@ Future<void> _checkAccount(GitHubService github, AuthAccount account,
       payload: alertPayload(n, account: account.id),
     );
     await plugin.show(
-      '$login/$repo'.hashCode & 0x7fffffff,
-      repo,
-      'GitHub alerts',
-      NotificationDetails(
+      id: '$login/$repo'.hashCode & 0x7fffffff,
+      title: repo,
+      body: 'GitHub alerts',
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(channel, channelName,
             groupKey: '$login/$repo', setAsGroupSummary: true),
       ),
@@ -391,10 +391,10 @@ Future<void> _failedRuns(GitHubService github, AuthAccount account,
       // The first pass only records what already failed.
       if (stored == null || seen.contains(mark)) continue;
       await plugin.show(
-        run['id'].hashCode & 0x7fffffff,
-        'Build failed: $full',
-        (run['display_title'] ?? run['name'] ?? '').toString(),
-        const NotificationDetails(
+      id: run['id'].hashCode & 0x7fffffff,
+      title: 'Build failed: $full',
+      body: (run['display_title'] ?? run['name'] ?? '').toString(),
+      notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails('builds', 'Build failures',
               actions: [
                 AndroidNotificationAction('rerun', 'Re-run failed jobs')

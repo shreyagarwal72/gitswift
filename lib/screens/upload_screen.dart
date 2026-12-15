@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import '../ui/text_input.dart';
@@ -72,8 +73,7 @@ class _UploadScreenState extends State<UploadScreen> {
   }
 
   Future<void> _pick() async {
-    final result = await FilePicker.platform
-        .pickFiles(allowMultiple: true, withData: true);
+    final result = await FilePicker.pickFiles(allowMultiple: true);
     if (result != null && mounted) {
       setState(() => _picked = result.files);
       _onEdit();
@@ -87,7 +87,7 @@ class _UploadScreenState extends State<UploadScreen> {
       if (widget.newFile && _name.text.trim().isNotEmpty)
         full(_name.text.trim()): utf8.encode(_text.text),
       for (final f in _picked)
-        if (f.bytes != null) full(f.name): f.bytes!,
+        if (f.path != null) full(f.name): await File(f.path!).readAsBytes(),
     };
     if (files.isEmpty) return;
     final sure = await gsConfirm(

@@ -61,7 +61,7 @@ class _Job {
             notify: failed);
         return;
       }
-      final saved = await FilePicker.platform.saveFile(
+      final saved = await FilePicker.saveFile(
         fileName: request.fileName,
         bytes: await File(task.savePath).readAsBytes(),
       );
@@ -94,7 +94,7 @@ class _Job {
   Future<void> _finish(String text, {required bool notify}) async {
     state.value = _State(text, progress: 1, running: false);
     try {
-      await FlutterLocalNotificationsPlugin().cancel(_id);
+      await FlutterLocalNotificationsPlugin().cancel(id: _id);
     } catch (_) {}
     if (notify) await _notify(text);
   }
@@ -114,10 +114,10 @@ class _Job {
     try {
       // The plugin is a singleton, initialised at start-up by AlertsService.
       await FlutterLocalNotificationsPlugin().show(
-        _id,
-        request.fileName,
-        text,
-        NotificationDetails(
+        id: _id,
+        title: request.fileName,
+        body: text,
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'downloads',
             'Downloads',
