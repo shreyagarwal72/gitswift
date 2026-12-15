@@ -212,9 +212,17 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            window.attributes = window.attributes.apply {
-                preferredDisplayModeId = 0
-                preferredRefreshRate = 0f
+            val modes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display?.supportedModes
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay.supportedModes
+            }
+            val best = modes?.maxByOrNull { it.refreshRate }
+            if (best != null) {
+                window.attributes = window.attributes.apply {
+                    preferredDisplayModeId = best.modeId
+                }
             }
         }
         incoming = Incoming(this, flutterEngine.dartExecutor.binaryMessenger)
