@@ -23,6 +23,39 @@ class GistScreen extends StatefulWidget {
 class _GistScreenState extends State<GistScreen> {
   late Future<Map<String, dynamic>> _future = widget.github.getGist(widget.id);
 
+  bool _starred = false;
+  // Only the owner can delete, so the button waits for this.
+  bool _mine = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRights();
+  }
+
+  Future<void> _loadRights() async {
+    try {
+      final gist = await _future;
+      final me = await widget.github.getAuthenticatedUser();
+      final starred = await widget.github.isGistStarred(widget.id);
+      if (!mounted) return;
+      setState(() {
+        _mine = gist['owner']?['login'] == me['login'];
+        _starred = starred;
+      });
+    } catch (_) {
+      // The page shows load errors itself.
+    }
+  }
+
+  Future<void> _toggleStar() async {
+    final on = !_starred;
+    final ok = await runAction(
+        context, () => widget.github.starGist(widget.id, on),
+        success: on ? 'Starred' : 'Unstarred', buzz: true);
+    if (ok && mounted) setState(() => _starred = on);
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = Gs.of(context);
@@ -30,11 +63,11 @@ class _GistScreenState extends State<GistScreen> {
       title: 'Gist',
       actions: [
         GsIconButton(GsGlyph.star,
-            label: 'Star gist',
-            onTap: () => runAction(
-                context, () => widget.github.starGist(widget.id, true),
-                success: 'Starred', buzz: true)),
-        GsIconButton(GsGlyph.trash,
+            label: _starred ? 'Unstar gist' : 'Star gist',
+            color: _starred ? Gs.accent : null,
+            onTap: _toggleStar),
+        if (_mine)
+          GsIconButton(GsGlyph.trash,
             label: 'Delete gist',
             onTap: () async {
               final yes = await gsConfirm(context, 'Delete this gist?',
@@ -61,8 +94,10 @@ class _GistScreenState extends State<GistScreen> {
           if (snapshot.hasError) {
             return ListView(padding: const EdgeInsets.all(Gs.l), children: [
               GsState(friendlyError(snapshot.error),
-                  onRetry: () => setState(
-                      () => _future = widget.github.getGist(widget.id))),
+                  onRetry: () {
+                setState(() => _future = widget.github.getGist(widget.id));
+                _loadRights();
+              }),
             ]);
           }
           final gist = snapshot.data!;

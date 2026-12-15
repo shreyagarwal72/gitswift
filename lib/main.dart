@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'ui/gs_app.dart';
 import 'ui/surface.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'screens/create_gist_dialog.dart';
 import 'screens/explore_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -616,37 +617,6 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _showCreateGistDialog() {
-    final fileCtrl = TextEditingController(text: 'snippet.dart');
-    final codeCtrl = TextEditingController();
-    showGsDialog<void>(
-      context,
-      title: 'New Gist',
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GsInput(controller: fileCtrl, hint: 'Filename'),
-          const SizedBox(height: Gs.s),
-          GsInput(controller: codeCtrl, hint: 'Code snippet...', maxLines: 4),
-        ],
-      ),
-      actions: (ctx) => [
-          GsButton('Create',
-            onTap: () async {
-              if (codeCtrl.text.trim().isEmpty) return;
-              final ok = await runAction(
-                context,
-                () => widget.github.createGist(
-                  fileCtrl.text.trim(),
-                  codeCtrl.text,
-                  'Created with GitSwift',
-                ),
-                success: 'Gist created!',
-              );
-              if (ok && ctx.mounted) Navigator.pop(ctx);
-            }),
-          GsButton('Cancel',
-              primary: false, onTap: () => Navigator.pop(ctx)),
-        ],
-    );
+    showCreateGistDialog(context, widget.github);
   }
 }

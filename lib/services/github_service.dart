@@ -489,8 +489,11 @@ class GitHubService {
     await _dio.post('/repos/$owner/$repo/actions/runs/$runId/cancel');
   }
 
-  Future<List<Map<String, dynamic>>> getUserGists() async {
-    final res = await _dio.get('/gists', queryParameters: {'per_page': 20});
+  static const gistsPerPage = 30;
+
+  Future<List<Map<String, dynamic>>> getUserGists({int page = 1}) async {
+    final res = await _dio.get('/gists',
+        queryParameters: {'per_page': gistsPerPage, 'page': page});
     return List<Map<String, dynamic>>.from(res.data);
   }
 

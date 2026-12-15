@@ -381,18 +381,28 @@ class GsState extends StatelessWidget {
   const GsState(this.message, {super.key, this.onRetry});
 
   @override
-  Widget build(BuildContext context) => GsCard(
-        child: Column(
-          children: [
-            GsOctoState(octoMoodFor(message)),
-            const SizedBox(height: Gs.s),
-            Text(message,
-                textAlign: TextAlign.center, style: Gs.of(context).caption),
-            if (onRetry != null) ...[
-              const SizedBox(height: Gs.m),
-              GsButton('Retry', onTap: onRetry, primary: false),
-            ],
-          ],
+  // Full width, natural height, wherever it is placed. Without this the card
+  // is only as wide as its text and as tall as the screen.
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.topCenter,
+        heightFactor: 1,
+        child: SizedBox(
+          width: double.infinity,
+          child: GsCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GsOctoState(octoMoodFor(message)),
+                const SizedBox(height: Gs.s),
+                Text(message,
+                    textAlign: TextAlign.center, style: Gs.of(context).caption),
+                if (onRetry != null) ...[
+                  const SizedBox(height: Gs.m),
+                  GsButton('Retry', onTap: onRetry, primary: false),
+                ],
+              ],
+            ),
+          ),
         ),
       );
 }
