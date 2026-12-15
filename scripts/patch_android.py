@@ -76,6 +76,7 @@ if os.path.exists(gradle):
     g = open(gradle).read()
     g, n = re.subn(r'applicationId = "[^"]+"', 'applicationId = "dev.gitswift.app"', g)
     assert n == 1, "applicationId not found"
+    g = re.sub(r'compileSdk\s*=\s*\S+', 'compileSdk = 37', g)
 
     # Use the permanent release key when CI provides one, else the debug key.
     signing = """signingConfigs {
