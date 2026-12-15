@@ -2,6 +2,8 @@
 
 <div align="center">
 
+<img src="assets/icon.png" width="96" alt="GitSwift app icon" />
+
 # GitSwift
 
 **Your GitHub work, built for a phone.**
