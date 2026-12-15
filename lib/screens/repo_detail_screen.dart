@@ -642,7 +642,7 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
                     'owner': {'login': _owner},
                     'name': _name,
                     'description': widget.repo.description,
-                    'private': widget.repo.isPrivate,
+                    'private': false,
                   },
                 )),
               );

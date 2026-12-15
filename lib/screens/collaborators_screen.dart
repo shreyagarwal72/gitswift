@@ -155,7 +155,7 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
                             ClipOval(child: GsNetImage(avatar, width: 32, height: 32)),
                             const SizedBox(width: 10),
                             Expanded(child: Text(login, style: g.body.copyWith(fontWeight: FontWeight.w600))),
-                            GsIcon(GsGlyph.add, size: 16, color: g.ink),
+                            GsIcon(GsGlyph.add, size: 16, color: Gs.accent),
                           ],
                         ),
                       ),
@@ -207,10 +207,15 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
       body: _loading
           ? const Center(child: GsSpinner())
           : _error != null
-              ? GsState(
-                  title: _error!,
-                  message: 'Pull to retry or tap below.',
-                  action: GsButton('Retry', onTap: _load),
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_error!, style: g.body),
+                      const SizedBox(height: 12),
+                      GsButton('Retry', onTap: _load),
+                    ],
+                  ),
                 )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -273,9 +278,14 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
                         style: g.caption.copyWith(color: g.muted)),
                     const SizedBox(height: 8),
                     if (_collaborators.isEmpty)
-                      const GsState(
-                        title: 'No collaborators yet',
-                        message: 'Tap Add to invite contributors to this repository.',
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Center(
+                          child: Text(
+                            'No collaborators yet. Tap Add to invite contributors.',
+                            style: g.caption.copyWith(color: g.muted),
+                          ),
+                        ),
                       )
                     else
                       GsGroupCard(

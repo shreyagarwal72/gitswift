@@ -203,7 +203,7 @@ class _RepoSettingsScreenState extends State<RepoSettingsScreen> {
             ],
           ),
           const SizedBox(height: 18),
-          Text('Danger Zone', style: g.caption.copyWith(color: Colors.red)),
+          Text('Danger Zone', style: g.caption.copyWith(color: const Color(0xFFE53935))),
           const SizedBox(height: 8),
           GsGroupCard(
             children: [
@@ -219,14 +219,14 @@ class _RepoSettingsScreenState extends State<RepoSettingsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   child: Row(
                     children: [
-                      const GsIcon(GsGlyph.close, color: Colors.red, size: 18),
+                      const GsIcon(GsGlyph.close, color: Color(0xFFE53935), size: 18),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text('Delete this repository',
-                                style: g.body.copyWith(color: Colors.red, fontWeight: FontWeight.w600)),
+                                style: g.body.copyWith(color: const Color(0xFFE53935), fontWeight: FontWeight.w600)),
                             Text('Permanently delete $_owner/$_name',
                                 style: g.caption.copyWith(color: g.muted)),
                           ],
