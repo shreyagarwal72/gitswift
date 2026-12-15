@@ -527,6 +527,19 @@ class GitHubService {
     await _dio.delete('/repos/$owner/$repo/actions/runs/$runId');
   }
 
+  Future<void> createBranch(
+      String owner, String repo, String branch, String sha) async {
+    await _dio.post('/repos/$owner/$repo/git/refs', data: {
+      'ref': 'refs/heads/$branch',
+      'sha': sha,
+    });
+  }
+
+  Future<void> deleteBranch(String owner, String repo, String branch) async {
+    await _dio.delete(
+        '/repos/$owner/$repo/git/refs/heads/${Uri.encodeComponent(branch)}');
+  }
+
   static const gistsPerPage = 30;
 
   Future<List<Map<String, dynamic>>> getUserGists({int page = 1}) async {
