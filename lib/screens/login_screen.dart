@@ -717,7 +717,11 @@ class _LoginScreenState extends State<LoginScreen> {
           height: 54,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: filled ? LoginBackdrop.orange : Gs.of(context).surface,
+            // This screen is always dark, but `context` here is the State's,
+            // which sits outside the dark scope and follows the app theme.
+            color: filled
+                ? LoginBackdrop.orange
+                : Gs.forBrightness(Brightness.dark).surface,
             borderRadius: BorderRadius.circular(Gs.pill),
           ),
           child: busy
