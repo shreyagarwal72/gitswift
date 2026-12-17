@@ -1,14 +1,10 @@
-import '../services/link_router.dart';
 import 'package:flutter/widgets.dart';
-import '../ui/text_input.dart';
-import '../ui/gs_markdown.dart';
 import '../models/github_models.dart';
 import '../services/github_service.dart';
 import 'repo_detail_screen.dart';
 import '../ui/components.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
-import '../utils/markdown_helper.dart';
 import '../widgets/common.dart';
 
 /// Read-only browsing of public github.com repositories, without a token.
