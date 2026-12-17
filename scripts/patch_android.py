@@ -12,6 +12,12 @@ if os.path.exists(manifest):
         )
     if "github.com" not in s:
         intent = (
+            '<intent-filter>'
+            '<action android:name="android.intent.action.VIEW"/>'
+            '<category android:name="android.intent.category.DEFAULT"/>'
+            '<category android:name="android.intent.category.BROWSABLE"/>'
+            '<data android:scheme="gitswift" android:host="login-callback"/>'
+            '</intent-filter>'
             '<intent-filter android:autoVerify="true">'
             '<action android:name="android.intent.action.VIEW"/>'
             '<category android:name="android.intent.category.DEFAULT"/>'
