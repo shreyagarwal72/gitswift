@@ -778,12 +778,14 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
             if (snapshot.hasError || md.isEmpty) {
               return const GsState('No README to show');
             }
-            return GsCard(
-              child: ReadmeView(
-                markdown: md,
-                owner: _owner,
-                repo: _name,
-                branch: _branch ?? 'main',
+            return RepaintBoundary(
+              child: GsCard(
+                child: ReadmeView(
+                  markdown: md,
+                  owner: _owner,
+                  repo: _name,
+                  branch: _branch ?? 'main',
+                ),
               ),
             );
           },
