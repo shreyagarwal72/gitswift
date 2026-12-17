@@ -87,6 +87,7 @@ class AuthService {
   static const _activeKey = 'gitswift_active';
 
   static const _savedKey = 'gitswift_saved';
+  static const _customClientIdKey = 'gitswift_custom_client_id';
 
   /// Where [account]'s saved notifications are kept.
   static String savedKey(AuthAccount? account) =>
@@ -226,6 +227,12 @@ class AuthService {
   /// Set at build time: --dart-define=OAUTH_CLIENT_ID=xxx
   static const clientId = String.fromEnvironment('OAUTH_CLIENT_ID');
 
+  Future<String?> savedCustomClientId() =>
+      _storage.read(key: _customClientIdKey);
+
+  Future<void> saveCustomClientId(String id) =>
+      _storage.write(key: _customClientIdKey, value: id.trim());
+
   /// Asked for at every browser sign-in.
   static const baseScopes = 'repo workflow notifications read:user '
       'user:email read:org gist';
@@ -257,10 +264,14 @@ class AuthService {
       ].join(' ');
 
   Future<DeviceCode> requestDeviceCode(
-      {Set<String> extras = const {}}) async {
+      {Set<String> extras = const {}, String? customClientId}) async {
+    final effectiveClientId =
+        (customClientId != null && customClientId.trim().isNotEmpty)
+            ? customClientId.trim()
+            : clientId;
     final res = await _oauthDio.post(
       'https://github.com/login/device/code',
-      data: {'client_id': clientId, 'scope': scopesFor(extras)},
+      data: {'client_id': effectiveClientId, 'scope': scopesFor(extras)},
     );
     final data = Map<String, dynamic>.from(res.data);
     if (data['error'] != null) {
@@ -280,7 +291,12 @@ class AuthService {
   Future<String?> waitForToken(
     DeviceCode code, {
     required bool Function() isCancelled,
+    String? customClientId,
   }) async {
+    final effectiveClientId =
+        (customClientId != null && customClientId.trim().isNotEmpty)
+            ? customClientId.trim()
+            : clientId;
     var interval = code.interval;
     final deadline = DateTime.now().add(Duration(seconds: code.expiresIn));
     while (DateTime.now().isBefore(deadline)) {
@@ -291,7 +307,7 @@ class AuthService {
         final res = await _oauthDio.post(
           'https://github.com/login/oauth/access_token',
           data: {
-            'client_id': clientId,
+            'client_id': effectiveClientId,
             'device_code': code.deviceCode,
             'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
           },

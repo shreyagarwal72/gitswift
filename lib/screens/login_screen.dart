@@ -162,19 +162,23 @@ class _LoginScreenState extends State<LoginScreen> {
     return friendlyError(e);
   }
 
-  Future<void> _signInWithBrowser() async {
+  Future<void> _signInWithBrowser({String? customClientId}) async {
     final attempt = ++_attempt;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final device = await _auth.requestDeviceCode(extras: _extras);
+      final device = await _auth.requestDeviceCode(
+        extras: _extras,
+        customClientId: customClientId,
+      );
       if (!mounted || attempt != _attempt) return;
       setState(() => _device = device);
       final token = await _auth.waitForToken(
         device,
         isCancelled: () => !mounted || attempt != _attempt,
+        customClientId: customClientId,
       );
       if (token != null) await _finish(token);
     } catch (e) {
@@ -189,6 +193,46 @@ class _LoginScreenState extends State<LoginScreen> {
         _device = null;
       });
     }
+  }
+
+  Future<void> _promptCustomClientId() async {
+    final saved = await _auth.savedCustomClientId();
+    if (!mounted) return;
+    final ctrl = TextEditingController(text: saved ?? '');
+    final g = Gs.of(context);
+    final chosen = await showGsSheet<String>(
+      context,
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Sign in with Client ID', style: g.title),
+          const SizedBox(height: Gs.xs),
+          Text(
+            'Enter the Client ID of your GitHub OAuth App (with Device Flow enabled).',
+            style: g.caption,
+          ),
+          const SizedBox(height: Gs.m),
+          GsField(
+            controller: ctrl,
+            hint: 'Ov23li...',
+            autofocus: true,
+          ),
+          const SizedBox(height: Gs.m),
+          SizedBox(
+            width: double.infinity,
+            child: GsButton(
+              'Continue',
+              onTap: () => Navigator.of(context).pop(ctrl.text.trim()),
+            ),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (chosen == null || chosen.isEmpty || !mounted) return;
+    await _auth.saveCustomClientId(chosen);
+    await _signInWithBrowser(customClientId: chosen);
   }
 
   void _cancelBrowser() {
@@ -214,12 +258,22 @@ class _LoginScreenState extends State<LoginScreen> {
     final g = Gs.of(context);
     final device = _device;
     if (device == null) {
-      return _bigButton(
-        'Continue with GitHub',
-        filled: true,
-        mark: true,
-        busy: _loading,
-        onTap: _loading ? null : _signInWithBrowser,
+      return Column(
+        children: [
+          _bigButton(
+            'Continue with GitHub',
+            filled: true,
+            mark: true,
+            busy: _loading,
+            onTap: _loading ? null : _signInWithBrowser,
+          ),
+          const SizedBox(height: Gs.s),
+          _bigButton(
+            'Sign in with Client ID',
+            filled: false,
+            onTap: _loading ? null : _promptCustomClientId,
+          ),
+        ],
       );
     }
     return GsCard(
