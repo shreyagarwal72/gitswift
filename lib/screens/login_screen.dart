@@ -207,13 +207,13 @@ class _LoginScreenState extends State<LoginScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Sign in with Client ID', style: g.title),
-          const SizedBox(height: Gs.xs),
+          const SizedBox(height: Gs.s),
           Text(
             'Enter the Client ID of your GitHub OAuth App (with Device Flow enabled).',
             style: g.caption,
           ),
           const SizedBox(height: Gs.m),
-          GsField(
+          GsTextInput(
             controller: ctrl,
             hint: 'Ov23li...',
             autofocus: true,
