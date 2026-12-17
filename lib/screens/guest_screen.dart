@@ -73,7 +73,14 @@ class _GuestScreenState extends State<GuestScreen> {
                       onTap: () => Navigator.push(
                         context,
                         gsRoute(RepoDetailScreen(
-                          repo: RepoItem.fromJson(r),
+                          repo: RepoItem(
+                            name: (r['name'] ?? '').toString(),
+                            owner: (r['owner']?['login'] ?? '').toString(),
+                            description: (r['description'] ?? '').toString(),
+                            language: (r['language'] ?? '').toString(),
+                            stars: (r['stargazers_count'] as num?)?.toInt() ?? 0,
+                            forks: (r['forks_count'] as num?)?.toInt() ?? 0,
+                          ),
                           github: _github,
                         )),
                       ),
@@ -85,3 +92,4 @@ class _GuestScreenState extends State<GuestScreen> {
       ),
     );
   }
+}
