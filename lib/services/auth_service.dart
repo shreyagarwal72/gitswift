@@ -338,6 +338,14 @@ class AuthService {
     if (clientId.isEmpty) {
       throw const AuthException('OAUTH_CLIENT_ID is not configured.');
     }
+    // GitHub's code-for-token exchange needs the secret. Without it GitHub
+    // only says "client_id and/or client_secret ... are incorrect", which
+    // hides that the build itself is missing it.
+    if (clientSecret.isEmpty) {
+      throw const AuthException(
+          'This build has no OAuth client secret. Rebuild with '
+          'OAUTH_CLIENT_SECRET set, or use a token instead.');
+    }
     final state = List.generate(
       24,
       (_) => Random.secure().nextInt(36).toRadixString(36),
@@ -395,6 +403,13 @@ class AuthService {
       final data = Map<String, dynamic>.from(res.data);
       final token = data['access_token']?.toString();
       if (token == null || token.isEmpty) {
+        if (data['error'] == 'incorrect_client_credentials') {
+          throw const AuthException(
+              'GitHub rejected the OAuth client ID/secret. The secret baked '
+              'into this build does not belong to this client ID. Check the '
+              'OAUTH_CLIENT_ID variable and OAUTH_CLIENT_SECRET secret, then '
+              'rebuild.');
+        }
         throw AuthException(
           (data['error_description'] ?? data['error'] ?? 'OAuth sign-in failed.')
               .toString(),
