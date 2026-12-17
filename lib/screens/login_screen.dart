@@ -41,6 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _auth = AuthService();
   final _serverController = TextEditingController();
   bool _loading = false;
+  bool _loadingOAuth = false;
   String? _error;
   bool _showServer = false;
   bool _showToken = false;
@@ -194,7 +195,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _signInWithOAuth2() async {
     final attempt = ++_attempt;
     setState(() {
-      _loading = true;
+      _loadingOAuth = true;
       _error = null;
     });
     try {
@@ -210,7 +211,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     }
     if (mounted && attempt == _attempt) {
-      setState(() => _loading = false);
+      setState(() => _loadingOAuth = false);
     }
   }
 
@@ -244,13 +245,16 @@ class _LoginScreenState extends State<LoginScreen> {
             filled: true,
             mark: true,
             busy: _loading,
-            onTap: _loading ? null : _signInWithBrowser,
+            onTap: (_loading || _loadingOAuth) ? null : _signInWithBrowser,
           ),
           const SizedBox(height: Gs.s),
-          _bigButton(
-            'Continue with OAuth',
-            filled: false,
-            onTap: _loading ? null : _signInWithOAuth2,
+          SizedBox(
+            width: double.infinity,
+            child: GsButton(
+              _loadingOAuth ? 'Signing in...' : 'Continue with OAuth',
+              primary: false,
+              onTap: (_loading || _loadingOAuth) ? null : _signInWithOAuth2,
+            ),
           ),
         ],
       );
