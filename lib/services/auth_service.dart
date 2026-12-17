@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
+import 'package:app_links/app_links.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class AuthAccount {
   /// The GitHub login.
@@ -87,7 +91,6 @@ class AuthService {
   static const _activeKey = 'gitswift_active';
 
   static const _savedKey = 'gitswift_saved';
-  static const _customClientIdKey = 'gitswift_custom_client_id';
 
   /// Where [account]'s saved notifications are kept.
   static String savedKey(AuthAccount? account) =>
@@ -227,11 +230,10 @@ class AuthService {
   /// Set at build time: --dart-define=OAUTH_CLIENT_ID=xxx
   static const clientId = String.fromEnvironment('OAUTH_CLIENT_ID');
 
-  Future<String?> savedCustomClientId() =>
-      _storage.read(key: _customClientIdKey);
+  /// Set at build time: --dart-define=OAUTH_CLIENT_SECRET=xxx
+  static const clientSecret = String.fromEnvironment('OAUTH_CLIENT_SECRET');
 
-  Future<void> saveCustomClientId(String id) =>
-      _storage.write(key: _customClientIdKey, value: id.trim());
+  static const redirectUri = 'gitswift://login-callback';
 
   /// Asked for at every browser sign-in.
   static const baseScopes = 'repo workflow notifications read:user '
@@ -263,15 +265,10 @@ class AuthService {
           if (extras.contains(e.key)) e.value,
       ].join(' ');
 
-  Future<DeviceCode> requestDeviceCode(
-      {Set<String> extras = const {}, String? customClientId}) async {
-    final effectiveClientId =
-        (customClientId != null && customClientId.trim().isNotEmpty)
-            ? customClientId.trim()
-            : clientId;
+  Future<DeviceCode> requestDeviceCode({Set<String> extras = const {}}) async {
     final res = await _oauthDio.post(
       'https://github.com/login/device/code',
-      data: {'client_id': effectiveClientId, 'scope': scopesFor(extras)},
+      data: {'client_id': clientId, 'scope': scopesFor(extras)},
     );
     final data = Map<String, dynamic>.from(res.data);
     if (data['error'] != null) {
@@ -291,12 +288,7 @@ class AuthService {
   Future<String?> waitForToken(
     DeviceCode code, {
     required bool Function() isCancelled,
-    String? customClientId,
   }) async {
-    final effectiveClientId =
-        (customClientId != null && customClientId.trim().isNotEmpty)
-            ? customClientId.trim()
-            : clientId;
     var interval = code.interval;
     final deadline = DateTime.now().add(Duration(seconds: code.expiresIn));
     while (DateTime.now().isBefore(deadline)) {
@@ -307,7 +299,7 @@ class AuthService {
         final res = await _oauthDio.post(
           'https://github.com/login/oauth/access_token',
           data: {
-            'client_id': effectiveClientId,
+            'client_id': clientId,
             'device_code': code.deviceCode,
             'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
           },
@@ -336,6 +328,82 @@ class AuthService {
       }
     }
     throw const AuthException('The code expired. Try again.');
+  }
+
+  /// Browser OAuth2 Authorization Code Flow (modeled on diohub).
+  Future<String?> signInWithOAuth2({
+    Set<String> extras = const {},
+    required bool Function() isCancelled,
+  }) async {
+    if (clientId.isEmpty) {
+      throw const AuthException('OAUTH_CLIENT_ID is not configured.');
+    }
+    final state = List.generate(
+      24,
+      (_) => Random.secure().nextInt(36).toRadixString(36),
+    ).join();
+    final authUri = Uri.https('github.com', '/login/oauth/authorize', {
+      'client_id': clientId,
+      'redirect_uri': redirectUri,
+      'scope': scopesFor(extras),
+      'state': state,
+    });
+
+    final completer = Completer<Uri?>();
+    late final StreamSubscription<Uri> sub;
+    sub = AppLinks().uriLinkStream.listen((uri) {
+      if (uri.scheme == 'gitswift' && uri.host == 'login-callback') {
+        if (!completer.isCompleted) completer.complete(uri);
+      }
+    });
+
+    try {
+      final opened = await launchUrl(
+        authUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened) {
+        throw const AuthException('Could not open browser for OAuth.');
+      }
+      final callback = await completer.future.timeout(
+        const Duration(minutes: 5),
+        onTimeout: () => null,
+      );
+      if (isCancelled() || callback == null) return null;
+      if (callback.queryParameters['state'] != state) {
+        throw const AuthException('OAuth state mismatch. Try again.');
+      }
+      final error = callback.queryParameters['error'];
+      if (error != null) {
+        throw AuthException(
+          callback.queryParameters['error_description'] ?? error,
+        );
+      }
+      final code = callback.queryParameters['code'];
+      if (code == null || code.isEmpty) {
+        throw const AuthException('Missing authorization code.');
+      }
+      final res = await _oauthDio.post(
+        'https://github.com/login/oauth/access_token',
+        data: {
+          'client_id': clientId,
+          if (clientSecret.isNotEmpty) 'client_secret': clientSecret,
+          'code': code,
+          'redirect_uri': redirectUri,
+        },
+      );
+      final data = Map<String, dynamic>.from(res.data);
+      final token = data['access_token']?.toString();
+      if (token == null || token.isEmpty) {
+        throw AuthException(
+          (data['error_description'] ?? data['error'] ?? 'OAuth sign-in failed.')
+              .toString(),
+        );
+      }
+      return token;
+    } finally {
+      await sub.cancel();
+    }
   }
 
   /// Deletes what was saved on the device for [account].

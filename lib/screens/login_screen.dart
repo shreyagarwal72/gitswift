@@ -162,23 +162,19 @@ class _LoginScreenState extends State<LoginScreen> {
     return friendlyError(e);
   }
 
-  Future<void> _signInWithBrowser({String? customClientId}) async {
+  Future<void> _signInWithBrowser() async {
     final attempt = ++_attempt;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final device = await _auth.requestDeviceCode(
-        extras: _extras,
-        customClientId: customClientId,
-      );
+      final device = await _auth.requestDeviceCode(extras: _extras);
       if (!mounted || attempt != _attempt) return;
       setState(() => _device = device);
       final token = await _auth.waitForToken(
         device,
         isCancelled: () => !mounted || attempt != _attempt,
-        customClientId: customClientId,
       );
       if (token != null) await _finish(token);
     } catch (e) {
@@ -195,44 +191,27 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _promptCustomClientId() async {
-    final saved = await _auth.savedCustomClientId();
-    if (!mounted) return;
-    final ctrl = TextEditingController(text: saved ?? '');
-    final g = Gs.of(context);
-    final chosen = await showGsSheet<String>(
-      context,
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Sign in with Client ID', style: g.title),
-          const SizedBox(height: Gs.s),
-          Text(
-            'Enter the Client ID of your GitHub OAuth App (with Device Flow enabled).',
-            style: g.caption,
-          ),
-          const SizedBox(height: Gs.m),
-          GsTextInput(
-            controller: ctrl,
-            hint: 'Ov23li...',
-            autofocus: true,
-          ),
-          const SizedBox(height: Gs.m),
-          SizedBox(
-            width: double.infinity,
-            child: GsButton(
-              'Continue',
-              onTap: () => Navigator.of(context).pop(ctrl.text.trim()),
-            ),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    if (chosen == null || chosen.isEmpty || !mounted) return;
-    await _auth.saveCustomClientId(chosen);
-    await _signInWithBrowser(customClientId: chosen);
+  Future<void> _signInWithOAuth2() async {
+    final attempt = ++_attempt;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final token = await _auth.signInWithOAuth2(
+        extras: _extras,
+        isCancelled: () => !mounted || attempt != _attempt,
+      );
+      if (token != null) await _finish(token);
+    } catch (e) {
+      if (mounted && attempt == _attempt) {
+        setState(() =>
+            _error = e is AuthException ? e.message : friendlyError(e));
+      }
+    }
+    if (mounted && attempt == _attempt) {
+      setState(() => _loading = false);
+    }
   }
 
   void _cancelBrowser() {
@@ -269,9 +248,9 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: Gs.s),
           _bigButton(
-            'Sign in with Client ID',
+            'Continue with OAuth',
             filled: false,
-            onTap: _loading ? null : _promptCustomClientId,
+            onTap: _loading ? null : _signInWithOAuth2,
           ),
         ],
       );
