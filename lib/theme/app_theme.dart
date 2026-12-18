@@ -37,7 +37,7 @@ enum GsThemeMode { system, light, dark }
 
 class AppTheme {
   static final ValueNotifier<GsThemeMode> themeMode =
-      ValueNotifier(GsThemeMode.light);
+      ValueNotifier(GsThemeMode.system);
 
   static const _storage = FlutterSecureStorage();
   static const _key = 'gitswift_theme';
@@ -83,7 +83,7 @@ class AppTheme {
           await _storage.read(key: 'gitswift_system_font') == 'true';
       final mode = await _storage.read(key: _key);
       themeMode.value = GsThemeMode.values.firstWhere((m) => m.name == mode,
-          orElse: () => GsThemeMode.light);
+          orElse: () => GsThemeMode.system);
     } catch (_) {
       // Keep the default theme.
     }
