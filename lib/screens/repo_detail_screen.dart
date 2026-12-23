@@ -2,6 +2,10 @@ import 'discussions_screen.dart';
 import 'compare_screen.dart';
 import 'create_pr_screen.dart';
 import 'create_release_screen.dart';
+import '../workspace/workspace_controller.dart';
+import '../workspace/workspace_screen.dart';
+import '../workspace/workspace_tab.dart';
+import 'workflow_permissions_screen.dart';
 import 'release_screen.dart';
 import '../install/presentation/install_sheet.dart';
 import 'repo_tools_screen.dart';
@@ -497,6 +501,45 @@ class _RepoDetailScreenState extends State<RepoDetailScreen>
               Navigator.push(
                 this.context,
                 gsRoute(CreateReleaseScreen(
+                  github: _gh,
+                  owner: _owner,
+                  repo: _name,
+                )),
+              );
+            },
+          ),
+          GsRow(
+            glyph: GsGlyph.repo,
+            title: 'Open in Workspace',
+            onTap: () {
+              Navigator.pop(context);
+              final controller = WorkspaceController()
+                ..openTab(
+                  WorkspaceTab(
+                    id: '$_owner/$_name:code',
+                    title: _name,
+                    kind: WorkspaceTabKind.code,
+                    owner: _owner,
+                    repo: _name,
+                  ),
+                );
+              Navigator.push(
+                this.context,
+                gsRoute(WorkspaceScreen(
+                  github: _gh,
+                  controller: controller,
+                )),
+              );
+            },
+          ),
+          GsRow(
+            glyph: GsGlyph.branch,
+            title: 'Workflow permissions',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                this.context,
+                gsRoute(WorkflowPermissionsScreen(
                   github: _gh,
                   owner: _owner,
                   repo: _name,
