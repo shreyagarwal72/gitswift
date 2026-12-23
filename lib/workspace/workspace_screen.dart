@@ -1,4 +1,11 @@
 import 'package:flutter/widgets.dart';
+import '../screens/actions_screen.dart';
+import '../screens/create_release_screen.dart';
+import '../screens/detail_screen.dart' show openUrl;
+import '../screens/insights_screen.dart';
+import '../screens/project_screen.dart';
+import '../screens/wiki_screen.dart';
+import '../screens/workflow_permissions_screen.dart';
 import '../services/github_service.dart';
 import '../ui/components.dart';
 import '../ui/controls.dart';
@@ -52,6 +59,37 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   void _onChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _openSection(WorkspaceTab tab) {
+    final gh = widget.github;
+    if (widget.controller.webViewEnabled) {
+      openUrl(tab.toGithubUrl().toString());
+      return;
+    }
+    Widget? page;
+    switch (tab.kind) {
+      case WorkspaceTabKind.actions:
+        page = ActionsScreen(github: gh, owner: tab.owner, repo: tab.repo);
+      case WorkspaceTabKind.insights:
+        page = InsightsScreen(github: gh, owner: tab.owner, repo: tab.repo);
+      case WorkspaceTabKind.wiki:
+        page = WikiScreen(github: gh, owner: tab.owner, repo: tab.repo);
+      case WorkspaceTabKind.projects:
+        page = ProjectsScreen(github: gh);
+      case WorkspaceTabKind.releases:
+        page = CreateReleaseScreen(github: gh, owner: tab.owner, repo: tab.repo);
+      case WorkspaceTabKind.settings:
+        page = WorkflowPermissionsScreen(
+          github: gh,
+          owner: tab.owner,
+          repo: tab.repo,
+        );
+      default:
+        openUrl(tab.toGithubUrl().toString());
+        return;
+    }
+    Navigator.of(context).push(gsRoute(page));
   }
 
   @override
@@ -137,13 +175,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: 12),
                       child: GestureDetector(
-                        onTap: () => c.openTab(
-                          active.copyWith(
+                        onTap: () {
+                          final next = active.copyWith(
                             id: '${active.fullName}:${kind.name}',
                             title: label,
                             kind: kind,
-                          ),
-                        ),
+                          );
+                          c.openTab(next);
+                        },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Text(
@@ -174,7 +213,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     ),
                   )
                 : ListView(
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.all(c.desktopDensity ? 10 : 16),
                     children: [
                       GsCard(
                         child: Column(
@@ -183,13 +222,20 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                             Text(active.fullName, style: g.heading),
                             const SizedBox(height: 6),
                             Text(
-                              'Mode: ${c.webViewEnabled ? "Optional WebView" : "Native GitHub Layout"}',
+                              'Mode: ${c.webViewEnabled ? "Optional WebView / Browser" : "Native GitHub Layout"}',
                               style: g.caption.copyWith(color: g.muted),
                             ),
                             const SizedBox(height: 6),
                             Text(
                               active.toGithubUrl().toString(),
                               style: g.caption,
+                            ),
+                            const SizedBox(height: 12),
+                            GsButton(
+                              c.webViewEnabled
+                                  ? 'Open ${active.title} in Browser'
+                                  : 'Open ${active.title}',
+                              onTap: () => _openSection(active),
                             ),
                             const SizedBox(height: 12),
                             Row(
