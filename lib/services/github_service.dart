@@ -1022,14 +1022,110 @@ class GitHubService {
     required String name,
     String body = '',
     bool prerelease = false,
+    bool draft = false,
   }) async {
     final res = await _dio.post('/repos/$owner/$repo/releases', data: {
       'tag_name': tagName,
       'name': name,
       'body': body,
       'prerelease': prerelease,
+      'draft': draft,
     });
     return Map<String, dynamic>.from(res.data);
+  }
+
+  /// Auto-generate release notes using GitHub's release notes API.
+  Future<Map<String, dynamic>> generateReleaseNotes(
+    String owner,
+    String repo, {
+    required String tagName,
+    String? targetCommitish,
+    String? previousTagName,
+  }) async {
+    final res = await _dio.post(
+      '/repos/$owner/$repo/releases/generate-notes',
+      data: {
+        'tag_name': tagName,
+        if (targetCommitish != null && targetCommitish.isNotEmpty)
+          'target_commitish': targetCommitish,
+        if (previousTagName != null && previousTagName.isNotEmpty)
+          'previous_tag_name': previousTagName,
+      },
+    );
+    return Map<String, dynamic>.from(res.data);
+  }
+
+  /// Update an existing release (tag, title, notes, draft/prerelease flags).
+  Future<Map<String, dynamic>> updateRelease(
+    String owner,
+    String repo,
+    int releaseId, {
+    String? tagName,
+    String? name,
+    String? body,
+    bool? prerelease,
+    bool? draft,
+  }) async {
+    final res = await _dio.patch(
+      '/repos/$owner/$repo/releases/$releaseId',
+      data: {
+        if (tagName != null) 'tag_name': tagName,
+        if (name != null) 'name': name,
+        if (body != null) 'body': body,
+        if (prerelease != null) 'prerelease': prerelease,
+        if (draft != null) 'draft': draft,
+      },
+    );
+    return Map<String, dynamic>.from(res.data);
+  }
+
+  /// Upload a binary asset to an existing GitHub release.
+  Future<Map<String, dynamic>> uploadReleaseAsset(
+    String owner,
+    String repo,
+    int releaseId, {
+    required String fileName,
+    required List<int> bytes,
+    String contentType = 'application/octet-stream',
+  }) async {
+    final url =
+        'https://uploads.github.com/repos/$owner/$repo/releases/$releaseId/assets?name=${Uri.encodeQueryComponent(fileName)}';
+    final res = await _dio.post(
+      url,
+      data: Stream.fromIterable([bytes]),
+      options: Options(
+        headers: {
+          'Content-Type': contentType,
+          'Content-Length': bytes.length,
+        },
+      ),
+    );
+    return Map<String, dynamic>.from(res.data);
+  }
+
+  /// Get repository GitHub Actions workflow permissions.
+  Future<Map<String, dynamic>> getWorkflowPermissions(
+    String owner,
+    String repo,
+  ) async {
+    final res = await _dio.get('/repos/$owner/$repo/actions/permissions/workflow');
+    return Map<String, dynamic>.from(res.data);
+  }
+
+  /// Update repository GitHub Actions workflow permissions.
+  Future<void> updateWorkflowPermissions(
+    String owner,
+    String repo, {
+    required String defaultWorkflowPermissions,
+    required bool canApprovePullRequestReviews,
+  }) async {
+    await _dio.put(
+      '/repos/$owner/$repo/actions/permissions/workflow',
+      data: {
+        'default_workflow_permissions': defaultWorkflowPermissions,
+        'can_approve_pull_request_reviews': canApprovePullRequestReviews,
+      },
+    );
   }
 
   Future<List<Map<String, dynamic>>> getTimeline(
