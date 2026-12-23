@@ -50,10 +50,27 @@ class LinkRouter {
     return {host, if (host.startsWith('api.')) host.substring(4)};
   }
 
+  /// Auth & browser-only GitHub paths that require live web session cookies,
+  /// 2FA/passkeys, or OAuth consent and should open directly in the browser.
+  bool _isBrowserOnlyAuthPath(Uri uri) {
+    final p = uri.path.toLowerCase();
+    return p == '/login' ||
+        p.startsWith('/login/') ||
+        p == '/logout' ||
+        p == '/signup' ||
+        p.startsWith('/sessions/') ||
+        p.startsWith('/password_reset') ||
+        p.startsWith('/settings/tokens');
+  }
+
   /// Opens [uri] in the app. Returns false when it could not be handled yet
   /// (no navigator or not signed in), so the caller keeps it for later.
   /// [external] marks links that arrived from outside the app.
   bool open(Uri uri, {bool external = false}) {
+    if (_isBrowserOnlyAuthPath(uri)) {
+      openUrl(uri.toString());
+      return true;
+    }
     final nav = navKey?.currentState;
     final gh = github;
     if (nav == null || gh == null) return false;
