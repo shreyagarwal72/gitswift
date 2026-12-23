@@ -275,8 +275,8 @@ class AuthService {
   static const redirectUri = 'gitswift://login-callback';
 
   /// Asked for at every browser sign-in.
-  static const baseScopes = 'repo workflow notifications read:user '
-      'user:email read:org gist';
+  static const baseScopes = 'repo workflow notifications user '
+      'user:email user:follow read:org gist project read:packages';
 
   /// Asked for only when the person switches them on. Label to scopes.
   static const extraScopes = <String, String>{
