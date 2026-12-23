@@ -7,6 +7,7 @@ import '../ui/icons.dart';
 import '../ui/shell.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import 'workflow_permissions_screen.dart';
 
 class RepoSettingsScreen extends StatefulWidget {
   final GitHubService github;
@@ -197,6 +198,37 @@ class _RepoSettingsScreenState extends State<RepoSettingsScreen> {
                 title: 'Projects',
                 value: _hasProjects,
                 onChanged: (v) => setState(() => _hasProjects = v),
+              ),
+              GestureDetector(
+                onTap: () => Navigator.of(context).push(
+                  gsRoute(
+                    WorkflowPermissionsScreen(
+                      github: widget.github,
+                      owner: _owner,
+                      repo: _name,
+                    ),
+                  ),
+                ),
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  child: Row(
+                    children: [
+                      const GsIcon(GsGlyph.actions, size: 18),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Workflow permissions', style: g.body),
+                            Text('GITHUB_TOKEN read/write & PR approvals',
+                                style: g.caption.copyWith(color: g.muted)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
