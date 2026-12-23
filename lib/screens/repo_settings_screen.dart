@@ -214,7 +214,7 @@ class _RepoSettingsScreenState extends State<RepoSettingsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   child: Row(
                     children: [
-                      const GsIcon(GsGlyph.actions, size: 18),
+                      const GsIcon(GsGlyph.branch, size: 18),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
