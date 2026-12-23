@@ -15,11 +15,34 @@ class AuthAccount {
   /// REST base URL this token belongs to. A token is only ever sent here.
   final String apiBase;
 
-  const AuthAccount(
-      {required this.username,
-      required this.token,
-      this.avatarUrl = '',
-      this.apiBase = 'https://api.github.com'});
+  /// Optional OAuth refresh token for expiring GitHub App / user tokens.
+  final String? refreshToken;
+
+  /// Optional UTC expiry timestamp for [token]. Null means non-expiring (e.g.
+  /// classic OAuth App `gho_` tokens or classic PATs without expiration).
+  final DateTime? expiresAt;
+
+  const AuthAccount({
+    required this.username,
+    required this.token,
+    this.avatarUrl = '',
+    this.apiBase = 'https://api.github.com',
+    this.refreshToken,
+    this.expiresAt,
+  });
+
+  /// True when [expiresAt] is set and has already passed.
+  bool get isExpired =>
+      expiresAt != null && DateTime.now().toUtc().isAfter(expiresAt!);
+
+  /// True when [expiresAt] is within 5 minutes and a [refreshToken] is available.
+  bool get needsRefresh =>
+      refreshToken != null &&
+      refreshToken!.isNotEmpty &&
+      expiresAt != null &&
+      DateTime.now().toUtc().isAfter(
+            expiresAt!.subtract(const Duration(minutes: 5)),
+          );
 
   /// The same login on two servers is two accounts.
   String get id => '$apiBase|${username.toLowerCase()}';
@@ -35,11 +58,20 @@ class AuthAccount {
       ? username
       : '$username@${Uri.parse(apiBase).host}';
 
-  AuthAccount copyWith({String? username, String? avatarUrl}) => AuthAccount(
+  AuthAccount copyWith({
+    String? username,
+    String? token,
+    String? avatarUrl,
+    String? refreshToken,
+    DateTime? expiresAt,
+  }) =>
+      AuthAccount(
         username: username ?? this.username,
-        token: token,
+        token: token ?? this.token,
         avatarUrl: avatarUrl ?? this.avatarUrl,
         apiBase: apiBase,
+        refreshToken: refreshToken ?? this.refreshToken,
+        expiresAt: expiresAt ?? this.expiresAt,
       );
 
   Map<String, dynamic> toJson() => {
@@ -47,6 +79,9 @@ class AuthAccount {
         'token': token,
         'avatar': avatarUrl,
         'api': apiBase,
+        if (refreshToken != null && refreshToken!.isNotEmpty)
+          'refresh_token': refreshToken,
+        if (expiresAt != null) 'expires_at': expiresAt!.toUtc().toIso8601String(),
       };
 
   factory AuthAccount.fromJson(Map<String, dynamic> json) => AuthAccount(
@@ -54,6 +89,10 @@ class AuthAccount {
         token: (json['token'] ?? '').toString(),
         avatarUrl: (json['avatar'] ?? '').toString(),
         apiBase: (json['api'] ?? 'https://api.github.com').toString(),
+        refreshToken: json['refresh_token']?.toString(),
+        expiresAt: json['expires_at'] != null
+            ? DateTime.tryParse(json['expires_at'].toString())?.toUtc()
+            : null,
       );
 }
 
